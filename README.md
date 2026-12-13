@@ -80,6 +80,9 @@ Linux (tested on Ubuntu)
 :link: [Download Installer](https://github.com/radubirsan/FlashBrowser/releases/tag/v0.01) ([Run flash on Ubuntu tutorial](https://flash.pm/2021/09/23/run-flash-player-on-linux-ubuntu-with-flashbrowser-in-14-steps/)) 
 
 # How do I use it?
+
+**Start page:** the browser opens on an empty page with a search box. Google is the default search engine; click 百度 or 必应 to switch (the choice is remembered). A URL typed into the box opens directly. The "+" button opens the same page. To open a different page at startup, use the "Set as homepage" button on it.
+
 How to Enable Adobe Flash Player on Chrome Browser?
 How to install flash player browser video:
 
