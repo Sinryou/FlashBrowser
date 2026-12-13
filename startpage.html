@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <title>新标签页</title>
+        <style>
+            html, body { height: 100%; }
+            body {
+                box-sizing: border-box;
+                height: 100%;
+                margin: 0;
+                padding-top: 26vh;
+                background: #202124;
+                color: #e8eaed;
+                font: 15px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            }
+            form {
+                width: 600px;
+                max-width: 84vw;
+                margin: 0 auto;
+            }
+            .search-box {
+                display: flex;
+                align-items: center;
+                height: 46px;
+                padding: 0 16px 0 18px;
+                border-radius: 23px;
+                background: #303134;
+            }
+            .search-box:hover, .search-box:focus-within { background: #3c4043; }
+            .search-box svg {
+                flex: none;
+                width: 20px;
+                height: 20px;
+                margin-right: 12px;
+                fill: #9aa0a6;
+            }
+            input {
+                flex: 1;
+                min-width: 0;
+                height: 100%;
+                border: 0;
+                outline: none;
+                background: transparent;
+                color: inherit;
+                font: inherit;
+            }
+            input::placeholder { color: #9aa0a6; }
+            .engines {
+                display: flex;
+                justify-content: center;
+                margin-top: 22px;
+            }
+            .engines button {
+                margin: 0 2px;
+                padding: 6px 16px;
+                border: 0;
+                border-radius: 16px;
+                background: transparent;
+                color: #bdc1c6;
+                font: inherit;
+                cursor: pointer;
+            }
+            .engines button:hover { background: rgba(255, 255, 255, 0.08); }
+            .engines button:active { background: rgba(255, 255, 255, 0.12); }
+            .engines button[aria-pressed="true"], .engines button[aria-pressed="true"]:hover {
+                background: #8ab4f8;
+                color: #202124;
+            }
+        </style>
+    </head>
+    <body>
+        <form>
+            <label class="search-box">
+                <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                <input type="text" placeholder="搜索或输入网址" autocomplete="off" spellcheck="false" autofocus>
+            </label>
+            <div class="engines"></div>
+        </form>
+        <script>
+            // The first one is the default. The choice is remembered in localStorage.
+            const ENGINES = [
+                { id: 'google', name: 'Google', search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
+                { id: 'baidu', name: '百度', search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
+                { id: 'bing', name: '必应', search: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q) }
+            ];
+            const STORAGE_KEY = 'searchEngine';
+            const input = document.querySelector('input');
+
+            let engine = ENGINES[0];
+            try {
+                engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
+            } catch (error) {
+                // storage not available: keep the default
+            }
+
+            function showSelection() {
+                for (const other of ENGINES) other.button.setAttribute('aria-pressed', String(other === engine));
+            }
+
+            for (const e of ENGINES) {
+                e.button = document.createElement('button');
+                e.button.type = 'button';
+                e.button.textContent = e.name;
+                e.button.onclick = () => {
+                    engine = e;
+                    try {
+                        localStorage.setItem(STORAGE_KEY, e.id);
+                    } catch (error) {
+                        // not remembered, works for this page only
+                    }
+                    showSelection();
+                    input.focus();
+                };
+                document.querySelector('.engines').appendChild(e.button);
+            }
+            showSelection();
+
+            // Opens a URL as typed, anything else goes to the search engine.
+            // Bare host names get http:// because many Flash sites have no https.
+            function toUrl(text) {
+                if (/^(https?|file):\/\//i.test(text)) return text;
+                if (/^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/\S*)?$/i.test(text)) return 'http://' + text;
+                if (/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(text)) return 'http://' + text;
+                return engine.search(text);
+            }
+
+            document.querySelector('form').onsubmit = event => {
+                event.preventDefault();
+                const text = input.value.trim();
+                if (text) location.href = toUrl(text);
+            };
+
+            input.focus();
+        </script>
+    </body>
+</html>
