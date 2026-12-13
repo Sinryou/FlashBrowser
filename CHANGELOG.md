@@ -5,6 +5,40 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (later the same day)
+
+### Summary
+
+The default page is now a local start page with a search box, and the Flash Player version that the browser reports is read from the installed plugin instead of being hard-coded.
+
+### Changed
+
+#### Start page
+
+`https://search.flash.pm/` (and every other `flash.pm` address, including `https://www.flash.pm/browser/preview`) now serves a "domain for sale" parking page. They are replaced by the new `startpage.html`:
+
+- An empty page with one search box. Google is the default engine; 百度 and 必应 can be selected below the box, and the choice is remembered.
+- A URL typed into the box opens directly (bare host names get `http://`, because many Flash sites have no https). Anything else goes to the selected engine.
+- The page is a local file without any external resource: it makes no network request until something is searched.
+- It opens on startup (when no SWF file is passed and no custom homepage is set), on the "+" button (was `http://www.google.com/`), and when the last tab is closed (was the `flash.pm` preview page).
+- The address bar is empty while the start page is shown.
+- Tab icon: `{icon: "clear"}` was never a valid value of `electron-navigation` (valid: `clean`, `default` or an image path). It fell through to the image path, which produced a broken image and a failed request for `file://…/FlashBrowser/clear`. The start page tabs use `clean`.
+
+#### Flash Player version
+
+- `index.js` passed `ppapi-flash-version=32.0.0.465`. That is not the version of any plugin that ships with Flash Browser: the Windows DLLs in the v0.81 installers are 32.0.0.363, the Linux plugin in this repository is 32.0.0.371 and the macOS plugin is 32.0.0.303.
+- The switch only sets the version and description that Chromium reports for the plugin (`navigator.plugins`). Electron 11 does not read the plugin file for it (`shell/app/electron_content_client.cc`); without the switch the plugin is reported as 11.2.999.999. Loading the plugin does not depend on the value.
+- New `flashversion.js` reads the version from the plugin file at startup: `Contents/Info.plist` for the macOS bundle, the `FileVersion` / `ProductVersion` string of the version resource for Windows DLLs (stored as UTF-16 and comma-separated, e.g. `32,0,0,363`), and the embedded `32.0.0.371 (64-bit)` text of the Linux, macOS and Windows x64 binaries. If none is found it falls back to the shipped versions above.
+
+### Testing
+
+Verified on Linux x64 (Fedora 45, Electron 11.5.0). No `npm install` was needed; the app was started with Node.js 26.12.1.
+
+- [x] `flashversion.js` against the Linux and macOS plugins in this repository, the two Windows DLLs extracted from the v0.81 installers, and 14 synthetic cases (padding variants, empty and truncated values, 32-bit marker, garbage, empty and missing files, bundles)
+- [x] App driven through the DevTools protocol with a fresh profile: startup tab, empty address bar, tab title, Google / Baidu / Bing searches (submitted by script and by real key events), Back, engine choice kept across reload and tabs, URL handling, "+" button, last-tab fallback, Flash registered with version 32.0.0.371
+- [x] Flash: a Pepper plugin process named "Shockwave Flash" maps `flashver/libpepflashplayer.so` and paints a test SWF
+- [ ] Windows and macOS: not run (no host available). The Windows version lookup was only tested with the DLLs extracted from the v0.81 installers.
+
 ## [Unreleased] - 2026-12-14
 
 ### Summary
