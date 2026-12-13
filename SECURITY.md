@@ -2,7 +2,7 @@
 
 ## ⚠️ Important Security Notice
 
-**Flash Browser is built on Electron 9.4.4, which reached end-of-life in March 2021.**
+**Flash Browser is built on Electron 11.5.0, which reached end-of-support in August 2021.**
 
 This application should **ONLY** be used in isolated, sandboxed environments such as virtual machines. Do not use this application for accessing sensitive data, important accounts, or production systems.
 
@@ -10,9 +10,9 @@ This application should **ONLY** be used in isolated, sandboxed environments suc
 
 ### 1. End-of-Life Software
 
-- **Electron 9.4.4** (EOL: March 2021) - No security patches available
+- **Electron 11.5.0** (end-of-support: August 31, 2021; the newest Electron that can still load PPAPI plugins) - No security patches available
 - **Adobe Flash Player** (EOL: January 12, 2021) - No longer supported by Adobe
-- **Node.js 12.14** - Bundled with Electron 9, also reached EOL
+- **Node.js 12.18** - Bundled with Electron 11, also reached EOL
 
 ### 2. Required Security-Reducing Flags
 
@@ -33,23 +33,24 @@ To support PPAPI Flash Player plugins, the following security flags are **requir
 As of the last update, the following known vulnerabilities exist:
 
 #### electron-navigation (v6.6.6)
-- **Status:** Abandoned package (last update: 4+ years ago)
-- **Vulnerabilities:** 44 known issues
+- **Status:** Abandoned package (last published August 2021; 6.6.6 is the newest release)
+- **Vulnerabilities:** depends on `url-regex`, which has a known regular-expression denial of service and no fixed release
 - **Impact:** Core navigation system, cannot be removed without complete rewrite
 - **Mitigation:** Used in controlled environment only
 
-#### @cliqz/adblocker-electron (v1.23.0)
-- **Peer Dependency Mismatch:** Requires Electron >11, running on 9.4.4
-- **Status:** Working but unsupported configuration
-- **Mitigation:** Can be disabled if compatibility issues arise (see lines 316-321 in index.js)
+#### @cliqz/adblocker-electron (v1.27.3, pinned to the exact version)
+- **Peer Dependency Mismatch:** declares `electron >11` (12 or newer). The range is overridden in `package.json`, so the project installs without `--legacy-peer-deps`
+- **Why not newer:** 1.27.4+ and its successor `@ghostery/adblocker-electron` use `node:`-prefixed imports, which Electron 11's bundled Node.js 12 cannot load
+- **Status:** Not used by the app (the `ElectronBlocker` call in index.js is commented out). Loading and request blocking were verified on Electron 11.5.0
+- **Mitigation:** Can be disabled if compatibility issues arise
 
 #### Additional Dependencies
-- Total vulnerabilities: 29 (1 low, 9 moderate, 15 high, 4 critical)
-- These are primarily transitive dependencies with no fixes available for Electron 9
+- Total reported by `npm audit`: 20 (15 moderate, 5 high, 0 critical)
+- These are primarily Electron 11 itself, the install/build tooling, and transitive dependencies with no fixes available for Electron 11
 
 ## Security Improvements Implemented
 
-Despite the constraints of Electron 9 EOL status, the following security hardening measures have been implemented:
+Despite the constraints of Electron 11 being end-of-support, the following security hardening measures have been implemented:
 
 ### Code-Level Protections
 
@@ -75,7 +76,7 @@ Despite the constraints of Electron 9 EOL status, the following security hardeni
 
 ### Configuration Hardening
 
-- Node.js engine version constraints (12.14.0 to <16.0.0)
+- Node.js engine version constraints (`>=22.12.0 <26.1.0`, see `.nvmrc`)
 - Documented security trade-offs in code comments
 - Error logging for security-related failures
 
@@ -148,18 +149,18 @@ If you discover a security vulnerability in FlashBrowser, please report it by:
 
 ## CVE References
 
-### Electron 9.x Known CVEs
+### Electron 11.x Known CVEs
 
-The following Common Vulnerabilities and Exposures (CVEs) affect Electron 9.x and have no available patches:
+The following Common Vulnerabilities and Exposures (CVEs) affect Electron 11.x and have no available patches:
 
 - Various remote code execution vulnerabilities
 - Cross-site scripting (XSS) vulnerabilities in webviews
 - Privilege escalation issues
 - Information disclosure vulnerabilities
 
-For a complete list of Electron 9 CVEs, see:
-- [CVE Details - Electron](https://www.cvedetails.com/vulnerability-list/vendor_id-17824/product_id-44696/version_id-498625/Electronjs-Electron-9.0.html)
+For a complete list of Electron 11 CVEs, see:
 - [Electron Security Advisories](https://github.com/electron/electron/security/advisories)
+- `npm audit --registry=https://registry.npmjs.org`, which lists the advisories that affect the installed version (some npm mirrors do not implement the audit endpoint)
 
 ### Flash Player Known CVEs
 
@@ -170,11 +171,11 @@ Adobe Flash Player has thousands of known CVEs dating back decades. Notable rece
 
 ## Security Architecture Decisions
 
-### Why Stay on Electron 9?
+### Why Stay on Electron 11?
 
 **Q:** Why not upgrade to the latest Electron?
 
-**A:** PPAPI plugin support (required for Flash Player) was completely removed in Electron 10. No version after 9.x supports PPAPI plugins. Upgrading to Electron 10+ would break Flash functionality entirely.
+**A:** Pepper Flash / PPAPI plugin support (required for Flash Player) was removed in Electron 12, because Chromium 89 dropped Flash. Electron 11 (Chromium 87) is the newest version that can still load the plugin. Upgrading to Electron 12+ would break Flash functionality entirely.
 
 ### Why Not Use Ruffle?
 
@@ -217,6 +218,6 @@ For security-related questions or concerns, please open an issue on the GitHub r
 
 ---
 
-**Last Updated:** January 2026
-**Electron Version:** 9.4.4 (EOL)
+**Last Updated:** December 2026
+**Electron Version:** 11.5.0 (end-of-support)
 **Flash Player Version:** 32.0.0.465 (EOL)
