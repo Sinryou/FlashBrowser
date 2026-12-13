@@ -3,11 +3,11 @@
 
 ## ⚠️ SECURITY WARNING ⚠️
 
-**This application uses Electron 9.4.4 and Adobe Flash Player, both of which reached end-of-life and are no longer receiving security updates.**
+**This application uses Electron 11.5.0 and Adobe Flash Player, both of which reached end-of-life and are no longer receiving security updates.**
 - X
-- **Electron 9.4.4**: EOL March 2021 - No security patches available
+- **Electron 11.5.0**: End-of-support August 2021 (the newest Electron that can still load the Flash plugin) - No security patches available
 - **Adobe Flash Player**: EOL January 12, 2021 - No longer supported by Adobe
-- **Known Vulnerabilities**: 29+ security issues in dependencies
+- **Known Vulnerabilities**: 20 issues reported by `npm audit` (15 moderate, 5 high)
 
 ### ✅ Safe Usage Requirements
 
@@ -30,7 +30,8 @@
 ## Setup Instructions
 
 ### Prerequisites
-- Node.js (version 12.14.0 to 15.x recommended for Electron 9 compatibility)
+- Node.js **22.12 up to 26.0** (LTS 24 recommended - the exact version is in `.nvmrc`). **Node.js 26.1 and newer cannot install Electron 11**: its download script stops after the first two files, still exits with code 0, and `npm start` then fails with "Electron failed to install correctly".
+- npm 8.3 or newer (the project uses `overrides` in `package.json`)
 - Flash Player plugin files (not included in source code - obtain from previous builds)
 
 ### Installation Steps
@@ -40,9 +41,9 @@
 3. **Navigate** to the unzipped folder using command line/terminal
 4. **Install dependencies:**
    ```bash
-   npm install --legacy-peer-deps
+   npm install
    ```
-   Note: `--legacy-peer-deps` is required due to @cliqz/adblocker-electron peer dependency mismatch
+   Note: no extra flags are needed. If npm prints an `EBADENGINE` / "Unsupported engine" warning, your Node.js version is outside the range above.
 
 5. **Run the application:**
    ```bash
@@ -136,10 +137,10 @@ You can run it from the command line (ex: FlashBrowser.exe D:\\Achilles.swf ) :
 - ✅ **Do NOT access production systems or valuable data**
 
 **Known Security Issues:**
-- Electron 9.4.4 reached end-of-life in March 2021 (no security patches)
+- Electron 11.5.0 reached end-of-support in August 2021 (no security patches)
 - Adobe Flash Player reached end-of-life in January 2021 (no updates)
-- 29+ known vulnerabilities in dependencies (1 low, 9 moderate, 15 high, 4 critical)
-- electron-navigation package has 44 known security issues and is abandoned
+- 20 known vulnerabilities in dependencies reported by `npm audit` (15 moderate, 5 high, 0 critical) - mostly Electron itself and the build tools
+- electron-navigation package is abandoned and depends on a vulnerable `url-regex` with no fixed release
 
 **For complete security information, risk assessment, and best practices, see [SECURITY.md](SECURITY.md)**
 

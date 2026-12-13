@@ -5,6 +5,84 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14
+
+### Summary
+
+Migration from Electron 9.4.4 to **Electron 11.5.0**, the newest Electron that can still load the PPAPI Flash Player plugin, plus updates of the remaining dependencies to the newest versions that work on Electron 11.
+
+**Note:** Electron 11 reached end-of-support in August 2021. This application should only be used in isolated/sandboxed environments.
+
+### Changed
+
+#### Dependencies
+
+| Package | Before | After | Notes |
+| --- | --- | --- | --- |
+| `electron` | 9.4.4 | 11.5.0 | Chromium 87.0.4280.141, Node.js 12.18.3, V8 8.7.220.31. Do not go past 11.x: Pepper Flash support was removed in Electron 12. |
+| `electron-builder` | 22.14.13 | 26.18.0 | |
+| `electron-packager` | 15.5.2 | `@electron/packager` 20.3.1 | Renamed upstream ("no API change, just a package name change"). The command is still `electron-packager`. |
+| `@cliqz/adblocker-electron` | 1.23.0 | 1.27.3 (exact) | Newest version that loads on Electron 11. 1.27.4+ and its successor `@ghostery/adblocker-electron` use `node:`-prefixed imports, which need Node.js 14.18+. |
+| `cross-fetch` | 3.2.0 | 4.1.0 | |
+| `electron-context-menu` | 3.6.1 | 3.6.1 | Unchanged. 4.x+ is ESM-only and needs Node.js 18+, so Electron 11 cannot load it. |
+| `electron-dl` | 3.5.2 | 3.5.2 | Unchanged. 4.x+ is ESM-only and needs Node.js 18+. |
+| `electron-find`, `electron-navigation`, `electron-version`, `resolve-dependencies` | | | Already at their latest published versions. |
+
+#### Package Configuration
+
+- `engines.node`: `>=12.14.0 <16.0.0` → `>=22.12.0 <26.1.0` (lower bound required by `@electron/packager`, upper bound see "Known issues").
+- Added `.nvmrc` with Node.js 24.24.0 (LTS).
+- Added `overrides` in `package.json`:
+  - `@cliqz/adblocker-electron` → `electron: $electron`. The package declares `electron >11` (12 or newer) as a peer dependency; the override lets plain `npm install` resolve, so `--legacy-peer-deps` is no longer needed.
+  - `electron-navigation` → `electron: $electron`. The package lists `electron ^1.8.6` as a regular dependency, which used to install a complete copy of Electron 1.8.8 (71 MB) under `node_modules/electron-navigation/node_modules/electron`.
+- Added `build.files` to exclude `node_modules/electron` from the packaged app. Because of the overrides above, `electron` is reachable from production dependencies, and electron-builder 26 otherwise packs a second copy of the Electron runtime (181 MB) into `app.asar.unpacked`.
+- Packager scripts (`build1`, `build2`, `build3`, `build4`, `buildWin32`, `buildWin64`) pass `--no-asar`. `@electron/packager` defaults to `asar: true` (the old `electron-packager` defaulted to `false`), and `index.js` looks for the Flash plugin under `resources/flashver` when it runs from an asar archive - a path the packager does not create, so Flash would stop working.
+- `npm install` without flags now works, and `node_modules` shrinks from 471 MB to 333 MB.
+
+### Security
+
+`npm audit` before → after: 44 vulnerabilities (5 critical, 24 high, 14 moderate, 1 low) → 20 (0 critical, 5 high, 15 moderate, 0 low).
+
+The remaining findings are Electron 11.5.0 itself (dozens of advisories, none of which will ever be patched on this major), the abandoned `electron-navigation` / `url-regex`, and the install/build tooling.
+
+### Known Issues
+
+#### Node.js 26.1.0 and newer cannot install Electron 11
+
+The `electron` package downloads the runtime with its own install script (`extract-zip@1.7.0` / `yauzl@2.10.0`). On Node.js 26.1.0 and newer that script stops after the first two files of the archive, still exits with code 0 and leaves no `path.txt`, so `npm start` fails with "Electron failed to install correctly".
+
+Checked with the same archive and the same install script:
+
+| Node.js | Result |
+| --- | --- |
+| 18.20.8, 20.20.2, 22.24.0, 24.24.0, 25.9.0, 26.0.0 | Archive extracted completely |
+| 26.1.0 up to 26.15.0 (every release in between) | Only 2 of 73 files extracted |
+
+pnpm 12.29.0 and yarn 1.22.22 run the same script and fail the same way on Node.js 26.12.1, so switching the package manager does not help. Use Node.js 24 LTS (`.nvmrc`).
+
+#### Problems that already existed before this update (not changed)
+
+- Right-click menus inside page tabs do not open. `electron-navigation` passes a `<webview>` element to its bundled `electron-context-menu@0.9.1`, which calls `webview.getWebContents()` - an API that no longer exists (`Uncaught TypeError: win.getWebContents is not a function`). The context menu of the main window still works.
+- On a fresh profile the first click on "Set as Favorite" only creates the (empty) favorites list; the second click adds the page.
+- The commented-out ad-blocker code in `index.js` imports `ElectronBlocker` from `@cliqz/adblocker`, but that export is provided by `@cliqz/adblocker-electron`.
+- The `CTRL+SHIFT+Q` shortcut handler in `index.js` uses `enav`, which only exists in the renderer, so pressing it throws a ReferenceError in the main process (from code reading, not exercised).
+
+### Testing
+
+Verified on Linux x64 (Fedora 45, Node.js 24.24.0, npm 11.21.3):
+
+- [x] `npm install` without extra flags; Electron 11.5.0 runtime fully extracted (73/73 files, identical to a reference extraction)
+- [x] App starts on Electron 11.5.0: tabs (`electron-navigation`), toolbar, `remote.require`, IPC, settings overlay, homepage/favorites persistence (`store.js`), find bar (`electron-find`), download (`electron-dl`), `fetch` (`cross-fetch`)
+- [x] Flash: a PPAPI plugin process loads `flashver/libpepflashplayer.so` and renders a test SWF inside a tab - in the dev run, in the `@electron/packager --no-asar` build and in the electron-builder AppImage
+- [x] `@cliqz/adblocker-electron` 1.27.3 loads on Electron 11 and cancels tracker requests in a test session
+- [x] `npm run buildLinux` (AppImage) and `electron-packager` with the scripts' flags on the linux target
+- [ ] Windows and macOS: builds (`npm run build`, `build1`, `build2`, `buildWin32`, `buildWin64`) and the Flash plugins `pepflashplayer64.dll`, `pepflashplayer32.dll`, `PepperFlashPlayer.plugin` - not run, no Windows/macOS host available
+
+### Migration Notes
+
+1. Switch to Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`). Node.js 26.1+ will not work.
+2. Delete `node_modules` and run `npm install`. `--legacy-peer-deps` is no longer needed.
+
 ## [Unreleased] - 2026-01-09
 
 ### Summary
