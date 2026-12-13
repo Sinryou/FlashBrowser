@@ -11,6 +11,7 @@ function fiae(platform) {
 };
 const path = require('path');
 const Store = require('./store.js');
+const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
 const { ipcMain } = require('electron');
 let swfURL = 'no swf'
@@ -72,9 +73,13 @@ try {
 	const baseResourcesPath = isPackaged ? process.resourcesPath : __dirname;
 	const pluginPath = path.join(baseResourcesPath, pluginName);
 	app.commandLine.appendSwitch('ppapi-flash-path', pluginPath);
-	// 显式指定版本号，部分 Linux 内核对版本检测很敏感
-	app.commandLine.appendSwitch('ppapi-flash-version', '32.0.0.465');
-	console.log(`Flash plugin loaded from: ${pluginPath}`);
+	// 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
+	// 各平台插件版本并不相同，所以从实际文件读取
+	const flashVersion = getFlashVersion(pluginPath);
+	if (flashVersion) {
+		app.commandLine.appendSwitch('ppapi-flash-version', flashVersion);
+	}
+	console.log(`Flash plugin loaded from: ${pluginPath} (version ${flashVersion})`);
 } catch (error) {
 	console.error('Failed to load Flash plugin:', error);
 }

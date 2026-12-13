@@ -220,4 +220,4 @@ For security-related questions or concerns, please open an issue on the GitHub r
 
 **Last Updated:** December 2026
 **Electron Version:** 11.5.0 (end-of-support)
-**Flash Player Version:** 32.0.0.465 (EOL)
+**Flash Player Versions:** Windows 32.0.0.363, Linux 32.0.0.371, macOS 32.0.0.303 (all EOL). `index.js` reads the version from the installed plugin file at startup; these are the fallback values for the plugins that ship with Flash Browser.
