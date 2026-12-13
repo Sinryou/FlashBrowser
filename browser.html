@@ -50,6 +50,9 @@
 		const store = new Store({
 		  configName: 'user-preferences'
 		});
+		// Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
+		const START_PAGE = require('url').pathToFileURL(require('path').join(__dirname, 'startpage.html')).href;
+		const isStartPage = url => typeof url === 'string' && (url === START_PAGE || url.startsWith(START_PAGE + '#'));
 		let  home
 		try{
 			  home  = store.get('homepage');
@@ -59,6 +62,8 @@
 		}
             const enav = new (require('electron-navigation'))({
                 defaultFavicons: true,
+                // The "+" button opens the start page instead of google.com
+                newTabParams: [START_PAGE, {icon: "clean"}],
                 newTabCallback: (url, options) => {
                     options.postTabOpenCallback = webview => {
                         webview.setAttribute('plugins', '');
@@ -66,6 +71,14 @@
                     return {options};
                 }
             });
+			// electron-navigation writes the address of the current page into the address bar.
+			// The start page is a local file, so show an empty address bar there.
+			const addressBar = document.getElementById('nav-ctrls-url');
+			const addressBarValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+			Object.defineProperty(addressBar, 'value', {
+				get: addressBarValue.get,
+				set: url => addressBarValue.set.call(addressBar, isStartPage(url) ? '' : url)
+			});
 			
 			
 			function toggleFullscreen(event) {
@@ -141,7 +154,7 @@ var lastArgument = window.process.argv[length-1]
 		//console.log("WE HAGE CUSTOM HOMEPAGE" + home);
 		enav.newTab(home, {icon: "icons/restore-w-24.png"})}
 	else{
-		enav.newTab('https://search.flash.pm/', {icon: "clear"});
+		enav.newTab(START_PAGE, {icon: "clean"});
 		}
 		
 	
@@ -553,9 +566,9 @@ ipcRenderer.on('on-find', (e, args) => {
 	console.log("CLOSE A#" + document.getElementsByClassName('nav-tabs-tab').length);
 		if(document.getElementsByClassName('nav-tabs-tab').length == 1) {
 			
-			   enav.newTab('https://www.flash.pm/browser/preview', {
+			   enav.newTab(START_PAGE, {
                     close: false,
-                    icon: enav.TAB_ICON,
+                    icon: "clean",
 					
                 });
 				
