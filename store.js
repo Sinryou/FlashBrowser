@@ -22,7 +22,7 @@ class Store {
   
   set(key, val) {
     this.data[key] = val;
-    fs.writeFileSync(this.path, JSON.stringify(this.data));
+    this._persist();
   }
 
   delete(key) {
@@ -30,7 +30,23 @@ class Store {
       return;
     }
     delete this.data[key];
-    fs.writeFileSync(this.path, JSON.stringify(this.data));
+    this._persist();
+  }
+
+  _persist() {
+    const tmpPath = `${this.path}.${process.pid}.tmp`;
+    try {
+      fs.mkdirSync(path.dirname(this.path), { recursive: true });
+      fs.writeFileSync(tmpPath, JSON.stringify(this.data));
+      fs.renameSync(tmpPath, this.path);
+    } catch (error) {
+      console.error('Failed to save preferences:', error);
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch (cleanupError) {
+        // Nothing to clean up.
+      }
+    }
   }
 }
 
