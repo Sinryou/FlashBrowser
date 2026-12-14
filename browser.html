@@ -399,16 +399,19 @@ let muteButton = document.createElement("button");
 
 function handleDoubleClick (event) {
 	try {
-		const doubleClickAction = remote.systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string');
+		const { remote } = require('electron');
 		const win = remote.getCurrentWindow();
-		if (doubleClickAction === 'Minimize') {
-			win.minimize();
-		} else if (doubleClickAction === 'Maximize') {
-			if (!win.isMaximized()) {
-				win.maximize();
-			} else {
-				win.unmaximize();
+		if (process.platform === 'darwin') {
+			const doubleClickAction = remote.systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string');
+			if (doubleClickAction === 'Minimize') {
+				win.minimize();
+				return;
 			}
+		}
+		if (win.isMaximized()) {
+			win.unmaximize();
+		} else {
+			win.maximize();
 		}
 	} catch (error) {
 		console.error('Error handling double click:', error);
