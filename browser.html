@@ -11,6 +11,11 @@
             <button class="overlay-button" onclick="showHideSettings()">close</button>
             <button class="overlay-button" onclick="dispachClearCache()">clear cache and restart</button>
             <button class="overlay-button" onclick="clearAllFavorites()">clear all favorites</button>
+            <label class="overlay-option">
+                <input type="checkbox" id="adblock-toggle">
+                <span>Block ads and trackers</span>
+                <span id="adblock-status"></span>
+            </label>
             <div id="favoritesDiv"></div>
         </div>
 	 
@@ -420,6 +425,28 @@ function handleDoubleClick (event) {
 			setActiveWebviewZoom(delta);
 		}
 	});
+
+	const adblockToggle = document.getElementById('adblock-toggle');
+	const adblockStatus = document.getElementById('adblock-status');
+	adblockToggle.addEventListener('change', () => {
+		ipcRenderer.send('set-adblock', adblockToggle.checked);
+		adblockStatus.textContent = adblockToggle.checked ? 'Loading...' : '';
+	});
+	ipcRenderer.on('adblock-state', (event, state) => {
+		if (!state) return;
+		adblockToggle.checked = !!state.enabled;
+		adblockToggle.disabled = state.status === 'loading';
+		if (state.status === 'loading') {
+			adblockStatus.textContent = 'Loading...';
+		} else if (state.status === 'error') {
+			adblockStatus.textContent = 'Failed: ' + (state.message || 'unknown error');
+		} else if (state.status === 'enabled') {
+			adblockStatus.textContent = 'Enabled';
+		} else {
+			adblockStatus.textContent = '';
+		}
+	});
+	ipcRenderer.send('get-adblock-state');
 
 
 function showHideSettings(event, message, refresh){
