@@ -3,18 +3,14 @@ const {
     BrowserWindow,
 	globalShortcut,
     Menu,
-    dialog
+    dialog,
+    ipcMain
 } = require('electron');
-// fiae function for dynamic quick error changing
-function fiae(platform) {
-	console.error(new Error(`IA32 arch for platform "${platform}" is not supported`));
-};
 const path = require('path');
 const { pathToFileURL } = require('url');
 const Store = require('./store.js');
 const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
-const { ipcMain } = require('electron');
 const swfByWebContents = new Map();
 let lastFallbackSwfURL = null;
 function isSwfUrl(url) {
@@ -90,45 +86,35 @@ if (!gotSingleInstanceLock) {
 	});
 }
 
-let pluginName = null; //put the right flash plugin in depending on the operating system.
+let pluginName = null; // put the right flash plugin in depending on the operating system.
 switch (process.platform) {
 	case 'win32':
 		switch (process.arch) {
 			case 'ia32':
-				fiae('win32');
-			case 'x32':
-				pluginName = 'flashver/pepflashplayer32.dll'
-				break
+				pluginName = 'flashver/pepflashplayer32.dll';
+				break;
 			case 'x64':
-				pluginName = 'flashver/pepflashplayer64.dll'
-				break
+				pluginName = 'flashver/pepflashplayer64.dll';
+				break;
 		}
-		break
+		break;
 	case 'linux':
-		switch (process.arch) {
-			case 'ia32':
-			case 'x32':
-				pluginName = 'flashver/libpepflashplayer.so';
-				break
-			case 'x64':
-				pluginName = 'flashver/libpepflashplayer.so';
-				break
+		if (process.arch === 'ia32' || process.arch === 'x64') {
+			pluginName = 'flashver/libpepflashplayer.so';
 		}
 
 		// SECURITY NOTE: no-sandbox is required for PPAPI Flash plugin support on Linux
 		// This reduces security isolation. Only run in isolated/VM environment.
 		app.commandLine.appendSwitch('no-sandbox');
-		break
+		break;
 	case 'darwin':
-		pluginName = 'flashver/PepperFlashPlayer.plugin'
-		break
+		pluginName = 'flashver/PepperFlashPlayer.plugin';
+		break;
 }
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 if (process.platform !== "darwin") {
 	app.commandLine.appendSwitch('high-dpi-support', "1");
-	//app.commandLine.appendSwitch('force-device-scale-factor', "1");
 }
-app.commandLine.appendSwitch("--enable-npapi");
 if (!app.isPackaged) {
 	app.commandLine.appendSwitch("--enable-logging");
 	app.commandLine.appendSwitch("--log-level", 4);
@@ -153,8 +139,6 @@ try {
 } catch (error) {
 	console.error('Failed to load Flash plugin:', error);
 }
-//app.commandLine.appendSwitch('ppapi-flash-path', path.join(__dirname.includes(".asar") ? process.resourcesPath : __dirname, "plugins/" + pluginName));
-
 // SECURITY WARNING: The following flags reduce security isolation and are required for Flash
 // - disable-site-isolation-trials: Required for PPAPI plugin content access
 // - no-sandbox: Required for PPAPI plugin loading (reduces process isolation)
@@ -261,7 +245,7 @@ process.on('uncaughtException', (error) => {
 	}
 });
 
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason) => {
 	console.error('UNHANDLED REJECTION:', reason);
 });
 
@@ -278,7 +262,7 @@ app.on('ready',   () => {
 			  label: 'Exit FullScreen',
 			  accelerator: "Esc",
 			  visible:false,
-			  click(item, focusedWindow) {
+			  click(_item, focusedWindow) {
 					const win = focusedWindow || mainWindow;
 					if (win && win.isFullScreen()) {
 						win.setFullScreen(false);
@@ -325,7 +309,7 @@ app.on('ready',   () => {
     // electron-navigation's bundled electron-context-menu@0.9.1 calls the removed
     // webview.getWebContents(). Its menu is disabled in the renderer; attach the
     // main-process context menu to each guest webContents instead.
-    mainWindow.webContents.on('did-attach-webview', (event, contents) => {
+    mainWindow.webContents.on('did-attach-webview', (_event, contents) => {
         const disposeContextMenu = contextMenu({
             ...contextMenuOptions,
             window: contents
@@ -339,10 +323,6 @@ app.on('ready',   () => {
 
     mainWindow.loadURL(`file://${__dirname}/browser.html`);
 
-	// Uncomment to open DevTools for debugging:
-	// mainWindow.webContents.openDevTools();
-
-	
 	// Modify the user agent for DarkOrbit/WhatsApp requests and record SWF URLs.
 	const filter = { urls: ['*://*/*'] };
 
@@ -585,7 +565,7 @@ app.on('ready',   () => {
 	ipcMain.on('get-adblock-state', (event) => {
 		event.sender.send('adblock-state', { ...adblockState });
 	});
-	ipcMain.on('set-adblock', (event, enabled) => {
+	ipcMain.on('set-adblock', (_event, enabled) => {
 		setAdblockEnabled(!!enabled);
 	});
 	applyAdblockPreference();
@@ -598,69 +578,58 @@ app.on('open-file', (event, filePath) => {
 });
 
 
-exports.sethome = (a) => homeSetter(a);
-	
-function homeSetter(a){
-     store.set('homepage', a );
-};
+function homeSetter(homepage) {
+	store.set('homepage', homepage);
+}
 
-exports.setFavorite = (a) => favoriteSetter(a);
-	
-function favoriteSetter(a){
-     let fav = store.get('favorites');
-	 if (!Array.isArray(fav)) {
-		 fav = [];
-	 }
-	 if(fav.indexOf(a) === -1) {
-	     fav.push(a);
-		 store.set('favorites', fav);
-		 settingsShow(true);
-	 }
-};
-
-exports.removeAllFav = (a) => removeAllFav(a);
-
-function removeAllFav(){
-    
-	 let fav2 = [] 
-	
-	 store.set('favorites', fav2);
-	 settingsShow(true);
-};
-
-
-exports.removeFav = (a) => removeFav(a);
-
-function removeFav(a){
-     let fav = store.get('favorites');
-	 if (!Array.isArray(fav)) {
-		 fav = [];
-	 }
-	 let fav2 = [] 
-	 for ( var i=0; i<fav.length; i++){
-		if(i!=a && typeof fav[i] === 'string'){
-			fav2.push(fav[i])
-		}
-	 }
-	 store.set('favorites', fav2);
-	 settingsShow(true);
-};
-
-exports.showSettings = (a) => settingsShow(a);
-	
-function settingsShow(a){
-	let fav = store.get('favorites');
-	if (!Array.isArray(fav)) {
-		fav = [];
+function favoriteSetter(url) {
+	let favorites = store.get('favorites');
+	if (!Array.isArray(favorites)) {
+		favorites = [];
 	}
-	sendWindow('ping', fav, a);
-};
+	if (favorites.indexOf(url) === -1) {
+		favorites.push(url);
+		store.set('favorites', favorites);
+		settingsShow(true);
+	}
+}
 
+function removeAllFav() {
+	store.set('favorites', []);
+	settingsShow(true);
+}
+
+function removeFav(index) {
+	let favorites = store.get('favorites');
+	if (!Array.isArray(favorites)) {
+		favorites = [];
+	}
+	const nextFavorites = [];
+	for (let i = 0; i < favorites.length; i++) {
+		if (String(i) !== String(index) && typeof favorites[i] === 'string') {
+			nextFavorites.push(favorites[i]);
+		}
+	}
+	store.set('favorites', nextFavorites);
+	settingsShow(true);
+}
+
+function settingsShow(refresh) {
+	let favorites = store.get('favorites');
+	if (!Array.isArray(favorites)) {
+		favorites = [];
+	}
+	sendWindow('ping', favorites, refresh);
+}
+
+exports.sethome = homeSetter;
+exports.setFavorite = favoriteSetter;
+exports.removeAllFav = removeAllFav;
+exports.removeFav = removeFav;
+exports.showSettings = settingsShow;
 
 app.on('window-all-closed', () => {
-    //if (process.platform !== 'darwin') {
-        app.quit();
-    //}
+	app.quit();
 });
 
 

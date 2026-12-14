@@ -8,9 +8,9 @@
     <body>
         <p id='topspacer' style="color:grey;font-size:1px; height:28px; min-height:28px !important; -webkit-app-region: drag;"></p>
         <div id="overlay">
-            <button class="overlay-button" onclick="showHideSettings()">close</button>
-            <button class="overlay-button" onclick="dispachClearCache()">clear cache and restart</button>
-            <button class="overlay-button" onclick="clearAllFavorites()">clear all favorites</button>
+            <button class="overlay-button" id="overlay-close">close</button>
+            <button class="overlay-button" id="clear-cache-button">clear cache and restart</button>
+            <button class="overlay-button" id="clear-favorites-button">clear all favorites</button>
             <label class="overlay-option">
                 <input type="checkbox" id="adblock-toggle">
                 <span>Block ads and trackers</span>
@@ -88,7 +88,9 @@
 			const addressBarValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
 			Object.defineProperty(addressBar, 'value', {
 				get: addressBarValue.get,
-				set: url => addressBarValue.set.call(addressBar, isStartPage(url) ? '' : url)
+				set: url => {
+					addressBarValue.set.call(addressBar, isStartPage(url) ? '' : url);
+				}
 			});
 			
 			
@@ -121,7 +123,6 @@
 			let header = document.getElementById('window-controls');
 			let topspacer = document.getElementById('topspacer');
 			
-            let controls = document.getElementById('nav-body-ctrls');
             const isWin = window.process.platform === "win32";
             if (isWin) {
                 document.body.classList.add('win-platform');
@@ -153,8 +154,8 @@
 			
        
 			
-var length = window.process.argv.length;
-var lastArgument = window.process.argv[length - 1];
+const args = window.process.argv;
+const lastArgument = args[args.length - 1];
 const initialSwfUrl = typeof lastArgument === 'string' &&
 	(/^file:\/\//i.test(lastArgument) || /^https?:\/\//i.test(lastArgument))
 	? lastArgument : null;
@@ -178,8 +179,8 @@ if (initialSwfUrl) {
 			 setFavoriteButton.innerHTML = TOOLBAR_ICONS.favorite;
 			 setFavoriteButton.title = "Set as Favorite"
 			 setFavoriteButton.onclick = setFavorit;
-			 controls.appendChild(setFavoriteButton);
-			 function setFavorit(event) {
+			 nav.appendChild(setFavoriteButton);
+			 function setFavorit() {
 				try {
 					// SECURITY: Sanitize URL input before setting as favorite
                    	let favURL = document.getElementById('nav-ctrls-url').value;
@@ -211,8 +212,8 @@ let setHomeButton = document.createElement("button");
 			 setHomeButton.innerHTML = TOOLBAR_ICONS.home;
 			 setHomeButton.title = 'Set as homepage';
 			 setHomeButton.onclick = setHome;
-			 controls.appendChild(setHomeButton);
-			 function setHome(event) {
+			 nav.appendChild(setHomeButton);
+			 function setHome() {
 				try {
 					// SECURITY: Sanitize URL input before setting as homepage
                     let homeURL = document.getElementById('nav-ctrls-url').value;
@@ -253,8 +254,8 @@ let zoomInButton = document.createElement("button");
 			 zoomInButton.innerHTML = TOOLBAR_ICONS.zoomIn;
 			 zoomInButton.title = 'Zoom In';
 			 zoomInButton.onclick = zoomIn;
-			 controls.appendChild(zoomInButton);
-			 function zoomIn(event) {
+			 nav.appendChild(zoomInButton);
+			 function zoomIn() {
 					setActiveWebviewZoom(ZOOM_STEP);
 			 }
 let zoomOutButton = document.createElement("button");
@@ -262,8 +263,8 @@ let zoomOutButton = document.createElement("button");
 			 zoomOutButton.innerHTML = TOOLBAR_ICONS.zoomOut;
 			 zoomOutButton.title = 'Zoom Out';
 			 zoomOutButton.onclick = zoomOut;
-			 controls.appendChild(zoomOutButton);
-			 function zoomOut(event) {
+			 nav.appendChild(zoomOutButton);
+			 function zoomOut() {
 					setActiveWebviewZoom(-ZOOM_STEP);
 			 }	
 
@@ -273,8 +274,8 @@ savetButton.className = 'fs-button';
 savetButton.innerHTML = TOOLBAR_ICONS.save;
 savetButton.title = 'Save SWF';
 savetButton.onclick = SaveSWFFunction;
-controls.appendChild(savetButton);
-function SaveSWFFunction(event) {
+nav.appendChild(savetButton);
+function SaveSWFFunction() {
 	const webview = getActiveWebview();
 	ipcRenderer.send('download-button', webview ? {
 		webContentsId: webview.getWebContentsId(),
@@ -290,7 +291,7 @@ function SaveSWFFunction(event) {
 			fsButton.title = "FullScreen"
 			fsButton.innerHTML = TOOLBAR_ICONS.fullscreen;
             fsButton.onclick = toggleFullscreen;
-            controls.appendChild(fsButton);
+            nav.appendChild(fsButton);
 
 // Mute button
 
@@ -299,8 +300,8 @@ let muteButton = document.createElement("button");
 			 muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
 			 muteButton.title = "Mute/UnMute"
 			 muteButton.onclick = onMute;
-			 controls.appendChild(muteButton);
-			 function onMute(event) {
+			 nav.appendChild(muteButton);
+			 function onMute() {
 					const webview = getActiveWebview();
 					 if (webview) {
 							 if(webview.isAudioMuted()) {
@@ -323,12 +324,12 @@ let muteButton = document.createElement("button");
 ///// Clear Cache Button ////
 			
    
-			 function dispachClearCache(event) {
+			 function dispachClearCache() {
                         ipcRenderer.send('clearChache-click');
             }
 
 ///// Clear Favorites Button ////
-			 function clearAllFavorites(event) {
+			 function clearAllFavorites() {
 				try {
 					const { remote } = require('electron');
 					const mainProcess = remote.require('./index.js');
@@ -345,19 +346,20 @@ let muteButton = document.createElement("button");
 			 settingsButton.innerHTML = TOOLBAR_ICONS.settings;
 			 settingsButton.title = "Show/Hide Settings";
 			 settingsButton.onclick = showSettings;
-			 controls.appendChild(settingsButton);
-			 function showSettings(event) {
+			 nav.appendChild(settingsButton);
+			 function showSettings() {
 				try {
-					if(event.type === 'click'){
-						const { remote } = require('electron');
-						const mainProcess = remote.require('./index');
-						mainProcess.showSettings();
-					}
+					const { remote } = require('electron');
+					const mainProcess = remote.require('./index');
+					mainProcess.showSettings();
 				} catch (error) {
 					console.error('Error showing settings:', error);
 				}
             }
 
+			document.getElementById('overlay-close').addEventListener('click', () => showHideSettings());
+			document.getElementById('clear-cache-button').addEventListener('click', dispachClearCache);
+			document.getElementById('clear-favorites-button').addEventListener('click', clearAllFavorites);
 
 
 
@@ -379,7 +381,8 @@ let muteButton = document.createElement("button");
 
 
 
-function handleDoubleClick (event) {
+
+function handleDoubleClick () {
 	try {
 		const { remote } = require('electron');
 		const win = remote.getCurrentWindow();
@@ -408,7 +411,7 @@ function handleDoubleClick (event) {
 
 	ipcRenderer.on('ping', (event, favorites, refresh) => {
 		store.data.favorites = Array.isArray(favorites) ? favorites : [];
-		showHideSettings(event, favorites, refresh);
+		showHideSettings(favorites, refresh);
 	});
 	ipcRenderer.on('fullscreen-state', (event, fullScreen) => {
 		applyFullscreenUI(fullScreen);
@@ -449,7 +452,7 @@ function handleDoubleClick (event) {
 	ipcRenderer.send('get-adblock-state');
 
 
-function showHideSettings(event, message, refresh){
+function showHideSettings(message, refresh){
 	var div = document.getElementById('overlay');
 	var list = document.getElementById('favoritesDiv');
 	var isHidden = window.getComputedStyle(div).display === 'none';
@@ -503,9 +506,6 @@ function makeUL(array) {
 		item.appendChild(a);
 		item.appendChild(btn);
 		
-        // Set its contents:
-        //item.appendChild(document.createTextNode(array[i]));
-
         // Add it to the list:
         list.appendChild(item);
 	 }

@@ -139,7 +139,7 @@
                 }
                 if (!url.hostname || !url.hostname.includes('.')) return false;
                 const rawHost = text.split(/[/?#]/)[0].replace(/:\d+$/, '');
-                if (/[^\x00-\x7F]/.test(rawHost)) return true;
+                if (/[^\u0020-\u007E]/.test(rawHost)) return true;
                 const labels = url.hostname.toLowerCase().split('.');
                 const tld = labels[labels.length - 1];
                 if (!/^[a-z]{2,63}$/.test(tld) && !/^xn--[a-z0-9-]+$/i.test(tld)) return false;
