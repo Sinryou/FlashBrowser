@@ -425,7 +425,10 @@ function handleDoubleClick (event) {
 
 	var div = document.getElementById('overlay');
 	div.style = "display: none;";
-	require('electron').ipcRenderer.on('ping', showHideSettings);
+	ipcRenderer.on('ping', (event, favorites, refresh) => {
+		store.data.favorites = Array.isArray(favorites) ? favorites : [];
+		showHideSettings(event, favorites, refresh);
+	});
 	require('electron').ipcRenderer.on('Esc', exitFullScreen);
 	ipcRenderer.on('new-tab', () => {
 		enav.newTab(START_PAGE, { icon: 'clean' });
