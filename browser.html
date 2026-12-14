@@ -1,29 +1,20 @@
 <!DOCTYPE html>
 <html>
     <head>
+        <meta charset="utf-8">
+        <title>Flash Browser</title>
         <link rel="stylesheet" href="themes/chrome-like.css">
     </head>
-		<p id='topspacer' style="color:grey;font-size:1px; height:28px; min-height:28px !important; -webkit-app-region: drag;"></p>	
-		<div id="flash-tabs" style="display: inline;">
-			<embed id="FlashTab1" src="about:blank#404" style='display: none;'  width="320" height="200"></embed>
-			<embed id="FlashTab2" src="about:blank#404" style='display: none;' width="320" height="200"></embed>
-			<embed id="FlashTab3" src="about:blank#404" width="320" style='display: none;'  width="320" height="200"></embed>
-		</div >
-		<div id="overlay">
-		<button  width="100%" onclick="showHideSettings()" style="cursor:pointer !important;font-size: 25px; border: solid; background: none; color: hotpink;  background-color: #222222; horizontal-align:center; ">close</button>
-		<button  width="100%" onclick="dispachClearCache()" style="cursor:pointer !important; font-size: 25px; border: solid; background: none; color: hotpink;  background-color: #222222; horizontal-align:center; ">clear cache and restart</button>
-		<button  width="100%" onclick="clearAllFavorites()" style="cursor:pointer !important; font-size: 25px; border: solid; background: none; color: hotpink;  background-color: #222222; horizontal-align:center; ">clear all favorites</button>
-		
-			<div id="favoritesDiv">
-				<ul>
-					<li><a href="about:blank#403" target="_blank" onclick="jsfunction(event)">Link 1</a></li>
-					<li><a href="#">Link 2</a></li>
-				</ul>
-			</div>
-			</div>
     <body>
+        <p id='topspacer' style="color:grey;font-size:1px; height:28px; min-height:28px !important; -webkit-app-region: drag;"></p>
+        <div id="overlay">
+            <button class="overlay-button" onclick="showHideSettings()">close</button>
+            <button class="overlay-button" onclick="dispachClearCache()">clear cache and restart</button>
+            <button class="overlay-button" onclick="clearAllFavorites()">clear all favorites</button>
+            <div id="favoritesDiv"></div>
+        </div>
 	 
-		<div id="window-controls" style="display: none ;">
+		<div id="window-controls">
 			<div class="button" id="min-button">
 				<img class="icon" srcset="icons/min-w-10.png 1x, icons/min-w-12.png 1.25x, icons/min-w-15.png 1.5x, icons/min-w-15.png 1.75x, icons/min-w-20.png 2x, icons/min-w-20.png 2.25x, icons/min-w-24.png 2.5x, icons/min-w-30.png 3x, icons/min-w-30.png 3.5x" draggable="false" />
 			</div>
@@ -135,6 +126,13 @@
 			let topspacer = document.getElementById('topspacer');
 			
             let controls = document.getElementById('nav-body-ctrls');
+            const isWin = window.process.platform === "win32";
+            if (isWin) {
+                document.body.classList.add('win-platform');
+            } else {
+                tabs.style.paddingLeft = '5rem';
+                topspacer.addEventListener('dblclick', handleDoubleClick);
+            }
             let oldStyle = getComputedStyle(header).display;
 			let oldStyle1 = getComputedStyle(tabs).display;
 			let oldStyle2 = getComputedStyle(nav).display;
@@ -194,7 +192,7 @@ var lastArgument = window.process.argv[length-1]
 
  
   let setFavoriteButton = document.createElement("button");
-			 setFavoriteButton.id = 'fs-button';
+			 setFavoriteButton.className = 'fs-button';
 			 setFavoriteButton.innerHTML = TOOLBAR_ICONS.favorite;
 			 setFavoriteButton.title = "Set as Favorite"
 			 setFavoriteButton.onclick = setFavorit;
@@ -228,7 +226,7 @@ var lastArgument = window.process.argv[length-1]
 				 
 // Set Home
 let setHomeButton = document.createElement("button");
-			 setHomeButton.id = 'fs-button';
+			 setHomeButton.className = 'fs-button';
 			 setHomeButton.innerHTML = TOOLBAR_ICONS.home;
 			 setHomeButton.title = 'Set as homepage';
 			 setHomeButton.onclick = setHome;
@@ -270,7 +268,7 @@ function setActiveWebviewZoom(delta) {
 	webview.zoomFactor = Math.round(zoomFactor * 100) / 100;
 }
 let zoomInButton = document.createElement("button");
-			 zoomInButton.id = 'fs-button';
+			 zoomInButton.className = 'fs-button';
 			 zoomInButton.innerHTML = TOOLBAR_ICONS.zoomIn;
 			 zoomInButton.title = 'Zoom In';
 			 zoomInButton.onclick = zoomIn;
@@ -279,7 +277,7 @@ let zoomInButton = document.createElement("button");
 					setActiveWebviewZoom(ZOOM_STEP);
 			 }
 let zoomOutButton = document.createElement("button");
-			 zoomOutButton.id = 'fs-button';
+			 zoomOutButton.className = 'fs-button';
 			 zoomOutButton.innerHTML = TOOLBAR_ICONS.zoomOut;
 			 zoomOutButton.title = 'Zoom Out';
 			 zoomOutButton.onclick = zoomOut;
@@ -290,7 +288,7 @@ let zoomOutButton = document.createElement("button");
 
 
 let savetButton = document.createElement("button");
-savetButton.id = 'fs-button';
+savetButton.className = 'fs-button';
 savetButton.innerHTML = TOOLBAR_ICONS.save;
 savetButton.title = 'Save SWF';
 savetButton.onclick = SaveSWFFunction;
@@ -301,25 +299,11 @@ function SaveSWFFunction(event) {
 }	
 
 
-var isWin = window.process.platform === "win32";
-if(isWin) {
-	var windowsControls = document.getElementById('window-controls');
-	windowsControls.style = "display: true;";
-	console.log(2233)
-}
-else {
-	document.getElementById('nav-body-tabs').style = "padding-left: 5rem;";
-	//document.getElementById('nav-body-tabs').addEventListener("dblclick", handleDoubleClick);
-	document.getElementById('topspacer').addEventListener("dblclick", handleDoubleClick);
-}
-
-			 
-			 
 //FullScreen Buton
 
   let isFullScreen = false;
             let fsButton = document.createElement("button");
-            fsButton.id = 'fs-button';
+            fsButton.className = 'fs-button';
 			fsButton.title = "FullScreen"
 			fsButton.innerHTML = TOOLBAR_ICONS.fullscreen;
             fsButton.onclick = toggleFullscreen;
@@ -328,7 +312,7 @@ else {
 // Mute button
 
 let muteButton = document.createElement("button");
-			 muteButton.id = 'fs-button';
+			 muteButton.className = 'fs-button';
 			 muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
 			 muteButton.title = "Mute/UnMute"
 			 muteButton.onclick = onMute;
@@ -375,7 +359,7 @@ let muteButton = document.createElement("button");
 /////Settings Button /////	
 
 		 let settingsButton = document.createElement("button");
-			 settingsButton.id = 'fs-button';
+			 settingsButton.className = 'fs-button';
 			 settingsButton.innerHTML = TOOLBAR_ICONS.settings;
 			 settingsButton.title = "Show/Hide Settings";
 			 settingsButton.onclick = showSettings;
@@ -438,8 +422,6 @@ function handleDoubleClick (event) {
 		enav.newTab(e.target.href);
 	}
 
-	var div = document.getElementById('overlay');
-	div.style = "display: none;";
 	ipcRenderer.on('ping', (event, favorites, refresh) => {
 		store.data.favorites = Array.isArray(favorites) ? favorites : [];
 		showHideSettings(event, favorites, refresh);
@@ -456,27 +438,24 @@ function handleDoubleClick (event) {
 
 
 function showHideSettings(event, message, refresh){
-			 var div = document.getElementById('overlay');
-			
-			 
-			 let ht = window.getComputedStyle(div, null).getPropertyValue("display");
-			  console.log("Ping" + ht)
-			 if(div.style.display === 'none' && !refresh)
-			 {
-				 // Add the contents of options[0] to #foo:
-				document.getElementById('favoritesDiv').innerHTML = "";
-				document.getElementById('favoritesDiv').appendChild(makeUL(message));
-				div.style = "display: visible;";
-			 }
-			 else if(  refresh && ht === "block" ){
-				document.getElementById('favoritesDiv').innerHTML = "";
-				document.getElementById('favoritesDiv').appendChild(makeUL(message));
-				div.style = "display: visible;";
-			 }
-			 else{
-				div.style = "display: none;";
-			 }	 
+	var div = document.getElementById('overlay');
+	var list = document.getElementById('favoritesDiv');
+	var isHidden = window.getComputedStyle(div).display === 'none';
+	if (refresh) {
+		if (!isHidden) {
+			list.innerHTML = "";
+			list.appendChild(makeUL(message));
 		}
+		return;
+	}
+	if (isHidden) {
+		list.innerHTML = "";
+		list.appendChild(makeUL(message));
+		div.style.display = 'block';
+	} else {
+		div.style.display = 'none';
+	}
+}
 
 
 function makeUL(array) {
@@ -488,8 +467,7 @@ function makeUL(array) {
         var item = document.createElement('li');
       if(typeof array[i] === 'string') {
 		var a   =  document.createElement( 'a' )
-		a.text  = array[i].replace(/(^\w+:|^)\/\//, '').replace("www.","");
-        //a.text  = array[i].replace(/(^\w+:|^)\/\//, '').replace("www.",""); web domains may not be able to resolve in www sometimes, e.g www1, or not having www at all
+		a.textContent = array[i].replace(/(^\w+:|^)\/\//, '').replace("www.","");
         a.href  = array[i]
 		a.style = 'color:hotpink;font-size: 23px;'
 		a.onclick = jsfunction;
