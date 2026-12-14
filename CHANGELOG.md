@@ -5,6 +5,29 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (bug fixes)
+
+### Fixed
+
+- Window focus/blur cycles no longer register additional `fullScreen-click` and `clearChache-click` IPC listeners; the fullscreen button now toggles once per click. The listeners are registered once when the window is created (`index.js`).
+- Toolbar buttons use inline SVG instead of emoji: Chromium 87 cannot render COLRv1 color emoji such as Noto Color Emoji, which left all 8 buttons blank. The swapped Zoom In / Zoom Out tooltips were also corrected (`browser.html`, `themes/chrome-like.css`).
+- `store.js` now returns an object (or the supplied defaults) when the config file is missing or invalid. On a fresh profile, typing in the address bar no longer throws in `checkFavorites`.
+- Right-click menus in page tabs work again: `electron-navigation`'s bundled `electron-context-menu@0.9.1` is disabled with `contextMenu: false`, and the main process attaches `electron-context-menu@3.6.1` to each `<webview>` guest `WebContents` through `did-attach-webview`.
+- On a fresh profile the first click on "Set as Favorite" adds the page. Clicking it again for an existing favorite no longer clears the favorites list.
+- The commented-out ad-blocker code in `index.js` imports `ElectronBlocker` from `@cliqz/adblocker-electron` instead of `@cliqz/adblocker`.
+- The `CTRL+SHIFT+Q` shortcut handler sends an IPC message to the renderer and opens a new start page tab, instead of referencing the renderer-only `enav`/`NAV` in the main process.
+
+### Testing
+
+Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
+
+- [x] 8 toolbar buttons render as non-empty inline SVGs with non-zero size; Zoom In / Zoom Out tooltips are correct
+- [x] Typing in the address bar on a fresh profile raises no exception
+- [x] First click on "Set as Favorite" persists the URL; duplicate clicks keep the list
+- [x] `fullScreen-click` and `clearChache-click` listener counts stay at 1 after 4 focus/blur cycles
+- [x] A context-menu listener is attached to the tab's guest `WebContents` (baseline 1 -> 2) and right-click input triggers it without errors
+- [x] No renderer exceptions or error-level logs during the checks
+
 ## [Unreleased] - 2026-12-14 (later the same day)
 
 ### Summary
@@ -93,13 +116,6 @@ Checked with the same archive and the same install script:
 | 26.1.0 up to 26.15.0 (every release in between) | Only 2 of 73 files extracted |
 
 pnpm 12.29.0 and yarn 1.22.22 run the same script and fail the same way on Node.js 26.12.1, so switching the package manager does not help. Use Node.js 24 LTS (`.nvmrc`).
-
-#### Problems that already existed before this update (not changed)
-
-- Right-click menus inside page tabs do not open. `electron-navigation` passes a `<webview>` element to its bundled `electron-context-menu@0.9.1`, which calls `webview.getWebContents()` - an API that no longer exists (`Uncaught TypeError: win.getWebContents is not a function`). The context menu of the main window still works.
-- On a fresh profile the first click on "Set as Favorite" only creates the (empty) favorites list; the second click adds the page.
-- The commented-out ad-blocker code in `index.js` imports `ElectronBlocker` from `@cliqz/adblocker`, but that export is provided by `@cliqz/adblocker-electron`.
-- The `CTRL+SHIFT+Q` shortcut handler in `index.js` uses `enav`, which only exists in the renderer, so pressing it throws a ReferenceError in the main process (from code reading, not exercised).
 
 ### Testing
 
