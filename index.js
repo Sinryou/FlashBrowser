@@ -1,6 +1,5 @@
 const {
     app,
-    protocol,
     BrowserWindow,
 	globalShortcut,
     Menu,
@@ -98,11 +97,9 @@ switch (process.platform) {
 				fiae('win32');
 			case 'x32':
 				pluginName = 'flashver/pepflashplayer32.dll'
-				console.log("ran!");
 				break
 			case 'x64':
 				pluginName = 'flashver/pepflashplayer64.dll'
-				console.log("ran!");
 				break
 		}
 		break
@@ -131,8 +128,10 @@ if (process.platform !== "darwin") {
 	//app.commandLine.appendSwitch('force-device-scale-factor', "1");
 }
 app.commandLine.appendSwitch("--enable-npapi");
-app.commandLine.appendSwitch("--enable-logging");
-app.commandLine.appendSwitch("--log-level", 4);
+if (!app.isPackaged) {
+	app.commandLine.appendSwitch("--enable-logging");
+	app.commandLine.appendSwitch("--log-level", 4);
+}
 
 // SECURITY NOTE: Load PPAPI Flash plugin with error handling
 try {
@@ -180,6 +179,11 @@ const store = new Store({
 // Add error handlers to catch any unhandled errors
 process.on('uncaughtException', (error) => {
 	console.error('UNCAUGHT EXCEPTION:', error);
+	if (app.isReady()) {
+		app.exit(1);
+	} else {
+		process.exit(1);
+	}
 });
 
 process.on('unhandledRejection', (reason, promise) => {
@@ -360,8 +364,8 @@ app.on('ready',   () => {
 	});
 
 
-	// Upper Limit is working of 500 %
-	mainWindow.webContents.setVisualZoomLevelLimits(1, 5).then(console.log("Zoom Levels Have been Set between 100% and 500%")).catch((err) => console.log(err));
+	// Keep the browser UI zoom within the same range as web page zoom.
+	mainWindow.webContents.setVisualZoomLevelLimits(1, 5).catch((err) => console.error('Failed to set zoom limits:', err));
    
    
 	let boundsSaveTimer = null;
@@ -523,7 +527,6 @@ exports.sethome = (a) => homeSetter(a);
 	
 function homeSetter(a){
      store.set('homepage', a );
-	 console.log("Favorite url:" + a);
 };
 
 exports.setFavorite = (a) => favoriteSetter(a);
@@ -538,7 +541,6 @@ function favoriteSetter(a){
 		 store.set('favorites', fav);
 		 settingsShow(true);
 	 }
-	 console.log("S url:" + fav.indexOf(a));
 };
 
 exports.removeAllFav = (a) => removeAllFav(a);
@@ -548,9 +550,7 @@ function removeAllFav(){
 	 let fav2 = [] 
 	
 	 store.set('favorites', fav2);
-	 settingsShow(true)
-	 console.log("removeAllFav" );
-	
+	 settingsShow(true);
 };
 
 
@@ -568,9 +568,7 @@ function removeFav(a){
 		}
 	 }
 	 store.set('favorites', fav2);
-	 settingsShow(true)
-	 console.log("removeFav" + a + fav2.length);
-	
+	 settingsShow(true);
 };
 
 exports.showSettings = (a) => settingsShow(a);
@@ -580,7 +578,7 @@ function settingsShow(a){
 	if (!Array.isArray(fav)) {
 		fav = [];
 	}
-	mainWindow.webContents.send('ping', fav, a);
+	sendWindow('ping', fav, a);
 };
 
 
@@ -589,38 +587,7 @@ app.on('window-all-closed', () => {
         app.quit();
     //}
 });
-/*
-const {autoUpdater} = require("electron-updater");
 
- autoUpdater.on('checking-for-update', () => {
-    sendWindow('checking-for-update', '');
-});
-
-autoUpdater.on('update-available', () => {
-    sendWindow('update-available', '');
-});
-
-autoUpdater.on('update-not-available', () => {
-    sendWindow('update-not-available', '');
-});
-
-autoUpdater.on('error', (err) => {
-    sendWindow('error', 'Error: ' + err);
-});
-
-autoUpdater.on('download-progress', (d) => {
-    sendWindow('download-progress', {
-        speed: d.bytesPerSecond,
-        percent: d.percent,
-        transferred: d.transferred,
-        total: d.total
-    });
-});
-
-autoUpdater.on('update-downloaded', () => {
-    sendWindow('update-downloaded', 'Update downloaded');
-    autoUpdater.quitAndInstall();
-}); */
 
 
 
