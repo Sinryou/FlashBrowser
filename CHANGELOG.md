@@ -5,6 +5,22 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (Flash site compatibility and direct SWF display)
+
+### Fixed
+
+- Added `preload.js`, injected into web pages before their own scripts through the default session, to work around customized Flash detection scripts that reject a working Flash Player 32 or a Linux `.so` plugin: `navigator.plugins["Shockwave Flash"]` now reports a legacy-compatible 31.x description and a `.dll` filename when needed. This fixes pages such as `http://mole.61.com/` and `http://43.138.190.6/seer2/play.html` showing a "Flash not supported" fallback instead of the game.
+- Directly opened SWF documents (`Client.swf`, local SWF files) now get full-viewport CSS for the plugin document. Chromium 87 leaves `html`/`body` without a height in its built-in SWF viewer, so the `<embed>` collapsed to its 150px intrinsic height and only a flat strip of the SWF was visible. The stage now fills the viewport while preserving its aspect ratio.
+- `preload.js` is included in packaged builds.
+
+### Testing
+
+Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
+
+- [x] `http://mole.61.com/` and `http://43.138.190.6/seer2/play.html` render the SWF embed and game instead of the fallback iframe
+- [x] `http://mole.61.com/Client.swf` and `http://seer2.61.com/Client.swf` fill the viewport with the complete stage (aspect ratio preserved)
+- [x] `https://webbrowsertools.com/test-flash-player/` still plays Flash content normally
+
 ## [Unreleased] - 2026-12-14 (experience and stability fixes)
 
 ### Fixed
