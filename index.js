@@ -16,16 +16,17 @@ const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
 const { ipcMain } = require('electron');
 const swfByWebContents = new Map();
-let lastSwfURL = null;
+let lastFallbackSwfURL = null;
 function isSwfUrl(url) {
 	return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
 }
 function recordSwf(details) {
 	if (!details || !details.url) return;
 	if (!/^(https?:|file:)/i.test(details.url)) return;
-	lastSwfURL = details.url;
 	if (typeof details.webContentsId === 'number') {
 		swfByWebContents.set(details.webContentsId, details.url);
+	} else {
+		lastFallbackSwfURL = details.url;
 	}
 }
 const {download} = require('electron-dl');
@@ -295,8 +296,9 @@ app.on('ready',   () => {
 		console.error('ERROR building/setting menu:', error);
 	}
 
-    let { width, height, max: isMax } = store.get('windowBounds') || {};
-    isMax = !!isMax;
+    const windowBounds = store.get('windowBounds') || {};
+    let { width, height, max } = windowBounds;
+    let isMax = !!(max || windowBounds.isMax);
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 100 || height < 100) {
         width = 1280;
         height = 720;
@@ -483,7 +485,7 @@ app.on('ready',   () => {
 		const activeUrl = info && typeof info.url === 'string' ? info.url : null;
 		const url = (webContentsId !== null && swfByWebContents.get(webContentsId)) ||
 			(activeUrl && (isSwfUrl(activeUrl) || /^file:\/\//i.test(activeUrl)) ? activeUrl : null) ||
-			lastSwfURL;
+			lastFallbackSwfURL;
 		if (!url || !/^(https?:|file:)/i.test(url)) {
 			console.warn('No SWF URL found for the current tab');
 			if (mainWindow && !mainWindow.isDestroyed()) {
