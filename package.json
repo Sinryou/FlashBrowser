@@ -52,24 +52,86 @@
   "build": {
     "appId": "pm.flash.browser",
     "files": [
-      "**/*",
-      "!node_modules/electron{,/**/*}"
+      "index.js",
+      "browser.html",
+      "startpage.html",
+      "store.js",
+      "flashversion.js",
+      "package.json",
+      "themes/**/*",
+      "icons/**/*",
+      "!node_modules/electron{,/**/*}",
+      "!node_modules/electron-version{,/**/*}",
+      "!node_modules/resolve-dependencies{,/**/*}",
+      "!node_modules/meriyah{,/**/*}",
+      "!node_modules/enhanced-resolve{,/**/*}",
+      "!node_modules/tapable{,/**/*}",
+      "!node_modules/fast-glob{,/**/*}",
+      "!node_modules/@nodelib{,/**/*}",
+      "!node_modules/fastq{,/**/*}",
+      "!node_modules/micromatch{,/**/*}",
+      "!node_modules/braces{,/**/*}",
+      "!node_modules/fill-range{,/**/*}",
+      "!node_modules/to-regex-range{,/**/*}",
+      "!node_modules/is-number{,/**/*}",
+      "!node_modules/is-glob{,/**/*}",
+      "!node_modules/is-extglob{,/**/*}",
+      "!node_modules/merge2{,/**/*}",
+      "!node_modules/picomatch{,/**/*}",
+      "!node_modules/queue-microtask{,/**/*}",
+      "!node_modules/reusify{,/**/*}",
+      "!node_modules/run-parallel{,/**/*}",
+      "!node_modules/glob-parent{,/**/*}",
+      "!node_modules/@types{,/**/*}",
+      "!node_modules/lodash{,/**/*}",
+      "!node_modules/**/*.map",
+      "!node_modules/**/*.d.ts",
+      "!node_modules/**/*.md",
+      "!node_modules/**/*.ts",
+      "!node_modules/electron-navigation/previews{,/**/*}",
+      "!node_modules/electron-navigation/demos{,/**/*}",
+      "!node_modules/electron-navigation/themes{,/**/*}",
+      "!node_modules/electron-find/example{,/**/*}",
+      "!node_modules/electron-find/example2{,/**/*}",
+      "!node_modules/electron-find/find.gif",
+      "!node_modules/electron-find/find2.png",
+      "!node_modules/color.js/img{,/**/*}",
+      "!node_modules/color.js/src{,/**/*}",
+      "!node_modules/jquery/src{,/**/*}",
+      "!node_modules/jquery/external{,/**/*}",
+      "!node_modules/jquery/dist/jquery.slim*",
+      "!node_modules/jquery/dist/jquery.min*",
+      "!node_modules/lodash/fp{,/**/*}",
+      "!node_modules/@cliqz/*/dist/esm{,/**/*}",
+      "!node_modules/@cliqz/adblocker-electron/dist/es6{,/**/*}",
+      "!node_modules/@remusao/*/dist/esm{,/**/*}",
+      "!node_modules/tldts-experimental/dist/es6{,/**/*}",
+      "!node_modules/tldts-core/dist/es6{,/**/*}"
     ],
     "directories": {
       "buildResources": "resources",
       "output": "release"
     },
-    "extraResources": [
-      {
-        "from": "flashver",
-        "to": "flashver",
-        "filter": ["**/*"]
-      }
-    ],
     "linux": {
       "target": ["AppImage"], 
       "category": "Network",
-      "executableName": "FlashBrowser"
+      "executableName": "FlashBrowser",
+      "extraResources": [
+        {
+          "from": "flashver",
+          "to": "flashver",
+          "filter": ["libpepflashplayer.so"]
+        }
+      ]
+    },
+    "mac": {
+      "extraResources": [
+        {
+          "from": "flashver/PepperFlashPlayer.plugin",
+          "to": "flashver/PepperFlashPlayer.plugin",
+          "filter": ["**/*"]
+        }
+      ]
     },
     "publish": [
       {
@@ -86,6 +148,13 @@
             "x64",
             "ia32"
           ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "flashver",
+          "to": "flashver",
+          "filter": ["pepflashplayer*.dll"]
         }
       ]
     },
