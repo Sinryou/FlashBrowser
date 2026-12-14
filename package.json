@@ -9,22 +9,16 @@
   "scripts": {
     "start": "electron .",
     "lint": "eslint .",
-    "publish": "electron-builder --win -p always",
+    "publish": "electron-builder --publish always",
     "build": "electron-builder --win",
     "buildLinux": "electron-builder --linux",
-    "build1": "electron-packager . FlashBrowser --platform=darwin --overwrite --icon=icon.icns --no-asar",
-    "build2": "electron-packager . FlashBrowser --platform=win32 --overwrite --icon=icon.ico --no-asar",
-    "build3": "electron-packager . FlashBrowser --all --overwrite --icon=icon.ico --no-asar",
-    "build4": "electron-packager . FlashBrowser --all --overwrite --icon=icon.ico --no-asar",
-    "buildWin32": "electron-packager . FlashBrowser --platform=win32 --arch=ia32 --overwrite --icon=icon.ico --production --prune -p always --no-asar",
-    "buildWin64": "electron-packager . FlashBrowser --platform=win32 --overwrite --icon=icon.ico -p always --prune-license nm-prune --force --no-asar"
+    "buildMac": "electron-builder --mac"
   },
   "license": "ISC",
   "engines": {
     "node": ">=22.12.0 <26.1.0"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.1",
     "@eslint/js": "^9.39.5",
     "electron": "^11.5.0",
     "electron-builder": "^26.18.0",
@@ -124,7 +118,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "comunity",
+        "owner": "radubirsan",
         "repo": "FlashBrowser"
       }
     ],

@@ -6,6 +6,7 @@ const {
     ipcMain,
     screen
 } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const Store = require('./store.js');
@@ -160,8 +161,12 @@ const store = new Store({
   }
 });
 
+const ADBLOCK_CACHE_FILE = 'adblock-engine.bin';
+const ADBLOCK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
 let adblocker = null;
 let adblockLoadPromise = null;
+let adblockRefreshPromise = null;
 let adblockState = { enabled: false, status: 'disabled', message: '' };
 
 function updateAdblockState(patch) {
@@ -169,13 +174,97 @@ function updateAdblockState(patch) {
 	sendWindow('adblock-state', { ...adblockState });
 }
 
+function getAdblockCachePath() {
+	return path.join(app.getPath('userData'), ADBLOCK_CACHE_FILE);
+}
+
+async function fetchAdblockerFromNetwork() {
+	const { ElectronBlocker } = require('@cliqz/adblocker-electron');
+	const { fetch } = require('cross-fetch');
+	return ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
+}
+
+async function saveAdblockCache(blocker) {
+	const cachePath = getAdblockCachePath();
+	const tmpPath = `${cachePath}.${process.pid}.tmp`;
+	try {
+		const serialized = Buffer.from(blocker.serialize());
+		await fs.promises.mkdir(path.dirname(cachePath), { recursive: true });
+		await fs.promises.writeFile(tmpPath, serialized);
+		await fs.promises.rename(tmpPath, cachePath);
+	} catch (error) {
+		console.error('Failed to save ad blocker cache:', error);
+		try {
+			await fs.promises.unlink(tmpPath);
+		} catch (cleanupError) {
+			// Nothing to clean up.
+		}
+	}
+}
+
+async function readAdblockCache() {
+	const cachePath = getAdblockCachePath();
+	let data;
+	let stat;
+	try {
+		[data, stat] = await Promise.all([
+			fs.promises.readFile(cachePath),
+			fs.promises.stat(cachePath)
+		]);
+	} catch (error) {
+		if (!error || error.code !== 'ENOENT') {
+			console.warn('Failed to read ad blocker cache:', error);
+		}
+		return null;
+	}
+	if (!stat.isFile() || data.length === 0) return null;
+	try {
+		const { ElectronBlocker } = require('@cliqz/adblocker-electron');
+		const blocker = ElectronBlocker.deserialize(new Uint8Array(data));
+		return {
+			blocker,
+			stale: Date.now() - stat.mtimeMs > ADBLOCK_CACHE_TTL_MS
+		};
+	} catch (error) {
+		console.warn('Failed to deserialize ad blocker cache:', error);
+		try {
+			await fs.promises.unlink(cachePath);
+		} catch (cleanupError) {
+			// Ignore cleanup errors.
+		}
+		return null;
+	}
+}
+
+function refreshAdblockCacheInBackground() {
+	if (adblockRefreshPromise) return adblockRefreshPromise;
+	adblockRefreshPromise = (async () => {
+		try {
+			const blocker = await fetchAdblockerFromNetwork();
+			await saveAdblockCache(blocker);
+		} catch (error) {
+			console.warn('Failed to refresh ad blocker cache:', error);
+		} finally {
+			adblockRefreshPromise = null;
+		}
+	})();
+	return adblockRefreshPromise;
+}
+
 async function loadAdblocker() {
 	if (adblocker) return adblocker;
 	if (!adblockLoadPromise) {
 		adblockLoadPromise = (async () => {
-			const { ElectronBlocker } = require('@cliqz/adblocker-electron');
-			const { fetch } = require('cross-fetch');
-			return ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
+			const cached = await readAdblockCache();
+			if (cached) {
+				if (cached.stale) {
+					refreshAdblockCacheInBackground();
+				}
+				return cached.blocker;
+			}
+			const blocker = await fetchAdblockerFromNetwork();
+			await saveAdblockCache(blocker);
+			return blocker;
 		})();
 	}
 	try {
@@ -378,6 +467,24 @@ app.on('ready',   () => {
     // Inject the compatibility preload into every page loaded in this session
     // (including <webview> guests) before the page's own scripts run.
     mainWindow.webContents.session.setPreloads([path.join(__dirname, 'preload.js')]);
+
+    // Preferences are owned by the main process; the renderer reads them once at
+    // startup and receives updates through the preferences-changed event.
+    ipcMain.on('get-preferences', (event) => {
+        event.returnValue = getPreferencesSnapshot();
+    });
+    ipcMain.on('set-homepage', (_event, homepage) => {
+        homeSetter(homepage);
+    });
+    ipcMain.on('add-favorite', (_event, url) => {
+        favoriteSetter(url);
+    });
+    ipcMain.on('remove-all-favorites', () => {
+        removeAllFav();
+    });
+    ipcMain.on('remove-favorite', (_event, index) => {
+        removeFav(index);
+    });
 
     mainWindow.loadURL(pathToFileURL(path.join(__dirname, 'browser.html')).href);
 
@@ -681,59 +788,64 @@ app.on('open-file', (event, filePath) => {
 });
 
 
+function getFavorites() {
+	const favorites = store.get('favorites');
+	return Array.isArray(favorites) ? favorites.filter(item => typeof item === 'string') : [];
+}
+
+function getHomepage() {
+	const homepage = store.get('homepage');
+	return typeof homepage === 'string' && homepage.trim() ? homepage : null;
+}
+
+function getPreferencesSnapshot() {
+	return {
+		homepage: getHomepage(),
+		favorites: getFavorites()
+	};
+}
+
+function broadcastPreferences() {
+	sendWindow('preferences-changed', getPreferencesSnapshot());
+}
+
 function homeSetter(homepage) {
 	if (typeof homepage === 'string' && homepage.trim()) {
 		store.set('homepage', homepage.trim());
 	} else {
 		store.delete('homepage');
 	}
+	broadcastPreferences();
 }
 
 function favoriteSetter(url) {
-	let favorites = store.get('favorites');
-	if (!Array.isArray(favorites)) {
-		favorites = [];
+	if (typeof url !== 'string' || !/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
+		return;
 	}
+	const favorites = getFavorites();
 	if (favorites.indexOf(url) === -1) {
 		favorites.push(url);
 		store.set('favorites', favorites);
-		settingsShow(true);
+		broadcastPreferences();
 	}
 }
 
 function removeAllFav() {
 	store.set('favorites', []);
-	settingsShow(true);
+	broadcastPreferences();
 }
 
 function removeFav(index) {
-	let favorites = store.get('favorites');
-	if (!Array.isArray(favorites)) {
-		favorites = [];
-	}
+	const favorites = getFavorites();
 	const nextFavorites = [];
 	for (let i = 0; i < favorites.length; i++) {
-		if (String(i) !== String(index) && typeof favorites[i] === 'string') {
+		if (String(i) !== String(index)) {
 			nextFavorites.push(favorites[i]);
 		}
 	}
 	store.set('favorites', nextFavorites);
-	settingsShow(true);
+	broadcastPreferences();
 }
-
-function settingsShow(refresh) {
-	let favorites = store.get('favorites');
-	if (!Array.isArray(favorites)) {
-		favorites = [];
-	}
-	sendWindow('ping', favorites, refresh);
-}
-
-exports.sethome = homeSetter;
-exports.setFavorite = favoriteSetter;
-exports.removeAllFav = removeAllFav;
-exports.removeFav = removeFav;
-exports.showSettings = settingsShow;
 
 app.on('window-all-closed', () => {
 	app.quit();
