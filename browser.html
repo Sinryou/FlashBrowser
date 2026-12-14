@@ -259,6 +259,16 @@ let setHomeButton = document.createElement("button");
 				}
 			 } 
 //Zoom In out
+const MIN_ZOOM_FACTOR = 0.25;
+const MAX_ZOOM_FACTOR = 5;
+const ZOOM_STEP = 0.2;
+function setActiveWebviewZoom(delta) {
+	const webview = getActiveWebview();
+	if (!webview) return;
+	let zoomFactor = delta === 0 ? 1 : webview.getZoomFactor() + delta;
+	zoomFactor = Math.min(MAX_ZOOM_FACTOR, Math.max(MIN_ZOOM_FACTOR, zoomFactor));
+	webview.zoomFactor = Math.round(zoomFactor * 100) / 100;
+}
 let zoomInButton = document.createElement("button");
 			 zoomInButton.id = 'fs-button';
 			 zoomInButton.innerHTML = TOOLBAR_ICONS.zoomIn;
@@ -266,11 +276,7 @@ let zoomInButton = document.createElement("button");
 			 zoomInButton.onclick = zoomIn;
 			 controls.appendChild(zoomInButton);
 			 function zoomIn(event) {
-					 webview = document.getElementById('nav-body-views').getElementsByClassName("active")[0];
-					 if (webview) {
-						webview.zoomFactor = webview.getZoomFactor() + 0.2//1
-						 
-					 }
+					setActiveWebviewZoom(ZOOM_STEP);
 			 }
 let zoomOutButton = document.createElement("button");
 			 zoomOutButton.id = 'fs-button';
@@ -279,10 +285,7 @@ let zoomOutButton = document.createElement("button");
 			 zoomOutButton.onclick = zoomOut;
 			 controls.appendChild(zoomOutButton);
 			 function zoomOut(event) {
-					  webview = document.getElementById('nav-body-views').getElementsByClassName("active")[0];
-					 if (webview) {
-						webview.zoomFactor = webview.getZoomFactor() - 0.2//1
-					 }
+					setActiveWebviewZoom(-ZOOM_STEP);
 			 }	
 
 
@@ -444,6 +447,11 @@ function handleDoubleClick (event) {
 	require('electron').ipcRenderer.on('Esc', exitFullScreen);
 	ipcRenderer.on('new-tab', () => {
 		enav.newTab(START_PAGE, { icon: 'clean' });
+	});
+	ipcRenderer.on('zoom-page', (event, delta) => {
+		if (typeof delta === 'number') {
+			setActiveWebviewZoom(delta);
+		}
 	});
 
 
