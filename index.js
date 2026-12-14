@@ -392,7 +392,7 @@ app.on('ready',   () => {
 	
 		
 
-	var {ElectronBlocker} = require('@cliqz/adblocker');
+	var {ElectronBlocker} = require('@cliqz/adblocker-electron');
 	var {fetch} = require('cross-fetch');
 	//ElectronBlocker.fromPrebuiltAdsAndTracking(fetch).then((blocker)=>{	
 	//	blocker.enableBlockingInSession(mainWindow.webContents.session);
