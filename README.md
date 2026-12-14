@@ -1,5 +1,5 @@
 
-# Flash Browser  (please give us a :star:)
+# Flash Browser
 
 ## ⚠️ SECURITY WARNING ⚠️
 
@@ -92,39 +92,7 @@ https://www.youtube.com/watch?v=Cv3umbqlw1g&t=1s
 :movie_camera: Mac:
 https://www.youtube.com/watch?v=NZFzMEZ9l-Y
 
-<br/>![Capture](https://wethegeek.com/wp-content/uploads/2021/07/Adobe-Flash-Player.png)
-<br/>![Captures](https://images-na.ssl-images-amazon.com/images/I/A1p%2BBYQK5BL.png)
-<br/>![Captures](https://github.com/Sinryou/FlashBrowser/blob/main/unnamed.png)
-
 You can run it from the command line (ex: FlashBrowser.exe D:\\Achilles.swf ) :
-
-
-# Socials:
-- Twitter: https://twitter.com/BrowserFlash
-- Telegram: https://t.me/Flash_EN
-- Discord: https://discord.gg/8nR2J7EcrV
-- Youtube https://www.youtube.com/@FlashisBack
-- e-mail flashblockchain@gmail.com
-
-# Flash Sites:
-
-| Description  | Link |
-| ------------- | ------------- |
-| Turn based Ninja  | http://ninjasage.id  |
-| Game Gallery  | http://coolbuddy.com/  |
-| Game Gallery| https://flashstorage.games/ |
-| Game Gallery| https://www.friv.cloud/swf/list_swf_file.txt|
-| Game Gallery| https://gamaverse.com/|
-| Game Gallery| http://fancyplanet.org/|
-| Game Gallery| https://itch.io/games/flash |
-| Game Gallery| http://mystreous.0fees.net/oyunlar/ |
-| Game Gallery| http://www.kanogames.com/play/game/robokill |
-| Game Gallery| http://www.stickpage.com |
-| Game Gallery| https://dovga.com/games |
-| Game Gallery| https://www.siftheadsgames.com/Sift-Heads-Renegade-2.html |
-<!---| Game Gallery| http://web.archive.org/web/20140818215300/http://www.nitrome.com/games/bumpbattleroyale/#.U_J11DO286Q |-->
-
-
 
 ---
 
@@ -148,14 +116,3 @@ You can run it from the command line (ex: FlashBrowser.exe D:\\Achilles.swf ) :
 **For complete security information, risk assessment, and best practices, see [SECURITY.md](SECURITY.md)**
 
 **For all changes and updates, see [CHANGELOG.md](CHANGELOG.md)**
-
----
-
-## License
-
-MIT License — Copyright (c) 2021 DarkAlias, Copyright (c) 2021-2026 radubirsan, Copyright (c) 2026 Sinryou. See [LICENSE](LICENSE).
-
----
-
-[Download Count](https://hanadigital.github.io/grev/?user=Sinryou&repo=FlashBrowser)
-
