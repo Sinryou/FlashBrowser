@@ -147,7 +147,12 @@ app.on('ready',   () => {
 		console.error('ERROR building/setting menu:', error);
 	}
 
-    let { width, height, isMax } = store.get('windowBounds');
+    let { width, height, max: isMax } = store.get('windowBounds') || {};
+    isMax = !!isMax;
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 100 || height < 100) {
+        width = 1280;
+        height = 720;
+    }
     let filePath = 'filePath';
 	console.log("inti param" + process.argv);
 
@@ -186,11 +191,6 @@ app.on('ready',   () => {
 			filePath = 'filePath'; // Reset to default on error
 		}
 	}
-	if(width < 100 || height < 100) {
-		width = 800;
-		height = 500;
-	}
-
     mainWindow = new BrowserWindow({
         width: width,
         height: height,
@@ -300,20 +300,39 @@ app.on('ready',   () => {
 	mainWindow.webContents.setVisualZoomLevelLimits(1, 5).then(console.log("Zoom Levels Have been Set between 100% and 500%")).catch((err) => console.log(err));
    
    
-    mainWindow.on('resize', () => {
-		var isMax = mainWindow.isMaximized() || mainWindow.isFullScreen()
-		
-		if(isMax) {
-			console.log( isMax);
-			let { width, height, max } = store.get('windowBounds');
-			store.set('windowBounds', { width, height , isMax});		
+	let boundsSaveTimer = null;
+	function saveWindowBounds() {
+		if (!mainWindow || mainWindow.isDestroyed()) return;
+		const isMax = mainWindow.isMaximized() || mainWindow.isFullScreen();
+		const stored = store.get('windowBounds') || {};
+		let width = Number.isFinite(stored.width) ? stored.width : 1280;
+		let height = Number.isFinite(stored.height) ? stored.height : 720;
+		if (!isMax) {
+			const bounds = mainWindow.getBounds();
+			width = bounds.width;
+			height = bounds.height;
 		}
-		else{
-			let { width, height } = mainWindow.getBounds();
-			store.set('windowBounds', { width, height , isMax});	
+		store.set('windowBounds', { width, height, max: isMax });
+	}
+	function scheduleSaveWindowBounds() {
+		if (boundsSaveTimer) clearTimeout(boundsSaveTimer);
+		boundsSaveTimer = setTimeout(() => {
+			boundsSaveTimer = null;
+			saveWindowBounds();
+		}, 250);
+	}
+	mainWindow.on('resize', scheduleSaveWindowBounds);
+	mainWindow.on('maximize', scheduleSaveWindowBounds);
+	mainWindow.on('unmaximize', scheduleSaveWindowBounds);
+	mainWindow.on('enter-full-screen', scheduleSaveWindowBounds);
+	mainWindow.on('leave-full-screen', scheduleSaveWindowBounds);
+	mainWindow.on('close', () => {
+		if (boundsSaveTimer) {
+			clearTimeout(boundsSaveTimer);
+			boundsSaveTimer = null;
 		}
-        
-    });
+		saveWindowBounds();
+	});
 
 
 	
