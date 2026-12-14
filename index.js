@@ -164,8 +164,10 @@ app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('ignore-certificate-errors', 'true');
 app.commandLine.appendSwitch('allow-insecure-localhost', 'true');
 
-let sendWindow = (identifier, message) => {
-    mainWindow.webContents.send(identifier, message);
+let sendWindow = (identifier, ...args) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(identifier, ...args);
+    }
 };
 
 const store = new Store({
@@ -341,6 +343,9 @@ app.on('ready',   () => {
 		
 	 }
      mainWindow.show()
+     if (mainWindow.isFocused()) {
+         registerAppShortcuts();
+     }
 	})
 	mainWindow.on('enter-full-screen', sendFullscreenState);
 	mainWindow.on('leave-full-screen', sendFullscreenState);
@@ -444,56 +449,51 @@ app.on('ready',   () => {
 	}
 
 	async function clearCacheFunction() {
-		if (!mainWindow) {
+		if (!mainWindow || mainWindow.isDestroyed()) {
 			return;
 		}
-		console.log('clearCacheFunction()!');
-		await mainWindow.webContents.session.clearCache();
-		console.log('Cleared cache done! restarting..');
+		try {
+			await mainWindow.webContents.session.clearCache();
+		} catch (error) {
+			console.error('Failed to clear cache:', error);
+			return;
+		}
 		app.relaunch();
 		app.exit();
 	}
 
-	app.on('browser-window-focus', () => {
-			globalShortcut.register('CTRL+SHIFT+q', () => {
-				if (mainWindow) {
-					mainWindow.webContents.send('new-tab');
+	const appShortcuts = [
+		['CTRL+SHIFT+q', () => sendWindow('new-tab')],
+		['CommandOrControl+F', () => sendWindow('on-find')],
+		['CTRL+SHIFT+I', () => {
+			if (mainWindow && !mainWindow.isDestroyed()) {
+				mainWindow.webContents.openDevTools();
+			}
+		}],
+		['CmdOrCtrl+=', () => sendWindow('zoom-page', 0.2)],
+		['CmdOrCtrl+-', () => sendWindow('zoom-page', -0.2)],
+		['CmdOrCtrl+0', () => sendWindow('zoom-page', 0)],
+		['CTRL+SHIFT+F10', () => clearCacheFunction()]
+	];
+
+	function registerAppShortcuts() {
+		if (!mainWindow || mainWindow.isDestroyed()) return;
+		for (const [accelerator, handler] of appShortcuts) {
+			if (!globalShortcut.isRegistered(accelerator)) {
+				const registered = globalShortcut.register(accelerator, handler);
+				if (!registered) {
+					console.warn('Failed to register shortcut:', accelerator);
 				}
-			});
+			}
+		}
+	}
 
-			globalShortcut.register('CommandOrControl+F', () => {
-			mainWindow.webContents.send('on-find');
-			});
-			
-			
-			//globalShortcut.register("F11", toggleWindowFullScreen);
-			//globalShortcut.register("Escape", () => mainWindow.setFullScreen(true));
+	function unregisterAppShortcuts() {
+		globalShortcut.unregisterAll();
+	}
 
-			globalShortcut.register("CTRL+SHIFT+I", () => {
-			 mainWindow.webContents.openDevTools();
-			});
-			
-			globalShortcut.register('CmdOrCtrl+=', () => {
-				sendWindow('zoom-page', 0.2);
-			});
-			globalShortcut.register('CmdOrCtrl+-', () => {
-				sendWindow('zoom-page', -0.2);
-			});
-			globalShortcut.register('CmdOrCtrl+0', () => {
-				sendWindow('zoom-page', 0);
-			});
-		
-			globalShortcut.register("CTRL+SHIFT+F10", () => {
-				let session = mainWindow.webContents.session;
-				session.clearCache();
-				app.relaunch();
-				app.exit();
-			});
-	})
-
-	app.on('browser-window-blur', () => {
-	  globalShortcut.unregisterAll()
-	})
+	app.on('browser-window-focus', registerAppShortcuts);
+	app.on('browser-window-blur', unregisterAppShortcuts);
 
 		
 	mainWindow.webContents.zoomFactor = 1;
