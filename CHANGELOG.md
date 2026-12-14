@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ad blocking loads `@cliqz/adblocker-electron` and `cross-fetch` lazily, can be toggled in settings, and reports loading/enabled/error status.
 - Flash plugin version detection distinguishes a missing plugin file and scans embedded version text without per-byte string allocations.
 - Start page URL detection handles IPv6 and IDN hosts and treats ambiguous terms such as `node.js` as search queries.
+- electron-builder now packages only runtime app files and required production modules (excluding docs, source maps, previews, unused images/dependencies, `flashver` duplicates and build output), and `extraResources` copies only the Flash plugin for the target platform. On Linux the test build's `app.asar` shrank from 32 MB to 4.1 MB and `resources/flashver` from 46 MB to 20 MB.
 
 ### Testing
 
