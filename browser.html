@@ -514,13 +514,13 @@ navBar.addEventListener('keyup', checkFavorites);
 		
 		let  listFavorites  = store.get('favorites');
 		console.log('checkFavoritess', listFavorites);
-		if(listFavorites){
+		if(Array.isArray(listFavorites)){
 			let inputText = navBar.value;
 			let deURL;
 			
 			for ( var i=0; i < listFavorites.length; i++) 
 			{
-				
+				if(typeof listFavorites[i] !== 'string') continue;
 				deURL = listFavorites[i].replace(/(^\w+:|^)\/\//, '');
 				deURL = deURL.replace("www.", "");
 				//console.log(i  + "  " + listFavorites[i] + "!" + deURL);
