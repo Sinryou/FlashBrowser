@@ -1,10 +1,10 @@
 const {
     app,
     BrowserWindow,
-	globalShortcut,
     Menu,
     dialog,
-    ipcMain
+    ipcMain,
+    screen
 } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -12,7 +12,6 @@ const Store = require('./store.js');
 const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
 const swfByWebContents = new Map();
-let lastFallbackSwfURL = null;
 function isSwfUrl(url) {
 	return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
 }
@@ -21,8 +20,6 @@ function recordSwf(details) {
 	if (!/^(https?:|file:)/i.test(details.url)) return;
 	if (typeof details.webContentsId === 'number') {
 		swfByWebContents.set(details.webContentsId, details.url);
-	} else {
-		lastFallbackSwfURL = details.url;
 	}
 }
 const {download} = require('electron-dl');
@@ -116,15 +113,14 @@ if (process.platform !== "darwin") {
 	app.commandLine.appendSwitch('high-dpi-support', "1");
 }
 if (!app.isPackaged) {
-	app.commandLine.appendSwitch("--enable-logging");
-	app.commandLine.appendSwitch("--log-level", 4);
+	app.commandLine.appendSwitch('enable-logging');
+	app.commandLine.appendSwitch('log-level', '4');
 }
 
 // SECURITY NOTE: Load PPAPI Flash plugin with error handling
 try {
-	const isPackaged = __dirname.includes(".asar");
 	// 基础资源路径：开发环境用 __dirname，打包后用 process.resourcesPath
-	const baseResourcesPath = isPackaged ? process.resourcesPath : __dirname;
+	const baseResourcesPath = app.isPackaged ? process.resourcesPath : __dirname;
 	const pluginPath = path.join(baseResourcesPath, pluginName);
 	// 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
 	// 各平台插件版本并不相同，所以从实际文件读取
@@ -159,7 +155,7 @@ let sendWindow = (identifier, ...args) => {
 const store = new Store({
   configName: 'user-preferences',
   defaults: {
-    windowBounds: { width: 1280, height: 720, max: false },
+    windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
     adblockEnabled: false
   }
 });
@@ -235,14 +231,10 @@ function setAdblockEnabled(enabled) {
 	applyAdblockPreference();
 }
 
-// Add error handlers to catch any unhandled errors
+// Log unhandled errors instead of terminating the app immediately, so a
+// recoverable main-process error does not discard the current session.
 process.on('uncaughtException', (error) => {
 	console.error('UNCAUGHT EXCEPTION:', error);
-	if (app.isReady()) {
-		app.exit(1);
-	} else {
-		process.exit(1);
-	}
 });
 
 process.on('unhandledRejection', (reason) => {
@@ -252,24 +244,64 @@ process.on('unhandledRejection', (reason) => {
 app.on('ready',   () => {
 	if (!gotSingleInstanceLock) return;
 
-	// Build and set menu inside ready event (required on macOS)
+	// Build and set menu inside ready event (required on macOS). Keep standard
+	// Edit roles so copy/paste/undo work on macOS, and hide the menu bar on
+	// platforms that use the custom title bar.
+	const isMac = process.platform === 'darwin';
 	const template = [
+		...(isMac ? [{
+			label: app.name,
+			submenu: [
+				{ role: 'about' },
+				{ type: 'separator' },
+				{ role: 'services' },
+				{ type: 'separator' },
+				{ role: 'hide' },
+				{ role: 'hideOthers' },
+				{ role: 'unhide' },
+				{ type: 'separator' },
+				{ role: 'quit' }
+			]
+		}] : [{
+			label: 'File',
+			submenu: [{ role: 'quit' }]
+		}]),
 		{
-		  label: 'Flash Browser',
-		  visible:true,
-		  submenu: [
-			{
-			  label: 'Exit FullScreen',
-			  accelerator: "Esc",
-			  visible:false,
-			  click(_item, focusedWindow) {
-					const win = focusedWindow || mainWindow;
-					if (win && win.isFullScreen()) {
-						win.setFullScreen(false);
+			label: 'Edit',
+			submenu: [
+				{ role: 'undo' },
+				{ role: 'redo' },
+				{ type: 'separator' },
+				{ role: 'cut' },
+				{ role: 'copy' },
+				{ role: 'paste' },
+				{ role: 'delete' },
+				{ type: 'separator' },
+				{ role: 'selectAll' }
+			]
+		},
+		{
+			label: 'View',
+			submenu: [
+				{
+					label: 'Toggle Full Screen',
+					click() {
+						toggleWindowFullScreen();
 					}
 				}
-			}
-		  ]
+			]
+		},
+		{
+			label: 'Window',
+			submenu: isMac ? [
+				{ role: 'minimize' },
+				{ role: 'zoom' },
+				{ type: 'separator' },
+				{ role: 'front' }
+			] : [
+				{ role: 'minimize' },
+				{ role: 'close' }
+			]
 		}
 	];
 
@@ -281,20 +313,22 @@ app.on('ready',   () => {
 	}
 
     const windowBounds = store.get('windowBounds') || {};
-    let { width, height, max } = windowBounds;
-    let isMax = !!(max || windowBounds.isMax);
+    let { width, height } = windowBounds;
+    const isMax = !!(windowBounds.max || windowBounds.isMax);
+    const isFullscreen = !!windowBounds.fullscreen;
+    const savedX = windowBounds.x;
+    const savedY = windowBounds.y;
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 100 || height < 100) {
         width = 1280;
         height = 720;
     }
-    let filePath = pendingOpenUrl || findSwfArgument(process.argv, process.cwd()) || 'filePath';
-    pendingOpenUrl = null;
-    mainWindow = new BrowserWindow({
+    const windowOptions = {
         width: width,
         height: height,
 		titleBarStyle: 'hidden',
 		frame: true,
-		show:true,
+		show: true,
+		autoHideMenuBar: true,
 		backgroundColor: '#202124',
         webPreferences: {
             nodeIntegration: true,
@@ -302,26 +336,50 @@ app.on('ready',   () => {
             plugins: true,
 	    contextIsolation: false,
 	    enableRemoteModule: true,
-	    additionalArguments: [filePath]
+	    additionalArguments: [pendingOpenUrl || findSwfArgument(process.argv, process.cwd()) || 'filePath']
         }
-    });
+    };
+    if (Number.isFinite(savedX) && Number.isFinite(savedY)) {
+        const restoreBounds = { x: savedX, y: savedY, width, height };
+        const isOnScreen = screen.getAllDisplays().some(display => {
+            const area = display.workArea;
+            return restoreBounds.x < area.x + area.width &&
+                restoreBounds.x + restoreBounds.width > area.x &&
+                restoreBounds.y < area.y + area.height &&
+                restoreBounds.y + restoreBounds.height > area.y;
+        });
+        if (isOnScreen) {
+            windowOptions.x = savedX;
+            windowOptions.y = savedY;
+        }
+    }
+    pendingOpenUrl = null;
+    mainWindow = new BrowserWindow(windowOptions);
+    if (!isMac) {
+        mainWindow.setMenuBarVisibility(false);
+    }
 
     // electron-navigation's bundled electron-context-menu@0.9.1 calls the removed
     // webview.getWebContents(). Its menu is disabled in the renderer; attach the
     // main-process context menu to each guest webContents instead.
+    mainWindow.webContents.on('before-input-event', handleBeforeInput);
     mainWindow.webContents.on('did-attach-webview', (_event, contents) => {
         const disposeContextMenu = contextMenu({
             ...contextMenuOptions,
             window: contents
         });
-        contents.once('destroyed', disposeContextMenu);
+        contents.on('before-input-event', handleBeforeInput);
+        contents.once('destroyed', () => {
+            disposeContextMenu();
+            swfByWebContents.delete(contents.id);
+        });
     });
 
     // Inject the compatibility preload into every page loaded in this session
     // (including <webview> guests) before the page's own scripts run.
     mainWindow.webContents.session.setPreloads([path.join(__dirname, 'preload.js')]);
 
-    mainWindow.loadURL(`file://${__dirname}/browser.html`);
+    mainWindow.loadURL(pathToFileURL(path.join(__dirname, 'browser.html')).href);
 
 	// Modify the user agent for DarkOrbit/WhatsApp requests and record SWF URLs.
 	const filter = { urls: ['*://*/*'] };
@@ -395,22 +453,14 @@ app.on('ready',   () => {
 	
 	 
 	mainWindow.once('ready-to-show', () => {
-		if(isMax) {	
-		if(process.platform === "win32"){
+		if (isMax) {
 			mainWindow.maximize();
-			
 		}
-		else{
-			mainWindow.setFullScreen(true)
+		if (isFullscreen) {
+			mainWindow.setFullScreen(true);
 		}
-		
-		
-	 }
-     mainWindow.show()
-     if (mainWindow.isFocused()) {
-         registerAppShortcuts();
-     }
-	})
+		mainWindow.show();
+	});
 	mainWindow.on('enter-full-screen', sendFullscreenState);
 	mainWindow.on('leave-full-screen', sendFullscreenState);
 	mainWindow.webContents.on('did-finish-load', () => {
@@ -431,16 +481,26 @@ app.on('ready',   () => {
 	let boundsSaveTimer = null;
 	function saveWindowBounds() {
 		if (!mainWindow || mainWindow.isDestroyed()) return;
-		const isMax = mainWindow.isMaximized() || mainWindow.isFullScreen();
+		const maximized = mainWindow.isMaximized();
+		const fullscreen = mainWindow.isFullScreen();
 		const stored = store.get('windowBounds') || {};
 		let width = Number.isFinite(stored.width) ? stored.width : 1280;
 		let height = Number.isFinite(stored.height) ? stored.height : 720;
-		if (!isMax) {
+		let x = Number.isFinite(stored.x) ? stored.x : null;
+		let y = Number.isFinite(stored.y) ? stored.y : null;
+		if (!maximized && !fullscreen) {
 			const bounds = mainWindow.getBounds();
 			width = bounds.width;
 			height = bounds.height;
+			x = bounds.x;
+			y = bounds.y;
 		}
-		store.set('windowBounds', { width, height, max: isMax });
+		const nextBounds = { width, height, max: maximized, fullscreen };
+		if (Number.isFinite(x) && Number.isFinite(y)) {
+			nextBounds.x = x;
+			nextBounds.y = y;
+		}
+		store.set('windowBounds', nextBounds);
 	}
 	function scheduleSaveWindowBounds() {
 		if (boundsSaveTimer) clearTimeout(boundsSaveTimer);
@@ -467,9 +527,8 @@ app.on('ready',   () => {
 	ipcMain.on('download-button', async (event, info = {}) => {
 		const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
 		const activeUrl = info && typeof info.url === 'string' ? info.url : null;
-		const url = (webContentsId !== null && swfByWebContents.get(webContentsId)) ||
-			(activeUrl && (isSwfUrl(activeUrl) || /^file:\/\//i.test(activeUrl)) ? activeUrl : null) ||
-			lastFallbackSwfURL;
+		const recordedUrl = webContentsId !== null ? swfByWebContents.get(webContentsId) : null;
+		const url = recordedUrl || (activeUrl && isSwfUrl(activeUrl) ? activeUrl : null);
 		if (!url || !/^(https?:|file:)/i.test(url)) {
 			console.warn('No SWF URL found for the current tab');
 			if (mainWindow && !mainWindow.isDestroyed()) {
@@ -526,38 +585,82 @@ app.on('ready',   () => {
 		app.exit();
 	}
 
-	const appShortcuts = [
-		['CTRL+SHIFT+q', () => sendWindow('new-tab')],
-		['CommandOrControl+F', () => sendWindow('on-find')],
-		['CTRL+SHIFT+I', () => {
-			if (mainWindow && !mainWindow.isDestroyed()) {
-				mainWindow.webContents.openDevTools();
-			}
-		}],
-		['CmdOrCtrl+=', () => sendWindow('zoom-page', 0.2)],
-		['CmdOrCtrl+-', () => sendWindow('zoom-page', -0.2)],
-		['CmdOrCtrl+0', () => sendWindow('zoom-page', 0)],
-		['CTRL+SHIFT+F10', () => clearCacheFunction()]
-	];
+	function handleBeforeInput(event, input) {
+		if (!input || input.type !== 'keyDown') return;
 
-	function registerAppShortcuts() {
-		if (!mainWindow || mainWindow.isDestroyed()) return;
-		for (const [accelerator, handler] of appShortcuts) {
-			if (!globalShortcut.isRegistered(accelerator)) {
-				const registered = globalShortcut.register(accelerator, handler);
-				if (!registered) {
-					console.warn('Failed to register shortcut:', accelerator);
-				}
-			}
+		const key = input.key || '';
+		const lowerKey = key.length === 1 ? key.toLowerCase() : key;
+		const mod = input.control || input.meta;
+		const shift = input.shift;
+		const alt = input.alt;
+
+		if (key === 'F11' && !mod && !alt && !shift) {
+			event.preventDefault();
+			toggleWindowFullScreen();
+			return;
 		}
-	}
+		if (key === 'Escape' && !mod && !alt && !shift) {
+			if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) {
+				event.preventDefault();
+				exitFullScreen();
+			}
+			return;
+		}
+		if (key === 'F5' && !mod && !alt && !shift) {
+			event.preventDefault();
+			sendWindow('app-command', 'reload');
+			return;
+		}
+		if (key === 'F12' && !mod && !alt && !shift) {
+			event.preventDefault();
+			sendWindow('app-command', 'toggle-devtools');
+			return;
+		}
+		if (alt && !mod && !shift) {
+			if (key === 'ArrowLeft') {
+				event.preventDefault();
+				sendWindow('app-command', 'back');
+			} else if (key === 'ArrowRight') {
+				event.preventDefault();
+				sendWindow('app-command', 'forward');
+			}
+			return;
+		}
+		if (alt || !mod) return;
 
-	function unregisterAppShortcuts() {
-		globalShortcut.unregisterAll();
+		let command = null;
+		if (key === 'Tab') {
+			command = shift ? 'prev-tab' : 'next-tab';
+		} else if (shift && lowerKey === 'i') {
+			command = 'toggle-devtools';
+		} else if (shift && lowerKey === 'q') {
+			// Preserve the previous shortcut for opening a new tab.
+			command = 'new-tab';
+		} else if (shift && lowerKey === 'f10') {
+			event.preventDefault();
+			clearCacheFunction();
+			return;
+		} else if (!shift && lowerKey === 't') {
+			command = 'new-tab';
+		} else if (!shift && lowerKey === 'w') {
+			command = 'close-tab';
+		} else if (!shift && lowerKey === 'l') {
+			command = 'focus-address';
+		} else if (!shift && lowerKey === 'r') {
+			command = 'reload';
+		} else if (!shift && lowerKey === 'f') {
+			command = 'find';
+		} else if (key === '=' || key === '+' || key === 'Add') {
+			command = 'zoom-in';
+		} else if (key === '-' || key === '_' || key === 'Subtract') {
+			command = 'zoom-out';
+		} else if (!shift && key === '0') {
+			command = 'zoom-reset';
+		}
+		if (!command) return;
+		event.preventDefault();
+		sendWindow('app-command', command);
 	}
-
-	app.on('browser-window-focus', registerAppShortcuts);
-	app.on('browser-window-blur', unregisterAppShortcuts);
 
 		
 	mainWindow.webContents.zoomFactor = 1;

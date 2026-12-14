@@ -5,6 +5,25 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (error page, window state and shortcut fixes)
+
+### Fixed
+
+- Failed page loads now render a safe built-in error page instead of throwing `TypeError: this.executeJavaScript is not a function` inside `electron-navigation`; the internal guest-view rejection produced by failed navigations is also suppressed.
+- Save SWF no longer accepts arbitrary `file://` URLs (which saved local pages such as `startpage.html`) and no longer falls back to a global last SWF from another tab; per-tab SWF records are removed when the guest is destroyed.
+- Development logging switches now use valid Electron switch names (`enable-logging`, `log-level`).
+- Flash plugin resource lookup uses `app.isPackaged`, and the browser UI is loaded with `pathToFileURL`.
+- Window bounds now store maximized and fullscreen states separately (plus validated x/y position), and maximize is used consistently across platforms instead of restoring it as fullscreen on Linux/macOS.
+- Replaced the minimal application menu with role-based menus (restoring standard Edit/Quit roles on macOS) and replaced `globalShortcut` with local `before-input-event` handling on the main window and guest pages. Added common shortcuts for new/close tab, reload, address bar, tab switching, back/forward, find, zoom, DevTools for the active page, and fullscreen.
+- `Store` writes preferences atomically through a temp file and rename, logs write failures instead of crashing, and `uncaughtException` no longer force-exits the application.
+
+### Testing
+
+- [x] `npm run lint` passes
+- [x] Failed navigation shows the custom error page with no renderer exception
+- [x] Ctrl+T/Ctrl+W/Ctrl+L/Ctrl+F/zoom shortcuts and F11/Esc work with focus in both the browser UI and a guest page
+- [x] Fullscreen state is saved separately from maximized state, restored on restart, and `windowBounds` writes leave no temp files
+
 ## [Unreleased] - 2026-12-14 (reset custom homepage)
 
 ### Added

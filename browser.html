@@ -78,10 +78,30 @@
                     options.contextMenu = false;
                     options.postTabOpenCallback = webview => {
                         webview.setAttribute('plugins', '');
+                        webview.addEventListener('did-fail-load', event => {
+                            if (!event || event.errorCode === -3 || event.isMainFrame === false) return;
+                            showLoadErrorInWebview(webview, event);
+                        });
                     }
                     return {options};
                 }
             });
+			// electron-navigation's did-fail-load handler calls this method, which
+			// does not exist on the Navigation instance. Suppress it and render a
+			// safe error page from our own listener in postTabOpenCallback.
+			enav.executeJavaScript = () => {};
+
+			// Failed webview loads also reject Electron's internal guest-view
+			// promise. The did-fail-load handler above already shows the error page.
+			window.addEventListener('unhandledrejection', event => {
+				const reason = event.reason;
+				const message = reason && (reason.message || String(reason));
+				if (typeof message === 'string' &&
+					message.includes('ELECTRON_GUEST_VIEW_MANAGER_CALL') &&
+					message.includes('Error invoking remote method')) {
+					event.preventDefault();
+				}
+			});
 			// electron-navigation writes the address of the current page into the address bar.
 			// The start page is a local file, so show an empty address bar there.
 			const addressBar = document.getElementById('nav-ctrls-url');
@@ -94,29 +114,17 @@
 			});
 			
 			
-			let isFullScreen = false;
 			function applyFullscreenUI(fullScreen) {
-				isFullScreen = !!fullScreen;
+				const isFullScreen = !!fullScreen;
 				header.style.display = isFullScreen ? "none" : oldStyle;
 				tabs.style.display = isFullScreen ? "none" : oldStyle1;
 				nav.style.display = isFullScreen ? "none" : oldStyle2;
 				topspacer.style.display = isFullScreen ? "none" : oldStyle3;
 			}
 
-			function toggleFullscreen(event) {
-				if (event.type === 'click') {
-					ipcRenderer.send('fullScreen-click');
-					return;
-				}
-				if (event.key === 'F11') {
-					event.preventDefault();
-					ipcRenderer.send('fullScreen-click');
-				} else if (event.key === 'Escape' && isFullScreen) {
-					event.preventDefault();
-					ipcRenderer.send('exit-fullscreen');
-				}
+			function toggleFullscreen() {
+				ipcRenderer.send('fullScreen-click');
 			}
-			window.addEventListener('keydown', toggleFullscreen, true);
 
             let nav = document.getElementById('nav-body-ctrls');
 			let tabs = document.getElementById('nav-body-tabs');
@@ -271,11 +279,21 @@ savetButton.onclick = SaveSWFFunction;
 nav.appendChild(savetButton);
 function SaveSWFFunction() {
 	const webview = getActiveWebview();
-	ipcRenderer.send('download-button', webview ? {
-		webContentsId: webview.getWebContentsId(),
-		url: webview.getURL()
-	} : {});
-}	
+	if (!webview) {
+		ipcRenderer.send('download-button', {});
+		return;
+	}
+	let info = {};
+	try {
+		info = {
+			webContentsId: webview.getWebContentsId(),
+			url: webview.getURL()
+		};
+	} catch (error) {
+		console.error('Failed to get active tab info:', error);
+	}
+	ipcRenderer.send('download-button', info);
+}
 
 
 //FullScreen Buton
@@ -410,17 +428,12 @@ function handleDoubleClick () {
 	ipcRenderer.on('fullscreen-state', (event, fullScreen) => {
 		applyFullscreenUI(fullScreen);
 	});
-	ipcRenderer.on('new-tab', () => {
-		enav.newTab(START_PAGE, { icon: 'clean' });
-	});
 	ipcRenderer.on('open-file', (event, url) => {
 		if (typeof url !== 'string') return;
 		enav.newTab(url, /^file:\/\//i.test(url) ? { title: 'Local file' } : {});
 	});
-	ipcRenderer.on('zoom-page', (event, delta) => {
-		if (typeof delta === 'number') {
-			setActiveWebviewZoom(delta);
-		}
+	ipcRenderer.on('app-command', (event, command) => {
+		runAppCommand(command);
 	});
 
 	const adblockToggle = document.getElementById('adblock-toggle');
@@ -580,7 +593,7 @@ function createFindInPageForActiveWebview() {
 	}
 }
 
-ipcRenderer.on('on-find', () => {
+function openFindInPage() {
 	try {
 		const find = createFindInPageForActiveWebview();
 		if (find) {
@@ -589,7 +602,131 @@ ipcRenderer.on('on-find', () => {
 	} catch (error) {
 		console.error('Error opening find window:', error);
 	}
-});
+}
+
+ipcRenderer.on('on-find', openFindInPage);
+
+function withActiveWebview(callback) {
+	const webview = getActiveWebview();
+	if (!webview) return;
+	try {
+		callback(webview);
+	} catch (error) {
+		console.error('Error running webview command:', error);
+	}
+}
+
+function runAppCommand(command) {
+	switch (command) {
+		case 'new-tab':
+			enav.newTab(START_PAGE, { icon: 'clean' });
+			break;
+		case 'close-tab': {
+			const closeButton = document.querySelector('.nav-tabs-tab.active .nav-tabs-close');
+			if (closeButton) closeButton.click();
+			break;
+		}
+		case 'reload':
+			withActiveWebview(webview => webview.reload());
+			break;
+		case 'focus-address':
+			addressBar.focus();
+			addressBar.select();
+			break;
+		case 'next-tab':
+			enav.nextTab();
+			break;
+		case 'prev-tab':
+			enav.prevTab();
+			break;
+		case 'back':
+			withActiveWebview(webview => webview.goBack());
+			break;
+		case 'forward':
+			withActiveWebview(webview => webview.goForward());
+			break;
+		case 'find':
+			openFindInPage();
+			break;
+		case 'zoom-in':
+			setActiveWebviewZoom(ZOOM_STEP);
+			break;
+		case 'zoom-out':
+			setActiveWebviewZoom(-ZOOM_STEP);
+			break;
+		case 'zoom-reset':
+			setActiveWebviewZoom(0);
+			break;
+		case 'toggle-devtools':
+			withActiveWebview(webview => webview.openDevTools());
+			break;
+		default:
+			break;
+	}
+}
+
+function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
+	const payload = JSON.stringify({
+		errorCode: Number.isFinite(errorCode) ? errorCode : 0,
+		errorDescription: String(errorDescription || ''),
+		validatedURL: String(validatedURL || '')
+	});
+	return `(() => {
+		const info = ${payload};
+		const root = document.body || document.documentElement;
+		if (!root) return;
+		root.textContent = '';
+		const box = document.createElement('div');
+		box.style.cssText = 'box-sizing:border-box;min-height:100vh;padding:40px;background:#f5f5f5;color:#202124;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;';
+		const title = document.createElement('h2');
+		title.textContent = 'This page failed to load';
+		title.style.cssText = 'margin:0 0 16px;text-align:center;';
+		const detail = document.createElement('p');
+		detail.textContent = 'ERROR [ ' + info.errorCode + ', ' + info.errorDescription + ' ]';
+		detail.style.cssText = 'margin:0 0 24px;text-align:center;color:#5f6368;';
+		const list = document.createElement('ul');
+		list.style.cssText = 'max-width:720px;margin:0 auto 24px;line-height:1.8;';
+		const urlItem = document.createElement('li');
+		urlItem.textContent = 'Check the address: ' + info.validatedURL;
+		const retryItem = document.createElement('li');
+		const retry = document.createElement('a');
+		retry.href = '#';
+		retry.textContent = 'Reload the page';
+		retry.addEventListener('click', event => {
+			event.preventDefault();
+			location.reload();
+		});
+		retryItem.appendChild(retry);
+		const searchItem = document.createElement('li');
+		const search = document.createElement('a');
+		search.href = 'https://www.google.com/search?q=' + encodeURIComponent(info.validatedURL);
+		search.textContent = 'Search this address';
+		searchItem.appendChild(search);
+		list.appendChild(urlItem);
+		list.appendChild(retryItem);
+		list.appendChild(searchItem);
+		const actions = document.createElement('p');
+		actions.style.cssText = 'text-align:center;';
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.textContent = 'Reload';
+		button.style.cssText = 'padding:8px 20px;cursor:pointer;';
+		button.addEventListener('click', () => location.reload());
+		actions.appendChild(button);
+		box.appendChild(title);
+		box.appendChild(detail);
+		box.appendChild(list);
+		box.appendChild(actions);
+		root.appendChild(box);
+	})()`;
+}
+
+function showLoadErrorInWebview(webview, event) {
+	const script = buildLoadErrorScript(event.errorCode, event.errorDescription, event.validatedURL);
+	webview.executeJavaScript(script).catch(error => {
+		console.error('Failed to render load error page:', error);
+	});
+}
 
 
 				
