@@ -16,9 +16,10 @@ const contextMenu = require('electron-context-menu');
 const { ipcMain } = require('electron');
 let swfURL = 'no swf'
 const {download} = require('electron-dl');
-contextMenu({
+const contextMenuOptions = {
 	showSaveImageAs: true
-});
+};
+contextMenu(contextMenuOptions);
 
 let mainWindow;
 
@@ -205,6 +206,17 @@ app.on('ready',   () => {
 	    enableRemoteModule: true,
 	    additionalArguments: [filePath]
         }
+    });
+
+    // electron-navigation's bundled electron-context-menu@0.9.1 calls the removed
+    // webview.getWebContents(). Its menu is disabled in the renderer; attach the
+    // main-process context menu to each guest webContents instead.
+    mainWindow.webContents.on('did-attach-webview', (event, contents) => {
+        const disposeContextMenu = contextMenu({
+            ...contextMenuOptions,
+            window: contents
+        });
+        contents.once('destroyed', disposeContextMenu);
     });
 
     mainWindow.loadURL(`file://${__dirname}/browser.html`);

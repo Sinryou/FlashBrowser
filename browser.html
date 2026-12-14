@@ -65,6 +65,9 @@
                 // The "+" button opens the start page instead of google.com
                 newTabParams: [START_PAGE, {icon: "clean"}],
                 newTabCallback: (url, options) => {
+                    // Use the main-process context menu; the one bundled with
+                    // electron-navigation is incompatible with Electron 11.
+                    options.contextMenu = false;
                     options.postTabOpenCallback = webview => {
                         webview.setAttribute('plugins', '');
                     }
