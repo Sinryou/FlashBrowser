@@ -71,13 +71,13 @@ A browser dedicating to supporting adobe flash.
 Run flash player in browser on:
 
 Windows 10
-:link: [Download Installer](https://github.com/radubirsan/FlashBrowser/releases) (86 MB) 
+:link: [Download Installer](https://github.com/Sinryou/FlashBrowser/releases) (86 MB) 
 
 MacOS
-:link: [Download Installer](https://github.com/radubirsan/FlashBrowser/releases/tag/v0.2) (268 MB) 
+:link: [Download Installer](https://github.com/Sinryou/FlashBrowser/releases/tag/v0.2) (268 MB) 
 
 Linux (tested on Ubuntu)
-:link: [Download Installer](https://github.com/radubirsan/FlashBrowser/releases/tag/v0.01) ([Run flash on Ubuntu tutorial](https://flash.pm/2021/09/23/run-flash-player-on-linux-ubuntu-with-flashbrowser-in-14-steps/)) 
+:link: [Download Installer](https://github.com/Sinryou/FlashBrowser/releases/tag/v0.01) ([Run flash on Ubuntu tutorial](https://flash.pm/2021/09/23/run-flash-player-on-linux-ubuntu-with-flashbrowser-in-14-steps/)) 
 
 # How do I use it?
 
@@ -94,7 +94,7 @@ https://www.youtube.com/watch?v=NZFzMEZ9l-Y
 
 <br/>![Capture](https://wethegeek.com/wp-content/uploads/2021/07/Adobe-Flash-Player.png)
 <br/>![Captures](https://images-na.ssl-images-amazon.com/images/I/A1p%2BBYQK5BL.png)
-<br/>![Captures](https://github.com/radubirsan/FlashBrowser/blob/main/unnamed.png)
+<br/>![Captures](https://github.com/Sinryou/FlashBrowser/blob/main/unnamed.png)
 
 You can run it from the command line (ex: FlashBrowser.exe D:\\Achilles.swf ) :
 
@@ -151,5 +151,11 @@ You can run it from the command line (ex: FlashBrowser.exe D:\\Achilles.swf ) :
 
 ---
 
-[Download Count](https://hanadigital.github.io/grev/?user=radubirsan&repo=FlashBrowser2)
+## License
+
+MIT License — Copyright (c) 2021 DarkAlias, Copyright (c) 2021-2026 radubirsan, Copyright (c) 2026 Sinryou. See [LICENSE](LICENSE).
+
+---
+
+[Download Count](https://hanadigital.github.io/grev/?user=Sinryou&repo=FlashBrowser)
 
