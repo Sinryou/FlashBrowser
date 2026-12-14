@@ -313,6 +313,26 @@ app.on('ready',   () => {
    });
 
 
+	ipcMain.on('fullScreen-click', toggleWindowFullScreen);
+	ipcMain.on('clearChache-click', clearCacheFunction);
+
+	function toggleWindowFullScreen() {
+		if (mainWindow) {
+			mainWindow.setFullScreen(!mainWindow.isFullScreen());
+		}
+	}
+
+	async function clearCacheFunction() {
+		if (!mainWindow) {
+			return;
+		}
+		console.log('clearCacheFunction()!');
+		await mainWindow.webContents.session.clearCache();
+		console.log('Cleared cache done! restarting..');
+		app.relaunch();
+		app.exit();
+	}
+
 	app.on('browser-window-focus', () => {
 			globalShortcut.register('CTRL+SHIFT+q', () => {
 				console.log(22321 + enav)
@@ -331,35 +351,6 @@ app.on('ready',   () => {
 			//globalShortcut.register("F11", toggleWindowFullScreen);
 			//globalShortcut.register("Escape", () => mainWindow.setFullScreen(true));
 
-
-
-		
-
-		   function toggleWindowFullScreen(){
-				mainWindow.setFullScreen(!mainWindow.isFullScreen())
-			}
-			ipcMain.on('fullScreen-click', toggleWindowFullScreen);
-			
-			
-			
-			ipcMain.on('clearChache-click', clearCacheFunction);
-			async function clearCacheFunction(){
-				console.log('clearCacheFunction()!')
-				await mainWindow.webContents.session.clearCache()
-				.then(()=>{
-					console.log('Cleared cache done! restarting..')
-					app.relaunch();
-					app.exit();
-				})
-
-				//console.log(22331,mainWindow.webContents.clearCache )
-				//let session = mainWindow.webContents.session;
-				//	mainWindow.webContents.clearCache();
-				//	app.relaunch();
-				//	app.exit();
-			}
-			
-		
 			globalShortcut.register("CTRL+SHIFT+I", () => {
 			 mainWindow.webContents.openDevTools();
 			});
