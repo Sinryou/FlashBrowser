@@ -427,6 +427,9 @@ function handleDoubleClick (event) {
 	div.style = "display: none;";
 	require('electron').ipcRenderer.on('ping', showHideSettings);
 	require('electron').ipcRenderer.on('Esc', exitFullScreen);
+	ipcRenderer.on('new-tab', () => {
+		enav.newTab(START_PAGE, { icon: 'clean' });
+	});
 
 
 function showHideSettings(event, message, refresh){

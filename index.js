@@ -347,12 +347,9 @@ app.on('ready',   () => {
 
 	app.on('browser-window-focus', () => {
 			globalShortcut.register('CTRL+SHIFT+q', () => {
-				console.log(22321 + enav)
-				NAV.newTab('https://www.flash.pm/browser/preview', {
-					close: false,
-					icon: NAV.TAB_ICON,
-					
-				});
+				if (mainWindow) {
+					mainWindow.webContents.send('new-tab');
+				}
 			});
 
 			globalShortcut.register('CommandOrControl+F', () => {
