@@ -10,6 +10,7 @@ function fiae(platform) {
 	console.error(new Error(`IA32 arch for platform "${platform}" is not supported`));
 };
 const path = require('path');
+const { pathToFileURL } = require('url');
 const Store = require('./store.js');
 const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
@@ -22,6 +23,59 @@ const contextMenuOptions = {
 contextMenu(contextMenuOptions);
 
 let mainWindow;
+let pendingOpenUrl = null;
+let rendererReady = false;
+
+function toSwfUrl(input, cwd) {
+	if (typeof input !== 'string') return null;
+	let value = input.trim();
+	if (!value) return null;
+	value = value.replace(/^FlashBrowser:/i, '');
+	if (/^https?:\/\//i.test(value)) {
+		return /\.swf(?:[?#].*)?$/i.test(value) ? value : null;
+	}
+	if (/^file:\/\//i.test(value)) {
+		return /\.swf(?:[?#].*)?$/i.test(value) ? value : null;
+	}
+	const pathOnly = value.split(/[?#]/)[0];
+	if (!/\.swf$/i.test(pathOnly)) return null;
+	return pathToFileURL(path.resolve(cwd || process.cwd(), pathOnly)).href;
+}
+
+function findSwfArgument(argv, cwd) {
+	for (let i = 1; i < argv.length; i++) {
+		const arg = argv[i];
+		if (!arg || arg.startsWith('-') || arg === '.' || arg === __dirname) continue;
+		const swfUrl = toSwfUrl(arg, cwd);
+		if (swfUrl) return swfUrl;
+	}
+	return null;
+}
+
+function openUrlInWindow(url) {
+	if (!url) return;
+	if (!mainWindow || mainWindow.isDestroyed() || !rendererReady) {
+		pendingOpenUrl = url;
+		return;
+	}
+	mainWindow.webContents.send('open-file', url);
+	if (mainWindow.isMinimized()) mainWindow.restore();
+	mainWindow.focus();
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+	app.quit();
+} else {
+	app.on('second-instance', (event, commandLine, workingDirectory) => {
+		if (mainWindow && !mainWindow.isDestroyed()) {
+			if (mainWindow.isMinimized()) mainWindow.restore();
+			mainWindow.focus();
+		}
+		const swfUrl = findSwfArgument(commandLine, workingDirectory);
+		if (swfUrl) openUrlInWindow(swfUrl);
+	});
+}
 
 let pluginName = null; //put the right flash plugin in depending on the operating system.
 switch (process.platform) {
@@ -118,6 +172,7 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 app.on('ready',   () => {
+	if (!gotSingleInstanceLock) return;
 
 	// Build and set menu inside ready event (required on macOS)
 	const template = [
@@ -153,44 +208,8 @@ app.on('ready',   () => {
         width = 1280;
         height = 720;
     }
-    let filePath = 'filePath';
-	console.log("inti param" + process.argv);
-
-	// SECURITY: Validate command-line arguments for SWF file paths
-	if(process.argv.length >= 2 && process.argv[1].indexOf(".swf") > 1) {
-		try {
-			const input = process.argv[1];
-
-			// Validate HTTP/HTTPS URLs
-			if(input.indexOf("http") >= 0) {
-				console.log(998 + input);
-				const cleanUrl = input.replace("FlashBrowser:", "");
-
-				// Basic URL validation to prevent malformed URLs
-				if(cleanUrl.match(/^https?:\/\/.+\.swf(\?.*)?$/i)) {
-					filePath = cleanUrl;
-				} else {
-					console.error('Invalid URL format:', cleanUrl);
-				}
-			}
-			// Validate local file paths
-			else {
-				let localPath = input;
-				// Sanitize path separators
-				localPath = localPath.replace(/\\/g, "/");
-
-				// Basic path traversal prevention - warn about suspicious patterns
-				if(localPath.includes("../") || localPath.includes("..\\")) {
-					console.warn('Warning: Path contains traversal patterns:', localPath);
-				}
-
-				filePath = 'file:///' + localPath;
-			}
-		} catch (error) {
-			console.error('Error processing file path:', error);
-			filePath = 'filePath'; // Reset to default on error
-		}
-	}
+    let filePath = pendingOpenUrl || findSwfArgument(process.argv, process.cwd()) || 'filePath';
+    pendingOpenUrl = null;
     mainWindow = new BrowserWindow({
         width: width,
         height: height,
@@ -272,6 +291,7 @@ app.on('ready',   () => {
     sendWindow("version", app.getVersion());
     
     mainWindow.on('closed', () => {
+        rendererReady = false;
         mainWindow = null;
     });
 	
@@ -296,7 +316,15 @@ app.on('ready',   () => {
 	})
 	mainWindow.on('enter-full-screen', sendFullscreenState);
 	mainWindow.on('leave-full-screen', sendFullscreenState);
-	mainWindow.webContents.on('did-finish-load', sendFullscreenState);
+	mainWindow.webContents.on('did-finish-load', () => {
+		rendererReady = true;
+		sendFullscreenState();
+		if (pendingOpenUrl) {
+			const url = pendingOpenUrl;
+			pendingOpenUrl = null;
+			mainWindow.webContents.send('open-file', url);
+		}
+	});
 
 
 	// Upper Limit is working of 500 %
@@ -438,10 +466,10 @@ app.on('ready',   () => {
 	
 });
 
-app.on('open-file', (event, path) =>
-{
+app.on('open-file', (event, filePath) => {
     event.preventDefault();
-    console.log(path);
+    const swfUrl = toSwfUrl(filePath);
+    if (swfUrl) openUrlInWindow(swfUrl);
 });
 
 

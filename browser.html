@@ -152,28 +152,17 @@
 //clipboard.writeText('Example String');
 //let clipboardStr = clipboard.readText();
 var length = window.process.argv.length;
-var lastArgument = window.process.argv[length-1]
-	if(lastArgument && lastArgument.indexOf("file:///") == 0) {		
-		console.log(lastArgument);
-		//lastArgument = 'file:///D:/FlashPM/FlashBrowser-master/AS3.html';
-		//lastArgument = 'file:///D:/FlashPM/FlashBrowser-master/noimage.swf';
-		//var path2 = lastArgument.replace(/\\/g, "/");
-		//path2 = 'file:///' + path2;
-		// open a local file, and use a custom icon
-		enav.newTab(lastArgument, {     	
-			title: 'Local file'            
-		})
-	}
-	//else if(clipboardStr.indexOf("https://") == 0) {
-	 //  enav.newTab(clipboardStr);
-	  
-	//}
-	else if(home){
-		//console.log("WE HAGE CUSTOM HOMEPAGE" + home);
-		enav.newTab(home, {icon: "icons/restore-w-24.png"})}
-	else{
-		enav.newTab(START_PAGE, {icon: "clean"});
-		}
+var lastArgument = window.process.argv[length - 1];
+const initialSwfUrl = typeof lastArgument === 'string' &&
+	(/^file:\/\//i.test(lastArgument) || /^https?:\/\//i.test(lastArgument))
+	? lastArgument : null;
+if (initialSwfUrl) {
+	enav.newTab(initialSwfUrl, /^file:\/\//i.test(initialSwfUrl) ? { title: 'Local file' } : {});
+} else if (home) {
+	enav.newTab(home, { icon: "icons/restore-w-24.png" });
+} else {
+	enav.newTab(START_PAGE, { icon: "clean" });
+}
 		
 	
 
@@ -424,6 +413,10 @@ function handleDoubleClick (event) {
 	});
 	ipcRenderer.on('new-tab', () => {
 		enav.newTab(START_PAGE, { icon: 'clean' });
+	});
+	ipcRenderer.on('open-file', (event, url) => {
+		if (typeof url !== 'string') return;
+		enav.newTab(url, /^file:\/\//i.test(url) ? { title: 'Local file' } : {});
 	});
 	ipcRenderer.on('zoom-page', (event, delta) => {
 		if (typeof delta === 'number') {
