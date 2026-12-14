@@ -122,7 +122,7 @@ app.on('ready',   () => {
 	// Build and set menu inside ready event (required on macOS)
 	const template = [
 		{
-		  label: 'FilterX',
+		  label: 'Flash Browser',
 		  visible:true,
 		  submenu: [
 			{
@@ -130,9 +130,9 @@ app.on('ready',   () => {
 			  accelerator: "Esc",
 			  visible:false,
 			  click(item, focusedWindow) {
-					if (focusedWindow.isFullScreen()) {
-						focusedWindow.setFullScreen(false);
-						mainWindow.webContents.send('Esc');
+					const win = focusedWindow || mainWindow;
+					if (win && win.isFullScreen()) {
+						win.setFullScreen(false);
 					}
 				}
 			}
@@ -294,6 +294,9 @@ app.on('ready',   () => {
 	 }
      mainWindow.show()
 	})
+	mainWindow.on('enter-full-screen', sendFullscreenState);
+	mainWindow.on('leave-full-screen', sendFullscreenState);
+	mainWindow.webContents.on('did-finish-load', sendFullscreenState);
 
 
 	// Upper Limit is working of 500 %
@@ -345,11 +348,24 @@ app.on('ready',   () => {
 
 
 	ipcMain.on('fullScreen-click', toggleWindowFullScreen);
+	ipcMain.on('exit-fullscreen', exitFullScreen);
 	ipcMain.on('clearChache-click', clearCacheFunction);
 
+	function sendFullscreenState() {
+		if (mainWindow && !mainWindow.isDestroyed()) {
+			mainWindow.webContents.send('fullscreen-state', mainWindow.isFullScreen());
+		}
+	}
+
 	function toggleWindowFullScreen() {
-		if (mainWindow) {
+		if (mainWindow && !mainWindow.isDestroyed()) {
 			mainWindow.setFullScreen(!mainWindow.isFullScreen());
+		}
+	}
+
+	function exitFullScreen() {
+		if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) {
+			mainWindow.setFullScreen(false);
 		}
 	}
 
