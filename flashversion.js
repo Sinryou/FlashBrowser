@@ -6,7 +6,7 @@ const path = require('path');
 // plugins that are in this repository. They are not the same on every platform.
 const SHIPPED_VERSION = {
   win32: '32.0.0.363',
-  linux: '32.0.0.371',
+  linux: '32.0.0.465',
   darwin: '32.0.0.303'
 };
 
@@ -43,7 +43,7 @@ function readResourceVersion(data) {
 }
 
 // Linux .so and macOS binary: the version is embedded as ASCII text,
-// e.g. "32.0.0.371 (64-bit)".
+// e.g. "32.0.0.465 (64-bit)".
 function isVersionByte(byte) {
   return (byte >= 48 && byte <= 57) || byte === 46;
 }
