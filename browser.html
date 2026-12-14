@@ -60,10 +60,22 @@
 		catch (error) {
 		    home  = null;
 		}
+		const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
+		let findInPage = null;
+		let findInPageWebContentsId = null;
             const enav = new (require('electron-navigation'))({
                 defaultFavicons: true,
                 // The "+" button opens the start page instead of google.com
                 newTabParams: [START_PAGE, {icon: "clean"}],
+                changeTabCallback: () => {
+                    if (findInPage) {
+                        try {
+                            findInPage.closeFindWindow();
+                        } catch (error) {
+                            console.error('Error closing FindInPage:', error);
+                        }
+                    }
+                },
                 newTabCallback: (url, options) => {
                     // Use the main-process context menu; the one bundled with
                     // electron-navigation is incompatible with Electron 11.
@@ -546,34 +558,50 @@ navBar.addEventListener('keyup', checkFavorites);
     }
 
 
-//Find on Page	
-let finInwebview = document.getElementById('nav-body-views').getElementsByClassName("active")[0];
-let findInPage;
-
-try {
-	const FindInPage = require('electron-find').FindInPage;
-	const { remote } = require('electron');
-	findInPage = new FindInPage(remote.getCurrentWebContents(), {
-		parentElement:document.querySelector('#nav-body-views'), offsetTop : 70, boxBgColor :'#000000', boxShadowColor  :'#111111'
-	});
-} catch (error) {
-	console.error('Error initializing FindInPage:', error);
+//Find on Page
+function createFindInPageForActiveWebview() {
+	const webview = getActiveWebview();
+	if (!webview) return null;
+	try {
+		const { remote } = require('electron');
+		const webContentsId = webview.getWebContentsId();
+		if (!webContentsId) return null;
+		if (findInPage && findInPageWebContentsId === webContentsId) {
+			return findInPage;
+		}
+		if (findInPage) {
+			try {
+				findInPage.destroy();
+			} catch (error) {
+				console.error('Error destroying FindInPage:', error);
+			}
+			findInPage = null;
+			findInPageWebContentsId = null;
+		}
+		const guestContents = remote.webContents.fromId(webContentsId);
+		if (!guestContents) return null;
+		const FindInPage = require('electron-find').FindInPage;
+		findInPage = new FindInPage(guestContents, {
+			parentElement: document.querySelector('#nav-body-views'), offsetTop : 70, boxBgColor :'#000000', boxShadowColor  :'#111111'
+		});
+		findInPageWebContentsId = webContentsId;
+		return findInPage;
+	} catch (error) {
+		console.error('Error initializing FindInPage:', error);
+		return null;
+	}
 }
 
-
-ipcRenderer.on('on-find', (e, args) => {
-	
-
-
+ipcRenderer.on('on-find', () => {
 	try {
-		if (findInPage) {
-			findInPage.openFindWindow();
-			console.log(223 + document.querySelector('#nav-body-views'));
+		const find = createFindInPageForActiveWebview();
+		if (find) {
+			find.openFindWindow();
 		}
 	} catch (error) {
 		console.error('Error opening find window:', error);
 	}
-})
+});
 
 
 				
