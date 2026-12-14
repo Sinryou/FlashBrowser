@@ -210,23 +210,17 @@ if (initialSwfUrl) {
 let setHomeButton = document.createElement("button");
 			 setHomeButton.className = 'fs-button';
 			 setHomeButton.innerHTML = TOOLBAR_ICONS.home;
-			 setHomeButton.title = 'Set as homepage';
+			 setHomeButton.title = 'Set as homepage (empty address restores default)';
 			 setHomeButton.onclick = setHome;
 			 nav.appendChild(setHomeButton);
 			 function setHome() {
 				try {
 					// SECURITY: Sanitize URL input before setting as homepage
                     let homeURL = document.getElementById('nav-ctrls-url').value;
+					homeURL = typeof homeURL === 'string' ? homeURL.trim() : '';
 
-					// Basic URL validation
-					if (!homeURL || homeURL.trim() === '') {
-						console.warn('Empty URL provided');
-						return;
-					}
-
-					// Sanitize and validate URL format
-					homeURL = homeURL.trim();
-					if (!homeURL.match(/^(https?:\/\/|file:\/\/\/)/i)) {
+					// An empty address restores the default start page.
+					if (homeURL && !homeURL.match(/^(https?:\/\/|file:\/\/\/)/i)) {
 						console.warn('Invalid URL protocol:', homeURL);
 						return;
 					}
