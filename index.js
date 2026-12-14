@@ -333,6 +333,10 @@ app.on('ready',   () => {
         contents.once('destroyed', disposeContextMenu);
     });
 
+    // Inject the compatibility preload into every page loaded in this session
+    // (including <webview> guests) before the page's own scripts run.
+    mainWindow.webContents.session.setPreloads([path.join(__dirname, 'preload.js')]);
+
     mainWindow.loadURL(`file://${__dirname}/browser.html`);
 
 	// Uncomment to open DevTools for debugging:
