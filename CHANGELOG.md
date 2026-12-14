@@ -5,6 +5,18 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (Linux Flash plugin update)
+
+### Changed
+
+- Replaced the bundled Linux x64 Pepper Flash plugin `flashver/libpepflashplayer.so` with Adobe Flash Player `32.0.0.465` patched using the Linux 64-bit Chrome PPAPI patch set from [FlashPatch](https://github.com/darktohka/FlashPatch) to bypass its post-EOL killswitch. Updated the Linux fallback version in `flashversion.js` to `32.0.0.465`.
+
+### Testing
+
+- [x] `flashversion.js` reports `32.0.0.465` for the bundled plugin (SHA-256 `98d458d7feece05baa6bfa9b5e3ec12ca594588bf284aef13468e85c35ed82a1`)
+- [x] `npm run lint` passes
+- [x] Electron 11.5.0: test-flash-player, mole.61.com, seer2 play page, and both direct `Client.swf` URLs render normally with the patched plugin
+
 ## [Unreleased] - 2026-12-14 (English and Chinese localization)
 
 ### Added
