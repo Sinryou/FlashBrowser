@@ -44,12 +44,16 @@ function readResourceVersion(data) {
 
 // Linux .so and macOS binary: the version is embedded as ASCII text,
 // e.g. "32.0.0.371 (64-bit)".
+function isVersionByte(byte) {
+  return (byte >= 48 && byte <= 57) || byte === 46;
+}
+
 function readEmbeddedVersion(data) {
   for (const bits of ['64', '32']) {
     const suffix = Buffer.from(' (' + bits + '-bit)');
     for (let end = data.indexOf(suffix); end !== -1; end = data.indexOf(suffix, end + 1)) {
       let start = end;
-      while (start > 0 && /[.\d]/.test(data.toString('latin1', start - 1, start))) start--;
+      while (start > 0 && isVersionByte(data[start - 1])) start--;
       const version = normalize(data.toString('latin1', start, end));
       if (version) return version;
     }
@@ -61,8 +65,17 @@ function readEmbeddedVersion(data) {
 // reports the version that is really installed instead of a fixed number.
 function getFlashVersion(pluginPath) {
   const fallback = SHIPPED_VERSION[process.platform] || null;
+  let stat;
   try {
-    if (fs.statSync(pluginPath).isDirectory()) {
+    stat = fs.statSync(pluginPath);
+  } catch (error) {
+    return null;
+  }
+  if (!stat.isDirectory() && !stat.isFile()) {
+    return null;
+  }
+  try {
+    if (stat.isDirectory()) {
       return readBundleVersion(pluginPath) || fallback;
     }
     const data = fs.readFileSync(pluginPath);

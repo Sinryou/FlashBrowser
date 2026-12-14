@@ -139,14 +139,16 @@ try {
 	// 基础资源路径：开发环境用 __dirname，打包后用 process.resourcesPath
 	const baseResourcesPath = isPackaged ? process.resourcesPath : __dirname;
 	const pluginPath = path.join(baseResourcesPath, pluginName);
-	app.commandLine.appendSwitch('ppapi-flash-path', pluginPath);
 	// 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
 	// 各平台插件版本并不相同，所以从实际文件读取
 	const flashVersion = getFlashVersion(pluginPath);
 	if (flashVersion) {
+		app.commandLine.appendSwitch('ppapi-flash-path', pluginPath);
 		app.commandLine.appendSwitch('ppapi-flash-version', flashVersion);
+		console.log(`Flash plugin loaded from: ${pluginPath} (version ${flashVersion})`);
+	} else {
+		console.warn(`Flash plugin not found: ${pluginPath}`);
 	}
-	console.log(`Flash plugin loaded from: ${pluginPath} (version ${flashVersion})`);
 } catch (error) {
 	console.error('Failed to load Flash plugin:', error);
 }
