@@ -579,7 +579,11 @@ app.on('open-file', (event, filePath) => {
 
 
 function homeSetter(homepage) {
-	store.set('homepage', homepage);
+	if (typeof homepage === 'string' && homepage.trim()) {
+		store.set('homepage', homepage.trim());
+	} else {
+		store.delete('homepage');
+	}
 }
 
 function favoriteSetter(url) {

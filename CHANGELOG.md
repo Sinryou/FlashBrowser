@@ -5,6 +5,16 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (reset custom homepage)
+
+### Added
+
+- Clicking "Set as homepage" with an empty address bar now clears the saved `homepage` preference and restores the default local start page. `Store` gained a `delete(key)` method and `sethome('')` removes the key instead of saving an empty value.
+
+### Testing
+
+- [x] With a custom `homepage` in `user-preferences.json`, opening a new default start page tab (empty address bar) and clicking "Set as homepage" removes the `homepage` key from the config file
+
 ## [Unreleased] - 2026-12-14 (dependency cleanup and linting)
 
 ### Changed
