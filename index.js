@@ -409,17 +409,15 @@ function homeSetter(a){
 exports.setFavorite = (a) => favoriteSetter(a);
 	
 function favoriteSetter(a){
-     let fav =  store.get('favorites');
-	 if(fav && fav.indexOf(a) ==-1 ) {
+     let fav = store.get('favorites');
+	 if (!Array.isArray(fav)) {
+		 fav = [];
+	 }
+	 if(fav.indexOf(a) === -1) {
 	     fav.push(a);
 		 store.set('favorites', fav);
-		 settingsShow(true)
+		 settingsShow(true);
 	 }
-	 else{
-		 fav =  new Array()// [a]
-		 store.set('favorites', fav);
-	 }
-    
 	 console.log("S url:" + fav.indexOf(a));
 };
 
@@ -439,7 +437,10 @@ function removeAllFav(){
 exports.removeFav = (a) => removeFav(a);
 
 function removeFav(a){
-     let fav =  store.get('favorites');
+     let fav = store.get('favorites');
+	 if (!Array.isArray(fav)) {
+		 fav = [];
+	 }
 	 let fav2 = [] 
 	 for ( var i=0; i<fav.length; i++){
 		if(i!=a && typeof fav[i] === 'string'){
@@ -455,7 +456,10 @@ function removeFav(a){
 exports.showSettings = (a) => settingsShow(a);
 	
 function settingsShow(a){
-	let fav =  store.get('favorites');
+	let fav = store.get('favorites');
+	if (!Array.isArray(fav)) {
+		fav = [];
+	}
 	mainWindow.webContents.send('ping', fav, a);
 };
 
