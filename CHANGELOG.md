@@ -5,6 +5,23 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (single-source preferences, ad blocker cache and build cleanup)
+
+### Changed
+
+- Preferences are now owned only by the main process. `browser.html` no longer instantiates its own `Store` or reads `user-preferences.json`; it loads the initial snapshot through a synchronous `get-preferences` IPC and is updated through `preferences-changed`. Favorite, homepage and settings actions now use IPC instead of `remote.require('./index')`, and `store.js` only uses `electron.app`.
+- The ad blocker engine is cached in `userData/adblock-engine.bin` (serialized `ElectronBlocker`) using atomic temp-file + rename writes. Cached engines load immediately without network access; caches older than 24 hours trigger a non-blocking background refresh, and unreadable or outdated caches are removed and rebuilt.
+- Removed the legacy `electron-packager` scripts (`build1`-`build4`, `buildWin32`, `buildWin64`) and the `@electron/packager` devDependency, and pruned the corresponding `package-lock.json` entries. Added `buildMac` and made `publish` platform-independent (`electron-builder --publish always`).
+- Aligned the GitHub publish configuration with the `repository` field (`radubirsan/FlashBrowser`), replacing the mismatched `comunity/FlashBrowser` owner.
+
+### Testing
+
+- [x] `npm run lint` passes
+- [x] Fresh-profile Electron smoke test: favorites added/removed/cleared, autocomplete, settings overlay refresh, and homepage set/clear all persist and sync through IPC with no renderer exceptions
+- [x] Ad blocker cache created on first enable, loads in ~50 ms from cache on restart, refreshes a stale cache in the background, and leaves no temp files
+- [x] `npm ci --dry-run --offline` reports the lockfile is up to date; `npm ls --depth=0` shows no `@electron/packager`
+- [x] `electron-builder --linux --dir --publish never` succeeds and generated `app-update.yml` points to `radubirsan/FlashBrowser`
+
 ## [Unreleased] - 2026-12-14 (error page, window state and shortcut fixes)
 
 ### Fixed

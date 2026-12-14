@@ -1,10 +1,10 @@
-const electron = require('electron');
+const { app } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 class Store {
   constructor(opts = {}) {
-    const userDataPath = (electron.app || electron.remote.app).getPath('userData');
+    const userDataPath = app.getPath('userData');
     this.path = path.join(userDataPath, opts.configName + '.json');
     this.defaults = (opts.defaults && typeof opts.defaults === 'object') ? opts.defaults : {};
     this.data = parseDataFile(this.path, this.defaults);

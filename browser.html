@@ -42,20 +42,13 @@
 		
         <script>
 	 const { ipcRenderer } = require('electron');
-		const Store = require('./store');
-		const store = new Store({
-		  configName: 'user-preferences'
-		});
 		// Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
 		const START_PAGE = require('url').pathToFileURL(require('path').join(__dirname, 'startpage.html')).href;
 		const isStartPage = url => typeof url === 'string' && (url === START_PAGE || url.startsWith(START_PAGE + '#'));
-		let  home
-		try{
-			  home  = store.get('homepage');
-		}
-		catch (error) {
-		    home  = null;
-		}
+		// The main process is the single source of truth for persisted preferences.
+		const initialPreferences = ipcRenderer.sendSync('get-preferences') || {};
+		let favorites = Array.isArray(initialPreferences.favorites) ? initialPreferences.favorites : [];
+		let home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
 		const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
 		let findInPage = null;
 		let findInPageWebContentsId = null;
@@ -206,9 +199,7 @@ if (initialSwfUrl) {
 						return;
 					}
 
-					const { remote } = require('electron');
-					const mainProcess = remote.require('./index');
-					mainProcess.setFavorite(favURL);
+					ipcRenderer.send('add-favorite', favURL);
 				} catch (error) {
 					console.error('Error setting favorite:', error);
 				}
@@ -233,9 +224,7 @@ let setHomeButton = document.createElement("button");
 						return;
 					}
 
-					const { remote } = require('electron');
-					const mainProcess = remote.require('./index');
-					mainProcess.sethome(homeURL);
+					ipcRenderer.send('set-homepage', homeURL);
 				} catch (error) {
 					console.error('Error setting homepage:', error);
 				}
@@ -342,13 +331,7 @@ let muteButton = document.createElement("button");
 
 ///// Clear Favorites Button ////
 			 function clearAllFavorites() {
-				try {
-					const { remote } = require('electron');
-					const mainProcess = remote.require('./index.js');
-					mainProcess.removeAllFav();
-				} catch (error) {
-					console.error('Error clearing favorites:', error);
-				}
+				ipcRenderer.send('remove-all-favorites');
             }
 
 /////Settings Button /////	
@@ -360,13 +343,7 @@ let muteButton = document.createElement("button");
 			 settingsButton.onclick = showSettings;
 			 nav.appendChild(settingsButton);
 			 function showSettings() {
-				try {
-					const { remote } = require('electron');
-					const mainProcess = remote.require('./index');
-					mainProcess.showSettings();
-				} catch (error) {
-					console.error('Error showing settings:', error);
-				}
+				showHideSettings(favorites);
             }
 
 			document.getElementById('overlay-close').addEventListener('click', () => showHideSettings());
@@ -421,9 +398,11 @@ function handleDoubleClick () {
 		enav.newTab(e.target.href);
 	}
 
-	ipcRenderer.on('ping', (event, favorites, refresh) => {
-		store.data.favorites = Array.isArray(favorites) ? favorites : [];
-		showHideSettings(favorites, refresh);
+	ipcRenderer.on('preferences-changed', (event, preferences) => {
+		if (!preferences) return;
+		favorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
+		home = typeof preferences.homepage === 'string' ? preferences.homepage : null;
+		refreshSettingsIfOpen();
 	});
 	ipcRenderer.on('fullscreen-state', (event, fullScreen) => {
 		applyFullscreenUI(fullScreen);
@@ -459,17 +438,18 @@ function handleDoubleClick () {
 	ipcRenderer.send('get-adblock-state');
 
 
-function showHideSettings(message, refresh){
+function refreshSettingsIfOpen() {
+	var div = document.getElementById('overlay');
+	if (window.getComputedStyle(div).display === 'none') return;
+	var list = document.getElementById('favoritesDiv');
+	list.innerHTML = "";
+	list.appendChild(makeUL(favorites));
+}
+
+function showHideSettings(message) {
 	var div = document.getElementById('overlay');
 	var list = document.getElementById('favoritesDiv');
 	var isHidden = window.getComputedStyle(div).display === 'none';
-	if (refresh) {
-		if (!isHidden) {
-			list.innerHTML = "";
-			list.appendChild(makeUL(message));
-		}
-		return;
-	}
 	if (isHidden) {
 		list.innerHTML = "";
 		list.appendChild(makeUL(message));
@@ -500,13 +480,7 @@ function makeUL(array) {
 			btn.id = i;
 			btn.style = "border: none; background: none; color: hotpink;  background-color: #222222;  margin-left: 30px; ";
 			btn.onclick = function (event) {
-				try {
-					const { remote } = require('electron');
-					const mainProcess = remote.require('./index');
-					mainProcess.removeFav(event.target.id);
-				} catch (error) {
-					console.error('Error removing favorite:', error);
-				}
+				ipcRenderer.send('remove-favorite', event.target.id);
 			};
 
 		item.style = 'color:hotpink;font-size: 23px;'
@@ -538,15 +512,14 @@ navBar.addEventListener('keyup', checkFavorites);
 		
 		
 		
-		let  listFavorites  = store.get('favorites');
-		if(Array.isArray(listFavorites)){
+		if(Array.isArray(favorites)){
 			let inputText = navBar.value;
 			let deURL;
 			
-			for ( var i=0; i < listFavorites.length; i++) 
+			for ( var i=0; i < favorites.length; i++) 
 			{
-				if(typeof listFavorites[i] !== 'string') continue;
-				deURL = listFavorites[i].replace(/(^\w+:|^)\/\//, '');
+				if(typeof favorites[i] !== 'string') continue;
+				deURL = favorites[i].replace(/(^\w+:|^)\/\//, '');
 				deURL = deURL.replace("www.", "");
 				if(e.keyCode !=8 && e.keyCode !=17 && !e.ctrlKey && deURL != inputText && deURL && deURL.indexOf(inputText) == 0 ) {
 					navBar.value = deURL;
