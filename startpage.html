@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
     <head>
         <meta charset="utf-8">
-        <title>新标签页</title>
+        <title>New Tab</title>
         <style>
             html, body { height: 100%; }
             body {
@@ -73,19 +73,43 @@
         <form>
             <label class="search-box">
                 <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                <input type="text" placeholder="搜索或输入网址" autocomplete="off" spellcheck="false" autofocus>
+                <input type="text" placeholder="Search or enter address" autocomplete="off" spellcheck="false" autofocus>
             </label>
             <div class="engines"></div>
         </form>
         <script>
+            const MESSAGES = {
+                en: {
+                    title: 'New Tab',
+                    placeholder: 'Search or enter address',
+                    engines: { google: 'Google', baidu: 'Baidu', bing: 'Bing' }
+                },
+                'zh-CN': {
+                    title: '新标签页',
+                    placeholder: '搜索或输入网址',
+                    engines: { google: 'Google', baidu: '百度', bing: '必应' }
+                }
+            };
+            function resolveLocale() {
+                const fromQuery = new URLSearchParams(location.search).get('lang');
+                if (fromQuery && MESSAGES[fromQuery]) return fromQuery;
+                const system = String(navigator.language || '').toLowerCase();
+                return system.startsWith('zh') ? 'zh-CN' : 'en';
+            }
+            const LOCALE = resolveLocale();
+            const TEXT = MESSAGES[LOCALE];
+            document.documentElement.lang = LOCALE;
+            document.title = TEXT.title;
+            const input = document.querySelector('input');
+            input.placeholder = TEXT.placeholder;
+
             // The first one is the default. The choice is remembered in localStorage.
             const ENGINES = [
-                { id: 'google', name: 'Google', search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
-                { id: 'baidu', name: '百度', search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
-                { id: 'bing', name: '必应', search: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q) }
+                { id: 'google', name: TEXT.engines.google, search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
+                { id: 'baidu', name: TEXT.engines.baidu, search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
+                { id: 'bing', name: TEXT.engines.bing, search: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q) }
             ];
             const STORAGE_KEY = 'searchEngine';
-            const input = document.querySelector('input');
 
             let engine = ENGINES[0];
             try {

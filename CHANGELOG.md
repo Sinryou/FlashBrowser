@@ -5,6 +5,21 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (English and Chinese localization)
+
+### Added
+
+- Added shared localization dictionaries in `locales.js` for English and Simplified Chinese (`zh-CN`), with `auto` language preference resolving from the system locale (Chinese locales map to `zh-CN`, everything else to `en`).
+- Added a language selector (`System default` / `简体中文` / `English`) to the settings overlay. The preference is stored in `user-preferences.json` and broadcast to the renderer.
+- Localized the browser toolbar tooltips, settings overlay, window controls, navigation dependency tooltips, favorite removal labels, ad blocker statuses, load error page, application/dialog strings, native menu labels, and context menu labels.
+- Localized `startpage.html` (title, search placeholder, and search engine names) through a `?lang=` parameter supplied by the browser UI; existing start page tabs reload when the language changes.
+
+### Testing
+
+- [x] `npm run lint` passes
+- [x] `locales.js` resolves `auto` to `zh-CN` for Chinese system locales and `en` for other locales; explicit preferences take precedence
+- [x] Electron smoke test: switching between `zh-CN` and `en` updates the browser UI, toolbar/nav tooltips, menu labels, start page title/placeholder/engine names, and error page text; the preference persists across restarts
+
 ## [Unreleased] - 2026-12-14 (Sinryou fork repository and MIT license)
 
 ### Changed

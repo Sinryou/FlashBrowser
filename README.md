@@ -83,6 +83,8 @@ Linux (tested on Ubuntu)
 
 **Start page:** the browser opens on an empty page with a search box. Google is the default search engine; click 百度 or 必应 to switch (the choice is remembered). A URL typed into the box opens directly. The "+" button opens the same page. To open a different page at startup, use the "Set as homepage" button on it; clicking that button with an empty address bar restores this default start page.
 
+**Language:** the settings panel includes a language selector supporting English, 简体中文, and "System default" (automatic detection). The choice is saved and applied to the browser interface, menus, dialogs, error pages, and start page.
+
 How to Enable Adobe Flash Player on Chrome Browser?
 How to install flash player browser video:
 
