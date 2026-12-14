@@ -5,6 +5,41 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (experience and stability fixes)
+
+### Fixed
+
+- Favorites added or removed in the main process are pushed to the renderer so address bar autocomplete updates without restarting.
+- Find in page (`Ctrl+F`) targets the active `<webview>` guest `WebContents` instead of the browser chrome and switches targets when tabs change.
+- Keyboard zoom shortcuts zoom the active page, clamp the zoom factor to 0.25–5, and `Ctrl+0` resets page zoom.
+- Window bounds persistence now reads/writes the same `max` flag (with legacy `isMax` support) and debounces disk writes.
+- Windows custom window controls initialize before fullscreen styles are captured; removed invalid `display: true`/`display: visible` CSS and duplicate `fs-button` IDs.
+- Closing the last tab now opens a normal closable start page tab; clicking the remaining tab no longer opens an extra tab.
+- Title bar double-click now loads `remote` correctly and works outside macOS.
+- Fullscreen state is synchronized from the main window via `enter-full-screen`/`leave-full-screen` events; F11/Escape handling and Esc menu guards were fixed.
+- Command-line SWF paths/URLs, `open-file`, single-instance handoff, and proper file URL encoding were implemented.
+- Save SWF now tracks SWF requests per tab (including MIME-detected responses) and reports when no SWF is available.
+- Removed the unused broken `settings.html`.
+- Global shortcuts check registration results, guard missing windows, and share the async clear-cache-and-restart path.
+- Production logging flags are gated to development builds; noisy console logs and unused code were removed; uncaught exceptions no longer continue silently.
+- CSP is only added to HTML document responses that do not already have a CSP, and no longer breaks WebSocket/worker policies.
+- Ad blocking loads `@cliqz/adblocker-electron` and `cross-fetch` lazily, can be toggled in settings, and reports loading/enabled/error status.
+- Flash plugin version detection distinguishes a missing plugin file and scans embedded version text without per-byte string allocations.
+- Start page URL detection handles IPv6 and IDN hosts and treats ambiguous terms such as `node.js` as search queries.
+
+### Testing
+
+Verified on Linux x64 with Electron 11.5.0:
+
+- [x] Fresh profile starts on the start page with no renderer exceptions
+- [x] Favorites propagate to the renderer store immediately after the first click and address bar suggestions refresh
+- [x] Zoom clamps to 0.25 and resets to 1; find box attaches to the active guest `WebContents`
+- [x] Closing the last tab leaves one closable start page tab
+- [x] Fullscreen state IPC hides/restores toolbar UI; settings overlay opens, shows favorites and ad-block toggle, and closes
+- [x] Ad-block toggle dynamically loads the blocker, reports `Enabled`, then disables again
+- [x] Second-instance launch with a `.swf` path opens that file in the existing window; initial CLI `.swf` launch opens it directly
+- [x] Start page URL detection: `node.js` searches, IPv4/IPv6/IDN/`.xyz` open as URLs
+
 ## [Unreleased] - 2026-12-14 (bug fixes)
 
 ### Fixed
