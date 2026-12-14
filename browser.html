@@ -593,28 +593,15 @@ ipcRenderer.on('on-find', () => {
 				
 					 
 
-//Promote on last tab close:
-	let closeTabBtns = document.getElementsByClassName("nav-tabs-tab")[0];
-	console.log("closeTabBtns " + closeTabBtns)
-	closeTabBtns.addEventListener('click', closeTab);
-	console.log("closeTabBtns A#");
-   function closeTab(e){
-   
-	console.log("CLOSE A#" + document.getElementsByClassName('nav-tabs-tab').length);
-		if(document.getElementsByClassName('nav-tabs-tab').length == 1) {
-			
-			   enav.newTab(START_PAGE, {
-                    close: false,
-                    icon: "clean",
-					
-                });
-				
-				//$('#nav-body-tabs').css({ opacity: 0.0 });
-				// $('#nav-body-tabs').hide()
-				// $('#nav-body-ctrls').hide()
-				//win.close();
-			}
-			};
+// Keep at least one tab open when the last tab is closed.
+const tabsContainer = document.getElementById('nav-body-tabs');
+tabsContainer.addEventListener('click', (event) => {
+	const closeButton = event.target && event.target.closest ? event.target.closest('.nav-tabs-close') : null;
+	if (!closeButton) return;
+	if (document.querySelectorAll('.nav-tabs-tab').length === 0) {
+		enav.newTab(START_PAGE, { icon: 'clean' });
+	}
+});
 
 
         </script>
