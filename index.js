@@ -172,9 +172,81 @@ let sendWindow = (identifier, ...args) => {
 const store = new Store({
   configName: 'user-preferences',
   defaults: {
-    windowBounds: { width: 1280, height: 720, max:false }
+    windowBounds: { width: 1280, height: 720, max: false },
+    adblockEnabled: false
   }
 });
+
+let adblocker = null;
+let adblockLoadPromise = null;
+let adblockState = { enabled: false, status: 'disabled', message: '' };
+
+function updateAdblockState(patch) {
+	adblockState = { ...adblockState, ...patch };
+	sendWindow('adblock-state', { ...adblockState });
+}
+
+async function loadAdblocker() {
+	if (adblocker) return adblocker;
+	if (!adblockLoadPromise) {
+		adblockLoadPromise = (async () => {
+			const { ElectronBlocker } = require('@cliqz/adblocker-electron');
+			const { fetch } = require('cross-fetch');
+			return ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
+		})();
+	}
+	try {
+		adblocker = await adblockLoadPromise;
+		adblockLoadPromise = null;
+		return adblocker;
+	} catch (error) {
+		adblockLoadPromise = null;
+		throw error;
+	}
+}
+
+async function applyAdblockPreference() {
+	if (!store.get('adblockEnabled')) {
+		if (adblocker && mainWindow && !mainWindow.isDestroyed()) {
+			try {
+				const session = mainWindow.webContents.session;
+				if (adblocker.isBlockingEnabled(session)) {
+					adblocker.disableBlockingInSession(session);
+				}
+			} catch (error) {
+				console.error('Failed to disable ad blocker:', error);
+			}
+		}
+		updateAdblockState({ enabled: false, status: 'disabled', message: '' });
+		return;
+	}
+	updateAdblockState({ enabled: true, status: 'loading', message: '' });
+	try {
+		const blocker = await loadAdblocker();
+		if (!store.get('adblockEnabled')) {
+			updateAdblockState({ enabled: false, status: 'disabled', message: '' });
+			return;
+		}
+		if (!mainWindow || mainWindow.isDestroyed()) return;
+		const session = mainWindow.webContents.session;
+		if (!blocker.isBlockingEnabled(session)) {
+			blocker.enableBlockingInSession(session);
+		}
+		updateAdblockState({ enabled: true, status: 'enabled', message: '' });
+	} catch (error) {
+		console.error('Failed to initialize ad blocker:', error);
+		updateAdblockState({
+			enabled: true,
+			status: 'error',
+			message: error && error.message ? error.message : String(error)
+		});
+	}
+}
+
+function setAdblockEnabled(enabled) {
+	store.set('adblockEnabled', !!enabled);
+	applyAdblockPreference();
+}
 
 // Add error handlers to catch any unhandled errors
 process.on('uncaughtException', (error) => {
@@ -501,19 +573,14 @@ app.on('ready',   () => {
 
 		
 	mainWindow.webContents.zoomFactor = 1;
-	
-		
 
-	var {ElectronBlocker} = require('@cliqz/adblocker-electron');
-	var {fetch} = require('cross-fetch');
-	//ElectronBlocker.fromPrebuiltAdsAndTracking(fetch).then((blocker)=>{	
-	//	blocker.enableBlockingInSession(mainWindow.webContents.session);
-	//	//console.log("--AddBlcoker started" + mainWindow.webContents.session);
-	//});
-
-
-
-	
+	ipcMain.on('get-adblock-state', (event) => {
+		event.sender.send('adblock-state', { ...adblockState });
+	});
+	ipcMain.on('set-adblock', (event, enabled) => {
+		setAdblockEnabled(!!enabled);
+	});
+	applyAdblockPreference();
 });
 
 app.on('open-file', (event, filePath) => {
