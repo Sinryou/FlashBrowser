@@ -1,0 +1,257 @@
+// Shared localization dictionary for the main process and the browser UI.
+// The start page keeps its own tiny inline dictionary because it runs as a
+// <webview> guest without Node.js integration.
+
+const SUPPORTED_LOCALES = ['en', 'zh-CN'];
+const LANGUAGE_PREFERENCES = ['auto', ...SUPPORTED_LOCALES];
+
+const MESSAGES = {
+	en: {
+		window: {
+			minimize: 'Minimize',
+			maximize: 'Maximize',
+			restore: 'Restore',
+			close: 'Close'
+		},
+		overlay: {
+			close: 'Close',
+			clearCache: 'Clear cache and restart',
+			clearFavorites: 'Clear all favorites',
+			blockAds: 'Block ads and trackers',
+			language: 'Language',
+			languageAuto: 'System default',
+			remove: 'Remove'
+		},
+		toolbar: {
+			favorite: 'Set as Favorite',
+			home: 'Set as homepage (empty address restores default)',
+			zoomIn: 'Zoom In',
+			zoomOut: 'Zoom Out',
+			saveSwf: 'Save SWF',
+			fullscreen: 'Full Screen',
+			mute: 'Mute/Unmute',
+			settings: 'Show/Hide Settings'
+		},
+		adblock: {
+			loading: 'Loading...',
+			enabled: 'Enabled',
+			failed: 'Failed: {message}',
+			unknownError: 'unknown error'
+		},
+		nav: {
+			back: 'Go back',
+			forward: 'Go forward',
+			reload: 'Reload page',
+			address: 'Enter an address or search term',
+			newTab: 'Add new tab'
+		},
+		tabs: {
+			localFile: 'Local file'
+		},
+		errorPage: {
+			title: 'This page failed to load',
+			detail: 'ERROR [ {code}, {description} ]',
+			checkAddress: 'Check the address: {url}',
+			reloadLink: 'Reload the page',
+			search: 'Search this address',
+			reloadButton: 'Reload'
+		},
+		menu: {
+			file: 'File',
+			edit: 'Edit',
+			view: 'View',
+			window: 'Window',
+			toggleFullScreen: 'Toggle Full Screen',
+			about: 'About Flash Browser',
+			services: 'Services',
+			hide: 'Hide Flash Browser',
+			hideOthers: 'Hide Others',
+			unhide: 'Show All',
+			quit: 'Quit Flash Browser',
+			undo: 'Undo',
+			redo: 'Redo',
+			cut: 'Cut',
+			copy: 'Copy',
+			paste: 'Paste',
+			delete: 'Delete',
+			selectAll: 'Select All',
+			minimize: 'Minimize',
+			zoom: 'Zoom',
+			front: 'Bring All to Front',
+			close: 'Close Window'
+		},
+		contextMenu: {
+			learnSpelling: 'Learn Spelling',
+			lookUpSelection: 'Look Up “{selection}”',
+			searchWithGoogle: 'Search with Google',
+			cut: 'Cut',
+			copy: 'Copy',
+			paste: 'Paste',
+			selectAll: 'Select All',
+			saveImage: 'Save Image',
+			saveImageAs: 'Save Image As…',
+			saveVideo: 'Save Video',
+			saveVideoAs: 'Save Video As…',
+			copyImage: 'Copy Image',
+			copyImageAddress: 'Copy Image Address',
+			copyVideoAddress: 'Copy Video Address',
+			copyLink: 'Copy Link',
+			saveLinkAs: 'Save Link As…',
+			inspect: 'Inspect Element',
+			services: 'Services'
+		},
+		dialog: {
+			noSwfFound: 'No SWF file was found in the current tab.',
+			ok: 'OK'
+		}
+	},
+	'zh-CN': {
+		window: {
+			minimize: '最小化',
+			maximize: '最大化',
+			restore: '还原',
+			close: '关闭'
+		},
+		overlay: {
+			close: '关闭',
+			clearCache: '清除缓存并重启',
+			clearFavorites: '清除所有收藏',
+			blockAds: '拦截广告和跟踪器',
+			language: '语言',
+			languageAuto: '跟随系统',
+			remove: '移除'
+		},
+		toolbar: {
+			favorite: '设为收藏',
+			home: '设为主页（地址栏为空时恢复默认）',
+			zoomIn: '放大',
+			zoomOut: '缩小',
+			saveSwf: '保存 SWF',
+			fullscreen: '全屏',
+			mute: '静音/取消静音',
+			settings: '显示/隐藏设置'
+		},
+		adblock: {
+			loading: '加载中...',
+			enabled: '已启用',
+			failed: '失败：{message}',
+			unknownError: '未知错误'
+		},
+		nav: {
+			back: '后退',
+			forward: '前进',
+			reload: '刷新页面',
+			address: '输入网址或搜索内容',
+			newTab: '新建标签页'
+		},
+		tabs: {
+			localFile: '本地文件'
+		},
+		errorPage: {
+			title: '此页面加载失败',
+			detail: '错误 [ {code}, {description} ]',
+			checkAddress: '检查地址：{url}',
+			reloadLink: '重新加载页面',
+			search: '搜索此地址',
+			reloadButton: '重新加载'
+		},
+		menu: {
+			file: '文件',
+			edit: '编辑',
+			view: '视图',
+			window: '窗口',
+			toggleFullScreen: '切换全屏',
+			about: '关于 Flash Browser',
+			services: '服务',
+			hide: '隐藏 Flash Browser',
+			hideOthers: '隐藏其他',
+			unhide: '全部显示',
+			quit: '退出 Flash Browser',
+			undo: '撤销',
+			redo: '重做',
+			cut: '剪切',
+			copy: '复制',
+			paste: '粘贴',
+			delete: '删除',
+			selectAll: '全选',
+			minimize: '最小化',
+			zoom: '缩放',
+			front: '前置全部窗口',
+			close: '关闭窗口'
+		},
+		contextMenu: {
+			learnSpelling: '学习拼写',
+			lookUpSelection: '查询“{selection}”',
+			searchWithGoogle: '使用 Google 搜索',
+			cut: '剪切',
+			copy: '复制',
+			paste: '粘贴',
+			selectAll: '全选',
+			saveImage: '保存图像',
+			saveImageAs: '图像另存为…',
+			saveVideo: '保存视频',
+			saveVideoAs: '视频另存为…',
+			copyImage: '复制图像',
+			copyImageAddress: '复制图像地址',
+			copyVideoAddress: '复制视频地址',
+			copyLink: '复制链接',
+			saveLinkAs: '链接另存为…',
+			inspect: '检查元素',
+			services: '服务'
+		},
+		dialog: {
+			noSwfFound: '当前标签页中未找到 SWF 文件。',
+			ok: '确定'
+		}
+	}
+};
+
+function normalizeLanguagePreference(value) {
+	return LANGUAGE_PREFERENCES.includes(value) ? value : 'auto';
+}
+
+function resolveLocale(preference, systemLocale) {
+	if (SUPPORTED_LOCALES.includes(preference)) {
+		return preference;
+	}
+	const system = String(systemLocale || '').toLowerCase();
+	return system.startsWith('zh') ? 'zh-CN' : 'en';
+}
+
+function lookupMessage(locale, key) {
+	const parts = String(key).split('.');
+	let value = MESSAGES[locale] || MESSAGES.en;
+	for (const part of parts) {
+		if (!value || typeof value !== 'object') return undefined;
+		value = value[part];
+	}
+	return value;
+}
+
+function createTranslator(locale) {
+	const normalized = SUPPORTED_LOCALES.includes(locale) ? locale : 'en';
+	return function t(key, vars) {
+		let value = lookupMessage(normalized, key);
+		if (typeof value !== 'string') {
+			value = lookupMessage('en', key);
+		}
+		if (typeof value !== 'string') {
+			value = key;
+		}
+		if (vars) {
+			value = value.replace(/\{(\w+)\}/g, (match, name) => {
+				return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match;
+			});
+		}
+		return value;
+	};
+}
+
+module.exports = {
+	SUPPORTED_LOCALES,
+	LANGUAGE_PREFERENCES,
+	MESSAGES,
+	normalizeLanguagePreference,
+	resolveLocale,
+	createTranslator
+};

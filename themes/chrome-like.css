@@ -281,6 +281,16 @@ body {
     cursor: pointer;
 }
 
+.overlay-option select {
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 1px solid hotpink;
+    background-color: #111111;
+    color: hotpink;
+    font-size: 16px;
+    cursor: pointer;
+}
+
 .fs-button{
 	background-color: Transparent;
     background-repeat:no-repeat;

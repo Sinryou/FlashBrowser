@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
         <meta charset="utf-8">
         <title>Flash Browser</title>
@@ -8,28 +8,36 @@
     <body>
         <p id='topspacer' style="color:grey;font-size:1px; height:28px; min-height:28px !important; -webkit-app-region: drag;"></p>
         <div id="overlay">
-            <button class="overlay-button" id="overlay-close">close</button>
-            <button class="overlay-button" id="clear-cache-button">clear cache and restart</button>
-            <button class="overlay-button" id="clear-favorites-button">clear all favorites</button>
+            <button class="overlay-button" id="overlay-close" data-i18n="overlay.close">Close</button>
+            <button class="overlay-button" id="clear-cache-button" data-i18n="overlay.clearCache">Clear cache and restart</button>
+            <button class="overlay-button" id="clear-favorites-button" data-i18n="overlay.clearFavorites">Clear all favorites</button>
+            <label class="overlay-option">
+                <span data-i18n="overlay.language">Language</span>
+                <select id="language-select">
+                    <option value="auto" data-i18n="overlay.languageAuto">System default</option>
+                    <option value="zh-CN">简体中文</option>
+                    <option value="en">English</option>
+                </select>
+            </label>
             <label class="overlay-option">
                 <input type="checkbox" id="adblock-toggle">
-                <span>Block ads and trackers</span>
+                <span data-i18n="overlay.blockAds">Block ads and trackers</span>
                 <span id="adblock-status"></span>
             </label>
             <div id="favoritesDiv"></div>
         </div>
 	 
 		<div id="window-controls">
-			<div class="button" id="min-button">
+			<div class="button" id="min-button" title="Minimize" data-i18n-title="window.minimize">
 				<img class="icon" srcset="icons/min-w-10.png 1x, icons/min-w-12.png 1.25x, icons/min-w-15.png 1.5x, icons/min-w-15.png 1.75x, icons/min-w-20.png 2x, icons/min-w-20.png 2.25x, icons/min-w-24.png 2.5x, icons/min-w-30.png 3x, icons/min-w-30.png 3.5x" draggable="false" />
 			</div>
-			<div class="button" id="max-button">
+			<div class="button" id="max-button" title="Maximize" data-i18n-title="window.maximize">
 				<img class="icon" srcset="icons/max-w-10.png 1x, icons/max-w-12.png 1.25x, icons/max-w-15.png 1.5x, icons/max-w-15.png 1.75x, icons/max-w-20.png 2x, icons/max-w-20.png 2.25x, icons/max-w-24.png 2.5x, icons/max-w-30.png 3x, icons/max-w-30.png 3.5x" draggable="false" />
 			</div>
-			<div class="button" id="restore-button">
+			<div class="button" id="restore-button" title="Restore" data-i18n-title="window.restore">
 				<img class="icon" srcset="icons/restore-w-10.png 1x, icons/restore-w-12.png 1.25x, icons/restore-w-15.png 1.5x, icons/restore-w-15.png 1.75x, icons/restore-w-20.png 2x, icons/restore-w-20.png 2.25x, icons/restore-w-24.png 2.5x, icons/restore-w-30.png 3x, icons/restore-w-30.png 3.5x" draggable="false" />
 			</div>
-			<div class="button" id="close-button">
+			<div class="button" id="close-button" title="Close" data-i18n-title="window.close">
 				<img class="icon" srcset="icons/close-w-10.png 1x, icons/close-w-12.png 1.25x, icons/close-w-15.png 1.5x, icons/close-w-15.png 1.75x, icons/close-w-20.png 2x, icons/close-w-20.png 2.25x, icons/close-w-24.png 2.5x, icons/close-w-30.png 3x, icons/close-w-30.png 3.5x" draggable="false" />
 			</div>
 		</div>
@@ -42,20 +50,32 @@
 		
         <script>
 	 const { ipcRenderer } = require('electron');
+		const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('./locales.js');
 		// Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
-		const START_PAGE = require('url').pathToFileURL(require('path').join(__dirname, 'startpage.html')).href;
-		const isStartPage = url => typeof url === 'string' && (url === START_PAGE || url.startsWith(START_PAGE + '#'));
+		const START_PAGE_BASE = require('url').pathToFileURL(require('path').join(__dirname, 'startpage.html')).href;
+		const isStartPage = url => typeof url === 'string' && (url === START_PAGE_BASE || url.startsWith(START_PAGE_BASE + '?') || url.startsWith(START_PAGE_BASE + '#'));
 		// The main process is the single source of truth for persisted preferences.
 		const initialPreferences = ipcRenderer.sendSync('get-preferences') || {};
 		let favorites = Array.isArray(initialPreferences.favorites) ? initialPreferences.favorites : [];
 		let home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
+		let languagePreference = LANGUAGE_PREFERENCES.includes(initialPreferences.language) ? initialPreferences.language : 'auto';
+		let currentLocale = typeof initialPreferences.locale === 'string'
+			? initialPreferences.locale
+			: resolveLocale(languagePreference, navigator.language || '');
+		let translator = createTranslator(currentLocale);
+		function t(key, vars) {
+			return translator(key, vars);
+		}
+		function getStartPageUrl(locale) {
+			return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || currentLocale)}`;
+		}
 		const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
 		let findInPage = null;
 		let findInPageWebContentsId = null;
             const enav = new (require('electron-navigation'))({
                 defaultFavicons: true,
                 // The "+" button opens the start page instead of google.com
-                newTabParams: [START_PAGE, {icon: "clean"}],
+                newTabParams: () => [getStartPageUrl(currentLocale), {icon: "clean"}],
                 changeTabCallback: () => {
                     if (findInPage) {
                         try {
@@ -161,11 +181,11 @@ const initialSwfUrl = typeof lastArgument === 'string' &&
 	(/^file:\/\//i.test(lastArgument) || /^https?:\/\//i.test(lastArgument))
 	? lastArgument : null;
 if (initialSwfUrl) {
-	enav.newTab(initialSwfUrl, /^file:\/\//i.test(initialSwfUrl) ? { title: 'Local file' } : {});
+	enav.newTab(initialSwfUrl, /^file:\/\//i.test(initialSwfUrl) ? { title: t('tabs.localFile') } : {});
 } else if (home) {
 	enav.newTab(home, { icon: "icons/restore-w-24.png" });
 } else {
-	enav.newTab(START_PAGE, { icon: "clean" });
+	enav.newTab(getStartPageUrl(currentLocale), { icon: "clean" });
 }
 		
 	
@@ -178,7 +198,7 @@ if (initialSwfUrl) {
   let setFavoriteButton = document.createElement("button");
 			 setFavoriteButton.className = 'fs-button';
 			 setFavoriteButton.innerHTML = TOOLBAR_ICONS.favorite;
-			 setFavoriteButton.title = "Set as Favorite"
+			 setFavoriteButton.dataset.i18nTitle = 'toolbar.favorite';
 			 setFavoriteButton.onclick = setFavorit;
 			 nav.appendChild(setFavoriteButton);
 			 function setFavorit() {
@@ -209,7 +229,7 @@ if (initialSwfUrl) {
 let setHomeButton = document.createElement("button");
 			 setHomeButton.className = 'fs-button';
 			 setHomeButton.innerHTML = TOOLBAR_ICONS.home;
-			 setHomeButton.title = 'Set as homepage (empty address restores default)';
+			 setHomeButton.dataset.i18nTitle = 'toolbar.home';
 			 setHomeButton.onclick = setHome;
 			 nav.appendChild(setHomeButton);
 			 function setHome() {
@@ -243,7 +263,7 @@ function setActiveWebviewZoom(delta) {
 let zoomInButton = document.createElement("button");
 			 zoomInButton.className = 'fs-button';
 			 zoomInButton.innerHTML = TOOLBAR_ICONS.zoomIn;
-			 zoomInButton.title = 'Zoom In';
+			 zoomInButton.dataset.i18nTitle = 'toolbar.zoomIn';
 			 zoomInButton.onclick = zoomIn;
 			 nav.appendChild(zoomInButton);
 			 function zoomIn() {
@@ -252,7 +272,7 @@ let zoomInButton = document.createElement("button");
 let zoomOutButton = document.createElement("button");
 			 zoomOutButton.className = 'fs-button';
 			 zoomOutButton.innerHTML = TOOLBAR_ICONS.zoomOut;
-			 zoomOutButton.title = 'Zoom Out';
+			 zoomOutButton.dataset.i18nTitle = 'toolbar.zoomOut';
 			 zoomOutButton.onclick = zoomOut;
 			 nav.appendChild(zoomOutButton);
 			 function zoomOut() {
@@ -263,7 +283,7 @@ let zoomOutButton = document.createElement("button");
 let savetButton = document.createElement("button");
 savetButton.className = 'fs-button';
 savetButton.innerHTML = TOOLBAR_ICONS.save;
-savetButton.title = 'Save SWF';
+savetButton.dataset.i18nTitle = 'toolbar.saveSwf';
 savetButton.onclick = SaveSWFFunction;
 nav.appendChild(savetButton);
 function SaveSWFFunction() {
@@ -289,7 +309,7 @@ function SaveSWFFunction() {
 
             let fsButton = document.createElement("button");
             fsButton.className = 'fs-button';
-			fsButton.title = "FullScreen"
+			fsButton.dataset.i18nTitle = 'toolbar.fullscreen';
 			fsButton.innerHTML = TOOLBAR_ICONS.fullscreen;
             fsButton.onclick = toggleFullscreen;
             nav.appendChild(fsButton);
@@ -299,7 +319,7 @@ function SaveSWFFunction() {
 let muteButton = document.createElement("button");
 			 muteButton.className = 'fs-button';
 			 muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
-			 muteButton.title = "Mute/UnMute"
+			 muteButton.dataset.i18nTitle = 'toolbar.mute';
 			 muteButton.onclick = onMute;
 			 nav.appendChild(muteButton);
 			 function onMute() {
@@ -339,7 +359,7 @@ let muteButton = document.createElement("button");
 		 let settingsButton = document.createElement("button");
 			 settingsButton.className = 'fs-button';
 			 settingsButton.innerHTML = TOOLBAR_ICONS.settings;
-			 settingsButton.title = "Show/Hide Settings";
+			 settingsButton.dataset.i18nTitle = 'toolbar.settings';
 			 settingsButton.onclick = showSettings;
 			 nav.appendChild(settingsButton);
 			 function showSettings() {
@@ -402,6 +422,20 @@ function handleDoubleClick () {
 		if (!preferences) return;
 		favorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
 		home = typeof preferences.homepage === 'string' ? preferences.homepage : null;
+		const nextLanguagePreference = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
+		const nextLocale = typeof preferences.locale === 'string'
+			? preferences.locale
+			: resolveLocale(nextLanguagePreference, navigator.language || '');
+		const localeChanged = nextLocale !== currentLocale;
+		languagePreference = nextLanguagePreference;
+		currentLocale = nextLocale;
+		if (localeChanged) {
+			translator = createTranslator(currentLocale);
+			applyTranslations();
+			reloadStartPages();
+		} else if (languageSelect) {
+			languageSelect.value = languagePreference;
+		}
 		refreshSettingsIfOpen();
 	});
 	ipcRenderer.on('fullscreen-state', (event, fullScreen) => {
@@ -409,31 +443,49 @@ function handleDoubleClick () {
 	});
 	ipcRenderer.on('open-file', (event, url) => {
 		if (typeof url !== 'string') return;
-		enav.newTab(url, /^file:\/\//i.test(url) ? { title: 'Local file' } : {});
+		enav.newTab(url, /^file:\/\//i.test(url) ? { title: t('tabs.localFile') } : {});
 	});
 	ipcRenderer.on('app-command', (event, command) => {
 		runAppCommand(command);
 	});
 
+	const languageSelect = document.getElementById('language-select');
+	languageSelect.value = languagePreference;
+	languageSelect.addEventListener('change', () => {
+		ipcRenderer.send('set-language', languageSelect.value);
+	});
+
 	const adblockToggle = document.getElementById('adblock-toggle');
 	const adblockStatus = document.getElementById('adblock-status');
-	adblockToggle.addEventListener('change', () => {
-		ipcRenderer.send('set-adblock', adblockToggle.checked);
-		adblockStatus.textContent = adblockToggle.checked ? 'Loading...' : '';
-	});
-	ipcRenderer.on('adblock-state', (event, state) => {
-		if (!state) return;
+	let lastAdblockState = null;
+	function renderAdblockStatus() {
+		if (!lastAdblockState) {
+			adblockStatus.textContent = adblockToggle.checked ? t('adblock.loading') : '';
+			return;
+		}
+		const state = lastAdblockState;
 		adblockToggle.checked = !!state.enabled;
 		adblockToggle.disabled = state.status === 'loading';
 		if (state.status === 'loading') {
-			adblockStatus.textContent = 'Loading...';
+			adblockStatus.textContent = t('adblock.loading');
 		} else if (state.status === 'error') {
-			adblockStatus.textContent = 'Failed: ' + (state.message || 'unknown error');
+			adblockStatus.textContent = t('adblock.failed', {
+				message: state.message || t('adblock.unknownError')
+			});
 		} else if (state.status === 'enabled') {
-			adblockStatus.textContent = 'Enabled';
+			adblockStatus.textContent = t('adblock.enabled');
 		} else {
 			adblockStatus.textContent = '';
 		}
+	}
+	adblockToggle.addEventListener('change', () => {
+		ipcRenderer.send('set-adblock', adblockToggle.checked);
+		adblockStatus.textContent = adblockToggle.checked ? t('adblock.loading') : '';
+	});
+	ipcRenderer.on('adblock-state', (event, state) => {
+		if (!state) return;
+		lastAdblockState = state;
+		renderAdblockStatus();
 	});
 	ipcRenderer.send('get-adblock-state');
 
@@ -459,6 +511,54 @@ function showHideSettings(message) {
 	}
 }
 
+function applyDependencyLabels() {
+	const labels = {
+		'#nav-ctrls-back': 'nav.back',
+		'#nav-ctrls-forward': 'nav.forward',
+		'#nav-ctrls-reload': 'nav.reload',
+		'#nav-ctrls-url': 'nav.address',
+		'#nav-tabs-add': 'nav.newTab'
+	};
+	for (const [selector, key] of Object.entries(labels)) {
+		const element = document.querySelector(selector);
+		if (element) element.title = t(key);
+	}
+}
+
+function applyTranslations() {
+	document.documentElement.lang = currentLocale;
+	document.querySelectorAll('[data-i18n]').forEach(element => {
+		element.textContent = t(element.dataset.i18n);
+	});
+	document.querySelectorAll('[data-i18n-title]').forEach(element => {
+		element.title = t(element.dataset.i18nTitle);
+	});
+	if (languageSelect) languageSelect.value = languagePreference;
+	applyDependencyLabels();
+	renderAdblockStatus();
+	refreshSettingsIfOpen();
+}
+
+function reloadStartPages() {
+	document.querySelectorAll('#nav-body-views .nav-views-view').forEach(webview => {
+		try {
+			const url = webview.getURL ? webview.getURL() : webview.src;
+			if (!isStartPage(url)) return;
+			const nextUrl = getStartPageUrl(currentLocale);
+			if (webview.loadURL) {
+				const result = webview.loadURL(nextUrl);
+				if (result && typeof result.catch === 'function') {
+					result.catch(error => console.error('Failed to reload start page:', error));
+				}
+			} else {
+				webview.src = nextUrl;
+			}
+		} catch (error) {
+			console.error('Failed to reload start page:', error);
+		}
+	});
+}
+
 
 function makeUL(array) {
     // Create the list element:
@@ -476,7 +576,7 @@ function makeUL(array) {
 	
 
 		let btn = document.createElement("button");
-			btn.innerHTML = " remove";
+			btn.textContent = t('overlay.remove');
 			btn.id = i;
 			btn.style = "border: none; background: none; color: hotpink;  background-color: #222222;  margin-left: 30px; ";
 			btn.onclick = function (event) {
@@ -592,7 +692,7 @@ function withActiveWebview(callback) {
 function runAppCommand(command) {
 	switch (command) {
 		case 'new-tab':
-			enav.newTab(START_PAGE, { icon: 'clean' });
+			enav.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
 			break;
 		case 'close-tab': {
 			const closeButton = document.querySelector('.nav-tabs-tab.active .nav-tabs-close');
@@ -639,32 +739,43 @@ function runAppCommand(command) {
 }
 
 function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
+	const code = Number.isFinite(errorCode) ? errorCode : 0;
+	const description = String(errorDescription || '');
+	const url = String(validatedURL || '');
 	const payload = JSON.stringify({
-		errorCode: Number.isFinite(errorCode) ? errorCode : 0,
-		errorDescription: String(errorDescription || ''),
-		validatedURL: String(validatedURL || '')
+		lang: currentLocale,
+		searchHref: 'https://www.google.com/search?q=' + encodeURIComponent(url),
+		labels: {
+			title: t('errorPage.title'),
+			detail: t('errorPage.detail', { code, description }),
+			checkAddress: t('errorPage.checkAddress', { url }),
+			reloadLink: t('errorPage.reloadLink'),
+			search: t('errorPage.search'),
+			reloadButton: t('errorPage.reloadButton')
+		}
 	});
 	return `(() => {
 		const info = ${payload};
+		document.documentElement.lang = info.lang;
 		const root = document.body || document.documentElement;
 		if (!root) return;
 		root.textContent = '';
 		const box = document.createElement('div');
 		box.style.cssText = 'box-sizing:border-box;min-height:100vh;padding:40px;background:#f5f5f5;color:#202124;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;';
 		const title = document.createElement('h2');
-		title.textContent = 'This page failed to load';
+		title.textContent = info.labels.title;
 		title.style.cssText = 'margin:0 0 16px;text-align:center;';
 		const detail = document.createElement('p');
-		detail.textContent = 'ERROR [ ' + info.errorCode + ', ' + info.errorDescription + ' ]';
+		detail.textContent = info.labels.detail;
 		detail.style.cssText = 'margin:0 0 24px;text-align:center;color:#5f6368;';
 		const list = document.createElement('ul');
 		list.style.cssText = 'max-width:720px;margin:0 auto 24px;line-height:1.8;';
 		const urlItem = document.createElement('li');
-		urlItem.textContent = 'Check the address: ' + info.validatedURL;
+		urlItem.textContent = info.labels.checkAddress;
 		const retryItem = document.createElement('li');
 		const retry = document.createElement('a');
 		retry.href = '#';
-		retry.textContent = 'Reload the page';
+		retry.textContent = info.labels.reloadLink;
 		retry.addEventListener('click', event => {
 			event.preventDefault();
 			location.reload();
@@ -672,8 +783,8 @@ function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
 		retryItem.appendChild(retry);
 		const searchItem = document.createElement('li');
 		const search = document.createElement('a');
-		search.href = 'https://www.google.com/search?q=' + encodeURIComponent(info.validatedURL);
-		search.textContent = 'Search this address';
+		search.href = info.searchHref;
+		search.textContent = info.labels.search;
 		searchItem.appendChild(search);
 		list.appendChild(urlItem);
 		list.appendChild(retryItem);
@@ -682,7 +793,7 @@ function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
 		actions.style.cssText = 'text-align:center;';
 		const button = document.createElement('button');
 		button.type = 'button';
-		button.textContent = 'Reload';
+		button.textContent = info.labels.reloadButton;
 		button.style.cssText = 'padding:8px 20px;cursor:pointer;';
 		button.addEventListener('click', () => location.reload());
 		actions.appendChild(button);
@@ -711,9 +822,11 @@ tabsContainer.addEventListener('click', (event) => {
 	const closeButton = event.target && event.target.closest ? event.target.closest('.nav-tabs-close') : null;
 	if (!closeButton) return;
 	if (document.querySelectorAll('.nav-tabs-tab').length === 0) {
-		enav.newTab(START_PAGE, { icon: 'clean' });
+		enav.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
 	}
 });
+
+applyTranslations();
 
 
         </script>

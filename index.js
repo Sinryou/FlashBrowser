@@ -12,6 +12,11 @@ const { pathToFileURL } = require('url');
 const Store = require('./store.js');
 const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
+const {
+	normalizeLanguagePreference,
+	resolveLocale,
+	createTranslator
+} = require('./locales.js');
 const swfByWebContents = new Map();
 function isSwfUrl(url) {
 	return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
@@ -25,7 +30,8 @@ function recordSwf(details) {
 }
 const {download} = require('electron-dl');
 const contextMenuOptions = {
-	showSaveImageAs: true
+	showSaveImageAs: true,
+	labels: {}
 };
 contextMenu(contextMenuOptions);
 
@@ -157,9 +163,50 @@ const store = new Store({
   configName: 'user-preferences',
   defaults: {
     windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
-    adblockEnabled: false
+    adblockEnabled: false,
+    language: 'auto'
   }
 });
+
+function getLanguagePreference() {
+	return normalizeLanguagePreference(store.get('language'));
+}
+
+function getEffectiveLocale(preference) {
+	const value = preference === undefined ? getLanguagePreference() : normalizeLanguagePreference(preference);
+	return resolveLocale(value, app.getLocale());
+}
+
+function t(key, vars) {
+	return createTranslator(getEffectiveLocale())(key, vars);
+}
+
+const CONTEXT_MENU_LABEL_KEYS = {
+	learnSpelling: 'contextMenu.learnSpelling',
+	lookUpSelection: 'contextMenu.lookUpSelection',
+	searchWithGoogle: 'contextMenu.searchWithGoogle',
+	cut: 'contextMenu.cut',
+	copy: 'contextMenu.copy',
+	paste: 'contextMenu.paste',
+	selectAll: 'contextMenu.selectAll',
+	saveImage: 'contextMenu.saveImage',
+	saveImageAs: 'contextMenu.saveImageAs',
+	saveVideo: 'contextMenu.saveVideo',
+	saveVideoAs: 'contextMenu.saveVideoAs',
+	copyImage: 'contextMenu.copyImage',
+	copyImageAddress: 'contextMenu.copyImageAddress',
+	copyVideoAddress: 'contextMenu.copyVideoAddress',
+	copyLink: 'contextMenu.copyLink',
+	saveLinkAs: 'contextMenu.saveLinkAs',
+	inspect: 'contextMenu.inspect',
+	services: 'contextMenu.services'
+};
+
+function updateContextMenuLabels() {
+	for (const [id, key] of Object.entries(CONTEXT_MENU_LABEL_KEYS)) {
+		contextMenuOptions.labels[id] = t(key);
+	}
+}
 
 const ADBLOCK_CACHE_FILE = 'adblock-engine.bin';
 const ADBLOCK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -337,69 +384,82 @@ app.on('ready',   () => {
 	// Edit roles so copy/paste/undo work on macOS, and hide the menu bar on
 	// platforms that use the custom title bar.
 	const isMac = process.platform === 'darwin';
-	const template = [
-		...(isMac ? [{
-			label: app.name,
-			submenu: [
-				{ role: 'about' },
-				{ type: 'separator' },
-				{ role: 'services' },
-				{ type: 'separator' },
-				{ role: 'hide' },
-				{ role: 'hideOthers' },
-				{ role: 'unhide' },
-				{ type: 'separator' },
-				{ role: 'quit' }
-			]
-		}] : [{
-			label: 'File',
-			submenu: [{ role: 'quit' }]
-		}]),
-		{
-			label: 'Edit',
-			submenu: [
-				{ role: 'undo' },
-				{ role: 'redo' },
-				{ type: 'separator' },
-				{ role: 'cut' },
-				{ role: 'copy' },
-				{ role: 'paste' },
-				{ role: 'delete' },
-				{ type: 'separator' },
-				{ role: 'selectAll' }
-			]
-		},
-		{
-			label: 'View',
-			submenu: [
-				{
-					label: 'Toggle Full Screen',
-					click() {
-						toggleWindowFullScreen();
-					}
-				}
-			]
-		},
-		{
-			label: 'Window',
-			submenu: isMac ? [
-				{ role: 'minimize' },
-				{ role: 'zoom' },
-				{ type: 'separator' },
-				{ role: 'front' }
-			] : [
-				{ role: 'minimize' },
-				{ role: 'close' }
-			]
-		}
-	];
 
-	try {
-		const menu = Menu.buildFromTemplate(template);
-		Menu.setApplicationMenu(menu);
-	} catch (error) {
-		console.error('ERROR building/setting menu:', error);
+	function buildApplicationMenu() {
+		const template = [
+			...(isMac ? [{
+				label: app.name,
+				submenu: [
+					{ role: 'about', label: t('menu.about') },
+					{ type: 'separator' },
+					{ role: 'services', label: t('menu.services') },
+					{ type: 'separator' },
+					{ role: 'hide', label: t('menu.hide') },
+					{ role: 'hideOthers', label: t('menu.hideOthers') },
+					{ role: 'unhide', label: t('menu.unhide') },
+					{ type: 'separator' },
+					{ role: 'quit', label: t('menu.quit') }
+				]
+			}] : [{
+				label: t('menu.file'),
+				submenu: [{ role: 'quit', label: t('menu.quit') }]
+			}]),
+			{
+				label: t('menu.edit'),
+				submenu: [
+					{ role: 'undo', label: t('menu.undo') },
+					{ role: 'redo', label: t('menu.redo') },
+					{ type: 'separator' },
+					{ role: 'cut', label: t('menu.cut') },
+					{ role: 'copy', label: t('menu.copy') },
+					{ role: 'paste', label: t('menu.paste') },
+					{ role: 'delete', label: t('menu.delete') },
+					{ type: 'separator' },
+					{ role: 'selectAll', label: t('menu.selectAll') }
+				]
+			},
+			{
+				label: t('menu.view'),
+				submenu: [
+					{
+						label: t('menu.toggleFullScreen'),
+						click() {
+							toggleWindowFullScreen();
+						}
+					}
+				]
+			},
+			{
+				label: t('menu.window'),
+				submenu: isMac ? [
+					{ role: 'minimize', label: t('menu.minimize') },
+					{ role: 'zoom', label: t('menu.zoom') },
+					{ type: 'separator' },
+					{ role: 'front', label: t('menu.front') }
+				] : [
+					{ role: 'minimize', label: t('menu.minimize') },
+					{ role: 'close', label: t('menu.close') }
+				]
+			}
+		];
+
+		try {
+			const menu = Menu.buildFromTemplate(template);
+			Menu.setApplicationMenu(menu);
+		} catch (error) {
+			console.error('ERROR building/setting menu:', error);
+		}
 	}
+
+	function applyLocaleChrome() {
+		buildApplicationMenu();
+		updateContextMenuLabels();
+		if (!isMac && mainWindow && !mainWindow.isDestroyed()) {
+			mainWindow.setMenuBarVisibility(false);
+		}
+	}
+
+	applyLocaleChrome();
 
     const windowBounds = store.get('windowBounds') || {};
     let { width, height } = windowBounds;
@@ -472,6 +532,11 @@ app.on('ready',   () => {
     // startup and receives updates through the preferences-changed event.
     ipcMain.on('get-preferences', (event) => {
         event.returnValue = getPreferencesSnapshot();
+    });
+    ipcMain.on('set-language', (_event, language) => {
+        store.set('language', normalizeLanguagePreference(language));
+        applyLocaleChrome();
+        broadcastPreferences();
     });
     ipcMain.on('set-homepage', (_event, homepage) => {
         homeSetter(homepage);
@@ -641,7 +706,8 @@ app.on('ready',   () => {
 			if (mainWindow && !mainWindow.isDestroyed()) {
 				dialog.showMessageBox(mainWindow, {
 					type: 'info',
-					message: 'No SWF file was found in the current tab.'
+					message: t('dialog.noSwfFound'),
+					buttons: [t('dialog.ok')]
 				});
 			}
 			return;
@@ -801,7 +867,9 @@ function getHomepage() {
 function getPreferencesSnapshot() {
 	return {
 		homepage: getHomepage(),
-		favorites: getFavorites()
+		favorites: getFavorites(),
+		language: getLanguagePreference(),
+		locale: getEffectiveLocale()
 	};
 }
 

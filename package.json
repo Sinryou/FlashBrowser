@@ -55,6 +55,7 @@
       "store.js",
       "flashversion.js",
       "preload.js",
+      "locales.js",
       "package.json",
       "LICENSE",
       "themes/**/*",
