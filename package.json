@@ -57,6 +57,7 @@
       "startpage.html",
       "store.js",
       "flashversion.js",
+      "preload.js",
       "package.json",
       "themes/**/*",
       "icons/**/*",
