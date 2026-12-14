@@ -274,8 +274,11 @@ savetButton.title = 'Save SWF';
 savetButton.onclick = SaveSWFFunction;
 controls.appendChild(savetButton);
 function SaveSWFFunction(event) {
-	ipcRenderer.send('download-button');
-	console.log("Send save SWF")
+	const webview = getActiveWebview();
+	ipcRenderer.send('download-button', webview ? {
+		webContentsId: webview.getWebContentsId(),
+		url: webview.getURL()
+	} : {});
 }	
 
 
