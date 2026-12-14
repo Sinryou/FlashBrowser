@@ -364,12 +364,14 @@ app.on('ready',   () => {
 			 mainWindow.webContents.openDevTools();
 			});
 			
-			globalShortcut.register("CmdOrCtrl+=", () => {
-				console.log("CmdOrCtrl+");
-				mainWindow.webContents.zoomFactor = mainWindow.webContents.getZoomFactor() + 0.2;
+			globalShortcut.register('CmdOrCtrl+=', () => {
+				sendWindow('zoom-page', 0.2);
 			});
-			globalShortcut.register("CmdOrCtrl+-", () => {
-				mainWindow.webContents.zoomFactor = mainWindow.webContents.getZoomFactor() - 0.2;
+			globalShortcut.register('CmdOrCtrl+-', () => {
+				sendWindow('zoom-page', -0.2);
+			});
+			globalShortcut.register('CmdOrCtrl+0', () => {
+				sendWindow('zoom-page', 0);
 			});
 		
 			globalShortcut.register("CTRL+SHIFT+F10", () => {
