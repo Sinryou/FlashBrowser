@@ -8,6 +8,7 @@
   "main": "index.js",
   "scripts": {
     "start": "electron .",
+    "lint": "eslint .",
     "publish": "electron-builder --win -p always",
     "build": "electron-builder --win",
     "buildLinux": "electron-builder --linux",
@@ -24,8 +25,12 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
+    "@eslint/js": "^9.39.5",
     "electron": "^11.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-html": "^8.2.1",
+    "globals": "^16.5.0"
   },
   "dependencies": {
     "@cliqz/adblocker-electron": "1.27.3",
@@ -33,9 +38,7 @@
     "electron-context-menu": "^3.6.1",
     "electron-dl": "^3.5.2",
     "electron-find": "^1.0.7",
-    "electron-navigation": "^6.6.6",
-    "electron-version": "^2.0.1",
-    "resolve-dependencies": "^6.0.9"
+    "electron-navigation": "^6.6.6"
   },
   "overrides": {
     "@cliqz/adblocker-electron": {
@@ -62,29 +65,7 @@
       "themes/**/*",
       "icons/**/*",
       "!node_modules/electron{,/**/*}",
-      "!node_modules/electron-version{,/**/*}",
-      "!node_modules/resolve-dependencies{,/**/*}",
-      "!node_modules/meriyah{,/**/*}",
-      "!node_modules/enhanced-resolve{,/**/*}",
-      "!node_modules/tapable{,/**/*}",
-      "!node_modules/fast-glob{,/**/*}",
-      "!node_modules/@nodelib{,/**/*}",
-      "!node_modules/fastq{,/**/*}",
-      "!node_modules/micromatch{,/**/*}",
-      "!node_modules/braces{,/**/*}",
-      "!node_modules/fill-range{,/**/*}",
-      "!node_modules/to-regex-range{,/**/*}",
-      "!node_modules/is-number{,/**/*}",
-      "!node_modules/is-glob{,/**/*}",
-      "!node_modules/is-extglob{,/**/*}",
-      "!node_modules/merge2{,/**/*}",
-      "!node_modules/picomatch{,/**/*}",
-      "!node_modules/queue-microtask{,/**/*}",
-      "!node_modules/reusify{,/**/*}",
-      "!node_modules/run-parallel{,/**/*}",
-      "!node_modules/glob-parent{,/**/*}",
       "!node_modules/@types{,/**/*}",
-      "!node_modules/lodash{,/**/*}",
       "!node_modules/**/*.map",
       "!node_modules/**/*.d.ts",
       "!node_modules/**/*.md",
@@ -114,14 +95,18 @@
       "output": "release"
     },
     "linux": {
-      "target": ["AppImage"], 
+      "target": [
+        "AppImage"
+      ],
       "category": "Network",
       "executableName": "FlashBrowser",
       "extraResources": [
         {
           "from": "flashver",
           "to": "flashver",
-          "filter": ["libpepflashplayer.so"]
+          "filter": [
+            "libpepflashplayer.so"
+          ]
         }
       ]
     },
@@ -130,7 +115,9 @@
         {
           "from": "flashver/PepperFlashPlayer.plugin",
           "to": "flashver/PepperFlashPlayer.plugin",
-          "filter": ["**/*"]
+          "filter": [
+            "**/*"
+          ]
         }
       ]
     },
@@ -155,7 +142,9 @@
         {
           "from": "flashver",
           "to": "flashver",
-          "filter": ["pepflashplayer*.dll"]
+          "filter": [
+            "pepflashplayer*.dll"
+          ]
         }
       ]
     },

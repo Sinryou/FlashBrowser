@@ -5,6 +5,30 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (dependency cleanup and linting)
+
+### Changed
+
+- Removed the unused runtime dependencies `electron-version` and `resolve-dependencies` and regenerated `package-lock.json`. Removed the corresponding obsolete `electron-builder` file exclusions (including their transitive packages and dev-only `lodash`) from `package.json`.
+- Removed leftover legacy code:
+  - Deleted the tracked macOS AppleDouble metadata file `._package.json`.
+  - Removed the obsolete `--enable-npapi` switch, the unused `fiae()` IA32 error helper, the invalid `x32` arch cases, and commented-out legacy flags/configuration in `index.js`.
+  - Simplified the exported favorites/homepage helpers and modernized variable declarations in `index.js` without changing IPC behavior.
+  - Replaced inline overlay `onclick` handlers in `browser.html` with event listeners, removed unused event parameters and the duplicate `controls` DOM reference, and dropped commented-out code.
+  - Removed the large commented-out address bar CSS rule from `themes/chrome-like.css`.
+  - Updated the non-ASCII hostname check in `startpage.html` to avoid a control-character regex.
+
+### Added
+
+- Added ESLint 9 with a flat config (`eslint.config.mjs`, `@eslint/js`, `globals`, `eslint-plugin-html`) covering Node/CommonJS scripts, preload code, and inline scripts in `browser.html` and `startpage.html`.
+- Added `npm run lint`.
+
+### Testing
+
+- [x] `npm run lint` passes with no errors or warnings
+- [x] `package-lock.json` only removes the two unused dependencies/their exclusive transitive modules and adds the lint dev dependencies; no existing dependency versions changed
+- [x] Fresh-profile Electron smoke test: browser UI loads, 8 toolbar buttons render, settings overlay opens/closes via the new listeners, and no renderer exceptions are logged
+
 ## [Unreleased] - 2026-12-14 (Flash site compatibility and direct SWF display)
 
 ### Fixed
