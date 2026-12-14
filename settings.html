@@ -43,6 +43,9 @@
             const enav = new (require('electron-navigation'))({
                 defaultFavicons: true,
                 newTabCallback: (url, options) => {
+                    // Use the main-process context menu; the one bundled with
+                    // electron-navigation is incompatible with Electron 11.
+                    options.contextMenu = false;
                     options.postTabOpenCallback = webview => {
                         webview.setAttribute('plugins', '');
                     }
