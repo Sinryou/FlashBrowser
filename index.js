@@ -3,7 +3,8 @@ const {
     protocol,
     BrowserWindow,
 	globalShortcut,
-    Menu
+    Menu,
+    dialog
 } = require('electron');
 // fiae function for dynamic quick error changing
 function fiae(platform) {
@@ -15,7 +16,19 @@ const Store = require('./store.js');
 const getFlashVersion = require('./flashversion.js');
 const contextMenu = require('electron-context-menu');
 const { ipcMain } = require('electron');
-let swfURL = 'no swf'
+const swfByWebContents = new Map();
+let lastSwfURL = null;
+function isSwfUrl(url) {
+	return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
+}
+function recordSwf(details) {
+	if (!details || !details.url) return;
+	if (!/^(https?:|file:)/i.test(details.url)) return;
+	lastSwfURL = details.url;
+	if (typeof details.webContentsId === 'number') {
+		swfByWebContents.set(details.webContentsId, details.url);
+	}
+}
 const {download} = require('electron-dl');
 const contextMenuOptions = {
 	showSaveImageAs: true
@@ -244,51 +257,66 @@ app.on('ready',   () => {
 	// mainWindow.webContents.openDevTools();
 
 	
-	// Modify the user agent for all requests to the following urls.
-	const filter = {
-	  urls: ['https://*.darkorbit.com/*', 'https://*.whatsapp.com/*', '*://*/*.swf']
-	}
+	// Modify the user agent for DarkOrbit/WhatsApp requests and record SWF URLs.
+	const filter = { urls: ['*://*/*'] };
 
-	mainWindow.webContents.session.webRequest.onBeforeSendHeaders(filter,(details, callback) => {
-
-		if(details.url && details.url.indexOf(".swf") === -1){
-		    console.log("BIGPOINT OR WHATSUP")
-			details.requestHeaders['X-APP'] = app.getVersion();
-			details.requestHeaders['User-Agent'] = 'BigpointClient/1.4.6';
-			if(details.url.indexOf("whatsapp") > 0) {
-				details.requestHeaders['User-Agent'] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 11_2_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0.3 Safari/605.1.15";
+	mainWindow.webContents.session.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
+		const url = details.url || '';
+		if (isSwfUrl(url)) {
+			recordSwf(details);
+		} else {
+			let hostname = '';
+			try {
+				hostname = new URL(url).hostname.toLowerCase();
+			} catch (error) {
+				hostname = '';
+			}
+			const isDarkOrbit = hostname === 'darkorbit.com' || hostname.endsWith('.darkorbit.com');
+			const isWhatsApp = hostname === 'whatsapp.com' || hostname.endsWith('.whatsapp.com');
+			if (isDarkOrbit || isWhatsApp) {
+				details.requestHeaders['X-APP'] = app.getVersion();
+				details.requestHeaders['User-Agent'] = isWhatsApp
+					? "Mozilla/5.0 (Macintosh; Intel Mac OS X 11_2_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0.3 Safari/605.1.15"
+					: 'BigpointClient/1.4.6';
 			}
 		}
-		else{
-		//	app.commandLine.appendSwitch('ppapi-flash-path', null);
-         console.log("swf url", details.url)
-		 swfURL = details.url
-		}
+		callback({ requestHeaders: details.requestHeaders });
+	});
 
-        callback({ requestHeaders: details.requestHeaders })
-    });
-
-	// SECURITY: Add Content Security Policy headers for additional protection
-	// Note: CSP is only applied to remote HTTP/HTTPS content, not local file:// resources
+	// SECURITY: Add Content Security Policy headers for HTML documents without one.
 	mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
-		// Only apply CSP to remote content (HTTP/HTTPS), not local files or Flash
-		if(details.url && details.url.match(/^https?:\/\//i) && details.url.indexOf(".swf") === -1) {
-			callback({
-				responseHeaders: {
-					...details.responseHeaders,
-					'Content-Security-Policy': [
-						"default-src 'self' 'unsafe-inline' 'unsafe-eval' https: http: data: blob:; " +
-						"script-src 'self' 'unsafe-inline' 'unsafe-eval' https: http:; " +
-						"object-src 'self' https: http: data:;"
-					]
-				}
-			});
+		const responseHeaders = details.responseHeaders || {};
+		const headerNames = Object.keys(responseHeaders);
+		let contentType = '';
+		for (const name of headerNames) {
+			if (name.toLowerCase() === 'content-type') {
+				contentType = (responseHeaders[name] || []).join(';').toLowerCase();
+				break;
+			}
+		}
+		if (isSwfUrl(details.url) || contentType.includes('application/x-shockwave-flash') || contentType.includes('application/futuresplash')) {
+			recordSwf(details);
+		}
+		const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
+		const hasCsp = headerNames.some(name => name.toLowerCase() === 'content-security-policy');
+		if (isDocument && !hasCsp && !isSwfUrl(details.url) && /^https?:\/\//i.test(details.url || '')) {
+			const csp = [
+				"default-src 'self' data: blob: http: https:;",
+				"script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: http: https:;",
+				"style-src 'self' 'unsafe-inline' data: blob: http: https:;",
+				"img-src 'self' data: blob: http: https:;",
+				"media-src 'self' data: blob: http: https:;",
+				"object-src 'self' data: blob: http: https:;",
+				"connect-src 'self' data: blob: http: https: ws: wss:;",
+				"frame-src 'self' data: blob: http: https:;"
+			].join(' ');
+			const nextHeaders = { ...responseHeaders };
+			nextHeaders['Content-Security-Policy'] = [csp];
+			callback({ responseHeaders: nextHeaders });
 		} else {
-			callback({ responseHeaders: details.responseHeaders });
+			callback({ responseHeaders });
 		}
 	});
-	
-    sendWindow("version", app.getVersion());
     
     mainWindow.on('closed', () => {
         rendererReady = false;
@@ -367,12 +395,30 @@ app.on('ready',   () => {
 
 
 	
-	ipcMain.on('download-button', async (event) => {
-		const winX = BrowserWindow.getFocusedWindow();
-		console.log( swfURL, 9921);
-
-		await download(winX,swfURL);
-   });
+	ipcMain.on('download-button', async (event, info = {}) => {
+		const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
+		const activeUrl = info && typeof info.url === 'string' ? info.url : null;
+		const url = (webContentsId !== null && swfByWebContents.get(webContentsId)) ||
+			(activeUrl && (isSwfUrl(activeUrl) || /^file:\/\//i.test(activeUrl)) ? activeUrl : null) ||
+			lastSwfURL;
+		if (!url || !/^(https?:|file:)/i.test(url)) {
+			console.warn('No SWF URL found for the current tab');
+			if (mainWindow && !mainWindow.isDestroyed()) {
+				dialog.showMessageBox(mainWindow, {
+					type: 'info',
+					message: 'No SWF file was found in the current tab.'
+				});
+			}
+			return;
+		}
+		const winX = BrowserWindow.getFocusedWindow() || mainWindow;
+		if (!winX) return;
+		try {
+			await download(winX, url);
+		} catch (error) {
+			console.error('Failed to download SWF:', error);
+		}
+	});
 
 
 	ipcMain.on('fullScreen-click', toggleWindowFullScreen);
