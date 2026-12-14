@@ -5,6 +5,12 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14 (Linux GitHub Actions build pipeline)
+
+### Added
+
+- Added `.github/workflows/build-linux.yml` to install dependencies, run lint, build the Linux AppImage with electron-builder, and upload the AppImage and update metadata as workflow artifacts. Pushing a `v*` tag also publishes them to a GitHub Release. Windows and macOS builds are intentionally not included yet.
+
 ## [Unreleased] - 2026-12-14 (Linux Flash plugin update)
 
 ### Changed
