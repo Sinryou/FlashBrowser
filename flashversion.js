@@ -5,7 +5,7 @@ const path = require('path');
 // the Windows DLLs bundled with the v0.81 installers, and the Linux and macOS
 // plugins that are in this repository. They are not the same on every platform.
 const SHIPPED_VERSION = {
-  win32: '32.0.0.363',
+  win32: '34.0.0.330',
   linux: '32.0.0.465',
   darwin: '32.0.0.303'
 };

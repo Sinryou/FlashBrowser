@@ -93,13 +93,8 @@ if (!gotSingleInstanceLock) {
 let pluginName = null; // put the right flash plugin in depending on the operating system.
 switch (process.platform) {
 	case 'win32':
-		switch (process.arch) {
-			case 'ia32':
-				pluginName = 'flashver/pepflashplayer32.dll';
-				break;
-			case 'x64':
-				pluginName = 'flashver/pepflashplayer64.dll';
-				break;
+		if (process.arch === 'ia32' || process.arch === 'x64') {
+			pluginName = 'flashver/pepflashplayer.dll';
 		}
 		break;
 	case 'linux':
