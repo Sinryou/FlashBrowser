@@ -129,8 +129,7 @@
         {
           "target": "nsis",
           "arch": [
-            "x64",
-            "ia32"
+            "x64"
           ]
         }
       ],
@@ -152,5 +151,8 @@
       "perMachine": false,
       "artifactName": "FlashBrowser.${ext}"
     }
+  },
+  "volta": {
+    "node": "24.24.0"
   }
 }
