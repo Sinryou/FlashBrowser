@@ -7,24 +7,90 @@
     </head>
     <body>
         <p id='topspacer' style="color:grey;font-size:1px; height:28px; min-height:28px !important; -webkit-app-region: drag;"></p>
-        <div id="overlay">
-            <button class="overlay-button" id="overlay-close" data-i18n="overlay.close">Close</button>
-            <button class="overlay-button" id="clear-cache-button" data-i18n="overlay.clearCache">Clear cache and restart</button>
-            <button class="overlay-button" id="clear-favorites-button" data-i18n="overlay.clearFavorites">Clear all favorites</button>
-            <label class="overlay-option">
-                <span data-i18n="overlay.language">Language</span>
-                <select id="language-select">
-                    <option value="auto" data-i18n="overlay.languageAuto">System default</option>
-                    <option value="zh-CN">简体中文</option>
-                    <option value="en">English</option>
-                </select>
-            </label>
-            <label class="overlay-option">
-                <input type="checkbox" id="adblock-toggle">
-                <span data-i18n="overlay.blockAds">Block ads and trackers</span>
-                <span id="adblock-status"></span>
-            </label>
-            <div id="favoritesDiv"></div>
+        <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true">
+            <div class="settings-shell">
+                <header class="settings-header">
+                    <div class="settings-header-title">
+                        <svg class="settings-header-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                        <h1 id="settings-title" data-i18n="overlay.settingsTitle">Settings</h1>
+                    </div>
+                    <button type="button" class="settings-close" id="overlay-close" title="Close" aria-label="Close" data-i18n-title="overlay.close" data-i18n-aria-label="overlay.close">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    </button>
+                </header>
+                <div class="settings-body">
+                    <nav class="settings-nav" aria-label="Settings" data-i18n-aria-label="overlay.settingsTitle">
+                        <a class="settings-nav-item active" href="#settings-general">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+                            <span data-i18n="overlay.general">General</span>
+                        </a>
+                        <a class="settings-nav-item" href="#settings-privacy">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+                            <span data-i18n="overlay.privacy">Privacy and security</span>
+                        </a>
+                        <a class="settings-nav-item" href="#settings-favorites">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                            <span data-i18n="overlay.favorites">Favorites</span>
+                        </a>
+                    </nav>
+                    <main class="settings-content">
+                        <section class="settings-section" id="settings-general">
+                            <h2 class="settings-section-title" data-i18n="overlay.general">General</h2>
+                            <div class="settings-card">
+                                <div class="settings-row">
+                                    <div class="settings-row-info">
+                                        <div class="settings-row-title" data-i18n="overlay.language">Language</div>
+                                        <div class="settings-row-description" data-i18n="overlay.languageDesc">Choose the language used for menus and browser controls.</div>
+                                    </div>
+                                    <select id="language-select" class="settings-select" aria-label="Language" data-i18n-aria-label="overlay.language">
+                                        <option value="auto" data-i18n="overlay.languageAuto">System default</option>
+                                        <option value="zh-CN">简体中文</option>
+                                        <option value="en">English</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="settings-section" id="settings-privacy">
+                            <h2 class="settings-section-title" data-i18n="overlay.privacy">Privacy and security</h2>
+                            <div class="settings-card">
+                                <div class="settings-row">
+                                    <div class="settings-row-info">
+                                        <div class="settings-row-title" data-i18n="overlay.blockAds">Block ads and trackers</div>
+                                        <div class="settings-row-description" data-i18n="overlay.blockAdsDesc">Use filter lists to block ads, trackers, and other intrusive content.</div>
+                                        <div class="settings-status" id="adblock-status"></div>
+                                    </div>
+                                    <label class="switch">
+                                        <input type="checkbox" id="adblock-toggle" aria-label="Block ads and trackers" data-i18n-aria-label="overlay.blockAds">
+                                        <span class="switch-track"></span>
+                                    </label>
+                                </div>
+                                <div class="settings-divider"></div>
+                                <div class="settings-row">
+                                    <div class="settings-row-info">
+                                        <div class="settings-row-title" data-i18n="overlay.clearCache">Clear cache and restart</div>
+                                        <div class="settings-row-description" data-i18n="overlay.clearCacheDesc">Delete temporary browser data, then relaunch Flash Browser.</div>
+                                    </div>
+                                    <button type="button" class="settings-button" id="clear-cache-button" data-i18n="overlay.clearCacheAction">Clear cache</button>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="settings-section" id="settings-favorites">
+                            <h2 class="settings-section-title" data-i18n="overlay.favorites">Favorites</h2>
+                            <div class="settings-card">
+                                <div class="settings-row">
+                                    <div class="settings-row-info">
+                                        <div class="settings-row-title" data-i18n="overlay.clearFavorites">Clear all favorites</div>
+                                        <div class="settings-row-description" data-i18n="overlay.clearFavoritesDesc">Remove every saved favorite from this browser.</div>
+                                    </div>
+                                    <button type="button" class="settings-button settings-button--danger" id="clear-favorites-button" data-i18n="overlay.clearFavoritesAction">Clear all</button>
+                                </div>
+                                <div class="settings-divider"></div>
+                                <div id="favoritesDiv"></div>
+                            </div>
+                        </section>
+                    </main>
+                </div>
+            </div>
         </div>
 	 
 		<div id="window-controls">
@@ -133,6 +199,11 @@
 				tabs.style.display = isFullScreen ? "none" : oldStyle1;
 				nav.style.display = isFullScreen ? "none" : oldStyle2;
 				topspacer.style.display = isFullScreen ? "none" : oldStyle3;
+				const settingsOverlay = document.getElementById('overlay');
+				if (settingsOverlay) {
+					settingsOverlay.style.top = isFullScreen ? '0' : '';
+					settingsOverlay.style.height = isFullScreen ? '100%' : '';
+				}
 			}
 
 			function toggleFullscreen() {
@@ -147,6 +218,19 @@
             const isWin = window.process.platform === "win32";
             if (isWin) {
                 document.body.classList.add('win-platform');
+                const { remote } = require('electron');
+                const win = remote.getCurrentWindow();
+                document.getElementById('min-button').addEventListener('click', () => win.minimize());
+                document.getElementById('max-button').addEventListener('click', () => win.maximize());
+                document.getElementById('restore-button').addEventListener('click', () => win.unmaximize());
+                document.getElementById('close-button').addEventListener('click', () => win.close());
+                const syncMaximized = () => {
+                    document.body.classList.toggle('maximized', win.isMaximized());
+                };
+                win.on('maximize', syncMaximized);
+                win.on('unmaximize', syncMaximized);
+                syncMaximized();
+                topspacer.addEventListener('dblclick', handleDoubleClick);
             } else {
                 tabs.style.paddingLeft = '5rem';
                 topspacer.addEventListener('dblclick', handleDoubleClick);
@@ -415,7 +499,7 @@ function handleDoubleClick () {
 
 	function jsfunction(e){
 		e.preventDefault();
-		enav.newTab(e.target.href);
+		enav.newTab(e.currentTarget.href);
 	}
 
 	ipcRenderer.on('preferences-changed', (event, preferences) => {
@@ -506,10 +590,31 @@ function showHideSettings(message) {
 		list.innerHTML = "";
 		list.appendChild(makeUL(message));
 		div.style.display = 'block';
+		div.setAttribute('aria-hidden', 'false');
 	} else {
 		div.style.display = 'none';
+		div.setAttribute('aria-hidden', 'true');
 	}
 }
+
+const settingsNavItems = Array.from(document.querySelectorAll('.settings-nav-item'));
+settingsNavItems.forEach(item => {
+	item.addEventListener('click', event => {
+		event.preventDefault();
+		const target = document.querySelector(item.getAttribute('href'));
+		if (!target) return;
+		settingsNavItems.forEach(other => other.classList.toggle('active', other === item));
+		target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+	});
+});
+
+document.addEventListener('keydown', event => {
+	if (event.key !== 'Escape') return;
+	const div = document.getElementById('overlay');
+	if (div && window.getComputedStyle(div).display !== 'none') {
+		showHideSettings();
+	}
+});
 
 function applyDependencyLabels() {
 	const labels = {
@@ -532,6 +637,9 @@ function applyTranslations() {
 	});
 	document.querySelectorAll('[data-i18n-title]').forEach(element => {
 		element.title = t(element.dataset.i18nTitle);
+	});
+	document.querySelectorAll('[data-i18n-aria-label]').forEach(element => {
+		element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
 	});
 	if (languageSelect) languageSelect.value = languagePreference;
 	applyDependencyLabels();
@@ -561,38 +669,45 @@ function reloadStartPages() {
 
 
 function makeUL(array) {
-    // Create the list element:
-    var list = document.createElement('ul');
-    if (array == null ){array = new Array()}
-    for(var i = 0; i < array.length; i++) {
-        // Create the list item:
-        var item = document.createElement('li');
-      if(typeof array[i] === 'string') {
-		var a   =  document.createElement( 'a' )
-		a.textContent = array[i].replace(/(^\w+:|^)\/\//, '').replace("www.","");
-        a.href  = array[i]
-		a.style = 'color:hotpink;font-size: 23px;'
-		a.onclick = jsfunction;
-	
-
-		let btn = document.createElement("button");
-			btn.textContent = t('overlay.remove');
-			btn.id = i;
-			btn.style = "border: none; background: none; color: hotpink;  background-color: #222222;  margin-left: 30px; ";
-			btn.onclick = function (event) {
-				ipcRenderer.send('remove-favorite', event.target.id);
-			};
-
-		item.style = 'color:hotpink;font-size: 23px;'
-		item.appendChild(a);
-		item.appendChild(btn);
-		
-        // Add it to the list:
-        list.appendChild(item);
-	 }
+    const list = document.createElement('ul');
+    list.className = 'favorites-list';
+    const items = Array.isArray(array) ? array : [];
+    if (items.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'favorites-empty';
+        empty.textContent = t('overlay.noFavorites');
+        list.appendChild(empty);
+        return list;
     }
+    items.forEach((url, index) => {
+        if (typeof url !== 'string') return;
+        const item = document.createElement('li');
+        item.className = 'favorite-item';
 
-    // Finally, return the constructed list:
+        const icon = document.createElement('span');
+        icon.className = 'favorite-icon';
+        icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+
+        const link = document.createElement('a');
+        link.className = 'favorite-link';
+        link.href = url;
+        link.title = url;
+        link.textContent = url.replace(/(^\w+:|^)\/\//, '').replace(/^www\./, '');
+        link.onclick = jsfunction;
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'favorite-remove';
+        remove.textContent = t('overlay.remove');
+        remove.addEventListener('click', () => {
+            ipcRenderer.send('remove-favorite', String(index));
+        });
+
+        item.appendChild(icon);
+        item.appendChild(link);
+        item.appendChild(remove);
+        list.appendChild(item);
+    });
     return list;
 }
 

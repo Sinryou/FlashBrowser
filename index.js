@@ -379,6 +379,7 @@ app.on('ready',   () => {
 	// Edit roles so copy/paste/undo work on macOS, and hide the menu bar on
 	// platforms that use the custom title bar.
 	const isMac = process.platform === 'darwin';
+	const isWin = process.platform === 'win32';
 
 	function buildApplicationMenu() {
 		const template = [
@@ -469,8 +470,11 @@ app.on('ready',   () => {
     const windowOptions = {
         width: width,
         height: height,
-		titleBarStyle: 'hidden',
-		frame: true,
+		// Windows uses the in-page custom title bar, so the native frame must be
+		// removed. macOS keeps its traffic lights via titleBarStyle; Linux keeps
+		// the system title bar.
+		frame: !isWin,
+		...(isMac ? { titleBarStyle: 'hidden' } : {}),
 		show: true,
 		autoHideMenuBar: true,
 		backgroundColor: '#202124',

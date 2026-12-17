@@ -15,12 +15,23 @@ const MESSAGES = {
 		},
 		overlay: {
 			close: 'Close',
+			settingsTitle: 'Settings',
+			general: 'General',
+			privacy: 'Privacy and security',
+			favorites: 'Favorites',
 			clearCache: 'Clear cache and restart',
+			clearCacheDesc: 'Delete temporary browser data, then relaunch Flash Browser.',
+			clearCacheAction: 'Clear cache',
 			clearFavorites: 'Clear all favorites',
+			clearFavoritesDesc: 'Remove every saved favorite from this browser.',
+			clearFavoritesAction: 'Clear all',
 			blockAds: 'Block ads and trackers',
+			blockAdsDesc: 'Use filter lists to block ads, trackers, and other intrusive content.',
 			language: 'Language',
+			languageDesc: 'Choose the language used for menus and browser controls.',
 			languageAuto: 'System default',
-			remove: 'Remove'
+			remove: 'Remove',
+			noFavorites: 'No favorites saved yet'
 		},
 		toolbar: {
 			favorite: 'Set as Favorite',
@@ -114,12 +125,23 @@ const MESSAGES = {
 		},
 		overlay: {
 			close: '关闭',
+			settingsTitle: '设置',
+			general: '常规',
+			privacy: '隐私和安全',
+			favorites: '收藏夹',
 			clearCache: '清除缓存并重启',
+			clearCacheDesc: '删除临时浏览器数据，然后重新启动 Flash Browser。',
+			clearCacheAction: '清除缓存',
 			clearFavorites: '清除所有收藏',
+			clearFavoritesDesc: '移除当前浏览器中保存的全部收藏。',
+			clearFavoritesAction: '全部清除',
 			blockAds: '拦截广告和跟踪器',
+			blockAdsDesc: '使用过滤规则拦截广告、跟踪器及其他干扰内容。',
 			language: '语言',
+			languageDesc: '选择菜单和浏览器控件使用的语言。',
 			languageAuto: '跟随系统',
-			remove: '移除'
+			remove: '移除',
+			noFavorites: '暂无收藏'
 		},
 		toolbar: {
 			favorite: '设为收藏',
