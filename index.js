@@ -159,9 +159,22 @@ const store = new Store({
   defaults: {
     windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
     adblockEnabled: false,
-    language: 'auto'
+    language: 'auto',
+    theme: 'dark'
   }
 });
+
+function normalizeThemePreference(value) {
+	return value === 'light' ? 'light' : 'dark';
+}
+
+function getThemePreference() {
+	return normalizeThemePreference(store.get('theme'));
+}
+
+function getThemeBackgroundColor() {
+	return getThemePreference() === 'light' ? '#f8f9fa' : '#202124';
+}
 
 function getLanguagePreference() {
 	return normalizeLanguagePreference(store.get('language'));
@@ -477,7 +490,7 @@ app.on('ready',   () => {
 		...(isMac ? { titleBarStyle: 'hidden' } : {}),
 		show: true,
 		autoHideMenuBar: true,
-		backgroundColor: '#202124',
+		backgroundColor: getThemeBackgroundColor(),
         webPreferences: {
             nodeIntegration: true,
             webviewTag: true,
@@ -535,6 +548,13 @@ app.on('ready',   () => {
     ipcMain.on('set-language', (_event, language) => {
         store.set('language', normalizeLanguagePreference(language));
         applyLocaleChrome();
+        broadcastPreferences();
+    });
+    ipcMain.on('set-theme', (_event, theme) => {
+        store.set('theme', normalizeThemePreference(theme));
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.setBackgroundColor(getThemeBackgroundColor());
+        }
         broadcastPreferences();
     });
     ipcMain.on('set-homepage', (_event, homepage) => {
@@ -871,7 +891,8 @@ function getPreferencesSnapshot() {
 		homepage: getHomepage(),
 		favorites: getFavorites(),
 		language: getLanguagePreference(),
-		locale: getEffectiveLocale()
+		locale: getEffectiveLocale(),
+		theme: getThemePreference()
 	};
 }
 

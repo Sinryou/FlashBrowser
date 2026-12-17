@@ -30,6 +30,10 @@ const MESSAGES = {
 			language: 'Language',
 			languageDesc: 'Choose the language used for menus and browser controls.',
 			languageAuto: 'System default',
+			theme: 'Theme',
+			themeDesc: 'Choose a light or dark appearance for the browser interface.',
+			themeLight: 'Light',
+			themeDark: 'Dark',
 			remove: 'Remove',
 			noFavorites: 'No favorites saved yet'
 		},
@@ -140,6 +144,10 @@ const MESSAGES = {
 			language: '语言',
 			languageDesc: '选择菜单和浏览器控件使用的语言。',
 			languageAuto: '跟随系统',
+			theme: '主题',
+			themeDesc: '选择浏览器界面的亮色或暗色外观。',
+			themeLight: '亮色',
+			themeDark: '暗色',
 			remove: '移除',
 			noFavorites: '暂无收藏'
 		},

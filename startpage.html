@@ -4,14 +4,42 @@
         <meta charset="utf-8">
         <title>New Tab</title>
         <style>
+            :root {
+                color-scheme: dark;
+                --bg: #202124;
+                --text: #e8eaed;
+                --search-bg: #303134;
+                --search-bg-hover: #3c4043;
+                --icon: #9aa0a6;
+                --placeholder: #9aa0a6;
+                --engine-text: #bdc1c6;
+                --engine-hover: rgba(255, 255, 255, 0.08);
+                --engine-active: rgba(255, 255, 255, 0.12);
+                --engine-selected-bg: #8ab4f8;
+                --engine-selected-text: #202124;
+            }
+            html.theme-light {
+                color-scheme: light;
+                --bg: #ffffff;
+                --text: #202124;
+                --search-bg: #f1f3f4;
+                --search-bg-hover: #e8eaed;
+                --icon: #5f6368;
+                --placeholder: #5f6368;
+                --engine-text: #5f6368;
+                --engine-hover: rgba(0, 0, 0, 0.06);
+                --engine-active: rgba(0, 0, 0, 0.1);
+                --engine-selected-bg: #1a73e8;
+                --engine-selected-text: #ffffff;
+            }
             html, body { height: 100%; }
             body {
                 box-sizing: border-box;
                 height: 100%;
                 margin: 0;
                 padding-top: 26vh;
-                background: #202124;
-                color: #e8eaed;
+                background: var(--bg);
+                color: var(--text);
                 font: 15px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
             }
             form {
@@ -25,15 +53,15 @@
                 height: 46px;
                 padding: 0 16px 0 18px;
                 border-radius: 23px;
-                background: #303134;
+                background: var(--search-bg);
             }
-            .search-box:hover, .search-box:focus-within { background: #3c4043; }
+            .search-box:hover, .search-box:focus-within { background: var(--search-bg-hover); }
             .search-box svg {
                 flex: none;
                 width: 20px;
                 height: 20px;
                 margin-right: 12px;
-                fill: #9aa0a6;
+                fill: var(--icon);
             }
             input {
                 flex: 1;
@@ -45,7 +73,7 @@
                 color: inherit;
                 font: inherit;
             }
-            input::placeholder { color: #9aa0a6; }
+            input::placeholder { color: var(--placeholder); }
             .engines {
                 display: flex;
                 justify-content: center;
@@ -57,17 +85,23 @@
                 border: 0;
                 border-radius: 16px;
                 background: transparent;
-                color: #bdc1c6;
+                color: var(--engine-text);
                 font: inherit;
                 cursor: pointer;
             }
-            .engines button:hover { background: rgba(255, 255, 255, 0.08); }
-            .engines button:active { background: rgba(255, 255, 255, 0.12); }
+            .engines button:hover { background: var(--engine-hover); }
+            .engines button:active { background: var(--engine-active); }
             .engines button[aria-pressed="true"], .engines button[aria-pressed="true"]:hover {
-                background: #8ab4f8;
-                color: #202124;
+                background: var(--engine-selected-bg);
+                color: var(--engine-selected-text);
             }
         </style>
+        <script>
+            (function () {
+                var theme = new URLSearchParams(location.search).get('theme');
+                if (theme === 'light') document.documentElement.classList.add('theme-light');
+            })();
+        </script>
     </head>
     <body>
         <form>
@@ -98,7 +132,9 @@
             }
             const LOCALE = resolveLocale();
             const TEXT = MESSAGES[LOCALE];
+            const THEME = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
             document.documentElement.lang = LOCALE;
+            document.documentElement.classList.toggle('theme-light', THEME === 'light');
             document.title = TEXT.title;
             const input = document.querySelector('input');
             input.placeholder = TEXT.placeholder;
