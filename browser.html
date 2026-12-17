@@ -115,6 +115,8 @@
                 </div>
             </div>
         </div>
+
+        <div id="toast" role="status" aria-live="polite"></div>
 	 
 		<div id="window-controls">
 			<div class="button" id="min-button" title="Minimize" data-i18n-title="window.minimize">
@@ -235,6 +237,20 @@
 				ipcRenderer.send('fullScreen-click');
 			}
 
+			let toastTimer = null;
+			function showToast(message) {
+				if (!message) return;
+				const toast = document.getElementById('toast');
+				if (!toast) return;
+				toast.textContent = message;
+				toast.classList.add('visible');
+				if (toastTimer) clearTimeout(toastTimer);
+				toastTimer = setTimeout(() => {
+					toast.classList.remove('visible');
+					toastTimer = null;
+				}, 1000);
+			}
+
             let nav = document.getElementById('nav-body-ctrls');
 			let tabs = document.getElementById('nav-body-tabs');
 			let header = document.getElementById('window-controls');
@@ -329,6 +345,7 @@ if (initialSwfUrl) {
 					}
 
 					ipcRenderer.send('add-favorite', favURL);
+					showToast(t('toast.favoriteAdded'));
 				} catch (error) {
 					console.error('Error setting favorite:', error);
 				}
@@ -354,6 +371,7 @@ let setHomeButton = document.createElement("button");
 					}
 
 					ipcRenderer.send('set-homepage', homeURL);
+					showToast(t('toast.homepageSet'));
 				} catch (error) {
 					console.error('Error setting homepage:', error);
 				}
@@ -437,10 +455,12 @@ let muteButton = document.createElement("button");
 							 if(webview.isAudioMuted()) {
 								webview.setAudioMuted(false);
 								muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
+								showToast(t('toast.unmuted'));
 							 }
 							 else{
 								  webview.setAudioMuted(true);
 								  muteButton.innerHTML = TOOLBAR_ICONS.volumeOff;
+								  showToast(t('toast.muted'));
 							 }
 							
 							
@@ -560,8 +580,11 @@ function handleDoubleClick () {
 		}
 		refreshSettingsIfOpen();
 	});
-	ipcRenderer.on('fullscreen-state', (event, fullScreen) => {
+	ipcRenderer.on('fullscreen-state', (event, fullScreen, notify) => {
 		applyFullscreenUI(fullScreen);
+		if (notify) {
+			showToast(t(fullScreen ? 'toast.fullscreenEntered' : 'toast.fullscreenExited'));
+		}
 	});
 	ipcRenderer.on('open-file', (event, url) => {
 		if (typeof url !== 'string') return;

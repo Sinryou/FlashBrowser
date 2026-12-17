@@ -47,6 +47,14 @@ const MESSAGES = {
 			mute: 'Mute/Unmute',
 			settings: 'Show/Hide Settings'
 		},
+		toast: {
+			favoriteAdded: 'Added to favorites',
+			homepageSet: 'Homepage set',
+			fullscreenEntered: 'Press F11 to exit full screen',
+			fullscreenExited: 'Exited full screen',
+			muted: 'Muted',
+			unmuted: 'Unmuted'
+		},
 		adblock: {
 			loading: 'Loading...',
 			enabled: 'Enabled',
@@ -160,6 +168,14 @@ const MESSAGES = {
 			fullscreen: '全屏',
 			mute: '静音/取消静音',
 			settings: '显示/隐藏设置'
+		},
+		toast: {
+			favoriteAdded: '收藏成功',
+			homepageSet: '已设为主页',
+			fullscreenEntered: '按F11退出全屏',
+			fullscreenExited: '已退出全屏',
+			muted: '已静音',
+			unmuted: '退出静音'
 		},
 		adblock: {
 			loading: '加载中...',

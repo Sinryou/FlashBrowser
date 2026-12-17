@@ -39,6 +39,8 @@
   --scrollbar-thumb: #5f6368;
   --scrollbar-thumb-hover: #80868b;
   --window-icon-filter: none;
+  --toast-bg: rgba(60, 64, 67, 0.88);
+  --toast-border: rgba(255, 255, 255, 0.12);
 }
 
 html.theme-light {
@@ -82,6 +84,8 @@ html.theme-light {
   --scrollbar-thumb: #bdc1c6;
   --scrollbar-thumb-hover: #9aa0a6;
   --window-icon-filter: invert(1);
+  --toast-bg: rgba(32, 33, 36, 0.82);
+  --toast-border: rgba(255, 255, 255, 0.08);
 }
 
 #window-controls {
@@ -336,6 +340,34 @@ body {
 #nav-body-view-wrapper {
   display: flex;
   flex: 1
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  z-index: 100;
+  max-width: 80vw;
+  padding: 10px 18px;
+  border: 1px solid var(--toast-border);
+  border-radius: 8px;
+  background: var(--toast-bg);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+#toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 #overlay {
