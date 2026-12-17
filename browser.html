@@ -525,6 +525,10 @@ function handleDoubleClick () {
 	function jsfunction(e){
 		e.preventDefault();
 		enav.newTab(e.currentTarget.href);
+		const overlay = document.getElementById('overlay');
+		if (overlay && window.getComputedStyle(overlay).display !== 'none') {
+			showHideSettings();
+		}
 	}
 
 	ipcRenderer.on('preferences-changed', (event, preferences) => {
