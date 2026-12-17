@@ -632,8 +632,10 @@ app.on('ready',   () => {
 		}
 		mainWindow.show();
 	});
-	mainWindow.on('enter-full-screen', sendFullscreenState);
-	mainWindow.on('leave-full-screen', sendFullscreenState);
+	// Electron 11 on Windows still reports the previous fullscreen value from
+	// isFullScreen() inside these events, so send the target state explicitly.
+	mainWindow.on('enter-full-screen', () => sendFullscreenState(true));
+	mainWindow.on('leave-full-screen', () => sendFullscreenState(false));
 	mainWindow.webContents.on('did-finish-load', () => {
 		rendererReady = true;
 		sendFullscreenState();
@@ -725,9 +727,10 @@ app.on('ready',   () => {
 	ipcMain.on('exit-fullscreen', exitFullScreen);
 	ipcMain.on('clearChache-click', clearCacheFunction);
 
-	function sendFullscreenState() {
+	function sendFullscreenState(fullScreen) {
 		if (mainWindow && !mainWindow.isDestroyed()) {
-			mainWindow.webContents.send('fullscreen-state', mainWindow.isFullScreen());
+			const isFullScreen = typeof fullScreen === 'boolean' ? fullScreen : mainWindow.isFullScreen();
+			mainWindow.webContents.send('fullscreen-state', isFullScreen);
 		}
 	}
 
