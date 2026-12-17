@@ -38,6 +38,7 @@ contextMenu(contextMenuOptions);
 let mainWindow;
 let pendingOpenUrl = null;
 let rendererReady = false;
+let pendingFullscreenToast = null;
 
 function toSwfUrl(input, cwd) {
 	if (typeof input !== 'string') return null;
@@ -654,8 +655,17 @@ app.on('ready',   () => {
 	});
 	// Electron 11 on Windows still reports the previous fullscreen value from
 	// isFullScreen() inside these events, so send the target state explicitly.
-	mainWindow.on('enter-full-screen', () => sendFullscreenState(true));
-	mainWindow.on('leave-full-screen', () => sendFullscreenState(false));
+	// Only user-initiated transitions get a toast notification.
+	mainWindow.on('enter-full-screen', () => {
+		const notify = pendingFullscreenToast === true;
+		pendingFullscreenToast = null;
+		sendFullscreenState(true, notify);
+	});
+	mainWindow.on('leave-full-screen', () => {
+		const notify = pendingFullscreenToast === false;
+		pendingFullscreenToast = null;
+		sendFullscreenState(false, notify);
+	});
 	mainWindow.webContents.on('did-finish-load', () => {
 		rendererReady = true;
 		sendFullscreenState();
@@ -747,21 +757,24 @@ app.on('ready',   () => {
 	ipcMain.on('exit-fullscreen', exitFullScreen);
 	ipcMain.on('clearChache-click', clearCacheFunction);
 
-	function sendFullscreenState(fullScreen) {
+	function sendFullscreenState(fullScreen, notify) {
 		if (mainWindow && !mainWindow.isDestroyed()) {
 			const isFullScreen = typeof fullScreen === 'boolean' ? fullScreen : mainWindow.isFullScreen();
-			mainWindow.webContents.send('fullscreen-state', isFullScreen);
+			mainWindow.webContents.send('fullscreen-state', isFullScreen, !!notify);
 		}
 	}
 
 	function toggleWindowFullScreen() {
 		if (mainWindow && !mainWindow.isDestroyed()) {
-			mainWindow.setFullScreen(!mainWindow.isFullScreen());
+			const nextFullScreen = !mainWindow.isFullScreen();
+			pendingFullscreenToast = nextFullScreen;
+			mainWindow.setFullScreen(nextFullScreen);
 		}
 	}
 
 	function exitFullScreen() {
 		if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) {
+			pendingFullscreenToast = false;
 			mainWindow.setFullScreen(false);
 		}
 	}
