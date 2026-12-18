@@ -564,6 +564,20 @@ app.on('ready',   () => {
     ipcMain.on('add-favorite', (_event, url) => {
         favoriteSetter(url);
     });
+    ipcMain.on('toggle-favorite', (_event, url) => {
+        if (typeof url !== 'string' || !/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
+            return;
+        }
+        const favorites = getFavorites();
+        const index = favorites.indexOf(url);
+        if (index === -1) {
+            favorites.push(url);
+        } else {
+            favorites.splice(index, 1);
+        }
+        store.set('favorites', favorites);
+        broadcastPreferences();
+    });
     ipcMain.on('remove-all-favorites', () => {
         removeAllFav();
     });

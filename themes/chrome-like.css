@@ -233,23 +233,89 @@ html.theme-light #close-button:active .icon {
 }
 
 
+.address-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  margin-left: 8px;
+  margin-right: 6px;
+  border-radius: 50px;
+  background-color: var(--chrome-url-bg);
+}
+
+.address-bar:focus-within {
+  box-shadow: 0 0 2px 3px var(--chrome-url-focus);
+}
+
 #nav-ctrls-url {
     border: 0;
     border-radius: 50px;
     height: 28px!important;
-    margin-left: 8px;
+    margin-left: 0;
     font-size: 11pt;
     outline: none;
     padding-left: 18px;
+    padding-right: 38px;
     color: var(--chrome-url-text);
-    background-color: var(--chrome-url-bg);
-	width:calc(100% - 180px);
-	max-width: calc(100% - 180px);
-	
+    background-color: transparent;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    flex: 1;
 }
 
 #nav-ctrls-url:focus {
-  box-shadow: 0 0 2px 3px var(--chrome-url-focus);
+  box-shadow: none;
+}
+
+.address-favorite {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+  -webkit-app-region: no-drag;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.address-favorite svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.address-favorite:hover:not(:disabled) {
+  background: var(--chrome-icon-hover-bg);
+  color: var(--accent);
+}
+
+.address-favorite.active {
+  color: var(--accent);
+}
+
+.address-favorite:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.address-favorite:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 #nav-tabs-add {

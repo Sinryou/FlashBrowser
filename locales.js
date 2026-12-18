@@ -39,6 +39,7 @@ const MESSAGES = {
 		},
 		toolbar: {
 			favorite: 'Set as Favorite',
+			unfavorite: 'Remove from favorites',
 			home: 'Set as homepage (empty address restores default)',
 			zoomIn: 'Zoom In',
 			zoomOut: 'Zoom Out',
@@ -49,6 +50,7 @@ const MESSAGES = {
 		},
 		toast: {
 			favoriteAdded: 'Added to favorites',
+			favoriteRemoved: 'Removed from favorites',
 			homepageSet: 'Homepage set',
 			fullscreenEntered: 'Press F11 to exit full screen',
 			fullscreenExited: 'Exited full screen',
@@ -161,6 +163,7 @@ const MESSAGES = {
 		},
 		toolbar: {
 			favorite: '设为收藏',
+			unfavorite: '取消收藏',
 			home: '设为主页（地址栏为空时恢复默认）',
 			zoomIn: '放大',
 			zoomOut: '缩小',
@@ -171,6 +174,7 @@ const MESSAGES = {
 		},
 		toast: {
 			favoriteAdded: '收藏成功',
+			favoriteRemoved: '已取消收藏',
 			homepageSet: '已设为主页',
 			fullscreenEntered: '按F11退出全屏',
 			fullscreenExited: '已退出全屏',
