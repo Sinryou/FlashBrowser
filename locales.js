@@ -55,7 +55,8 @@ const MESSAGES = {
 			fullscreenEntered: 'Press F11 to exit full screen',
 			fullscreenExited: 'Exited full screen',
 			muted: 'Muted',
-			unmuted: 'Unmuted'
+			unmuted: 'Unmuted',
+			zoomLevel: 'Zoom: {zoom}%'
 		},
 		adblock: {
 			loading: 'Loading...',
@@ -179,7 +180,8 @@ const MESSAGES = {
 			fullscreenEntered: '按F11退出全屏',
 			fullscreenExited: '已退出全屏',
 			muted: '已静音',
-			unmuted: '退出静音'
+			unmuted: '退出静音',
+			zoomLevel: '缩放：{zoom}%'
 		},
 		adblock: {
 			loading: '加载中...',

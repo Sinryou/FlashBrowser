@@ -432,7 +432,9 @@ function setActiveWebviewZoom(delta) {
 	if (!webview) return;
 	let zoomFactor = delta === 0 ? 1 : webview.getZoomFactor() + delta;
 	zoomFactor = Math.min(MAX_ZOOM_FACTOR, Math.max(MIN_ZOOM_FACTOR, zoomFactor));
-	webview.zoomFactor = Math.round(zoomFactor * 100) / 100;
+	zoomFactor = Math.round(zoomFactor * 100) / 100;
+	webview.zoomFactor = zoomFactor;
+	showToast(t('toast.zoomLevel', { zoom: Math.round(zoomFactor * 100) }));
 }
 let zoomInButton = document.createElement("button");
 			 zoomInButton.className = 'fs-button';
