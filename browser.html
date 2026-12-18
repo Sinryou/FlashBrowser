@@ -127,6 +127,29 @@
             </div>
         </div>
 
+        <div id="bookmark-context-menu" class="context-menu" role="menu" hidden></div>
+
+        <div id="favorite-dialog" class="dialog-backdrop" hidden>
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="favorite-dialog-title">
+                <h2 id="favorite-dialog-title" class="dialog-title"></h2>
+                <form id="favorite-dialog-form" class="dialog-form">
+                    <label class="dialog-field">
+                        <span data-i18n="bookmarks.urlLabel">URL</span>
+                        <input type="text" id="favorite-dialog-url" placeholder="https://example.com/" autocomplete="off" spellcheck="false">
+                    </label>
+                    <label class="dialog-field">
+                        <span data-i18n="bookmarks.aliasLabel">Alias</span>
+                        <input type="text" id="favorite-dialog-alias" data-i18n-placeholder="bookmarks.aliasPlaceholder" placeholder="Optional name shown on the bookmarks bar" autocomplete="off" spellcheck="false">
+                    </label>
+                    <div id="favorite-dialog-error" class="dialog-error" hidden></div>
+                    <div class="dialog-actions">
+                        <button type="button" class="settings-button" id="favorite-dialog-cancel" data-i18n="bookmarks.cancel">Cancel</button>
+                        <button type="submit" class="settings-button settings-button--primary" data-i18n="bookmarks.save">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <div id="toast" role="status" aria-live="polite"></div>
 	 
 		<div id="window-controls">
@@ -161,6 +184,9 @@
 		// The main process is the single source of truth for persisted preferences.
 		const initialPreferences = ipcRenderer.sendSync('get-preferences') || {};
 		let favorites = Array.isArray(initialPreferences.favorites) ? initialPreferences.favorites : [];
+		let favoriteAliases = initialPreferences.favoriteAliases && typeof initialPreferences.favoriteAliases === 'object' && !Array.isArray(initialPreferences.favoriteAliases)
+			? initialPreferences.favoriteAliases
+			: {};
 		let showBookmarksBar = initialPreferences.showBookmarksBar !== false;
 		let home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
 		let languagePreference = LANGUAGE_PREFERENCES.includes(initialPreferences.language) ? initialPreferences.language : 'auto';
@@ -315,6 +341,18 @@
 				attributeFilter: ['class']
 			});
 
+			function getFavoriteAlias(url) {
+				return favoriteAliases && typeof favoriteAliases[url] === 'string' ? favoriteAliases[url].trim() : '';
+			}
+
+			function getFavoriteUrlLabel(url) {
+				return url.replace(/^(https?:\/\/|file:\/\/\/)/i, '').replace(/^www\./i, '').replace(/\/$/, '');
+			}
+
+			function getFavoriteDisplayName(url) {
+				return getFavoriteAlias(url) || getFavoriteUrlLabel(url);
+			}
+
 			function renderBookmarksBar() {
 				const bar = document.getElementById('bookmarks-bar');
 				const toggle = document.getElementById('bookmarks-bar-toggle');
@@ -330,12 +368,13 @@
 					const item = document.createElement('button');
 					item.type = 'button';
 					item.className = 'bookmark-item';
+					item.dataset.url = url;
 					item.title = url;
 					item.setAttribute('aria-label', url);
 					item.innerHTML = '<svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
 					const label = document.createElement('span');
 					label.className = 'bookmark-title';
-					label.textContent = url.replace(/^(https?:\/\/|file:\/\/\/)/i, '').replace(/^www\./i, '').replace(/\/$/, '');
+					label.textContent = getFavoriteDisplayName(url);
 					item.appendChild(label);
 					item.addEventListener('click', event => {
 						event.preventDefault();
@@ -352,8 +391,142 @@
 					bar.appendChild(item);
 				});
 			}
-			
-			
+
+			function hideBookmarkContextMenu() {
+				const menu = document.getElementById('bookmark-context-menu');
+				if (menu) menu.hidden = true;
+			}
+
+			function appendContextMenuItem(menu, label, action, options = {}) {
+				const item = document.createElement('button');
+				item.type = 'button';
+				item.className = 'context-menu-item' + (options.danger ? ' context-menu-item--danger' : '');
+				item.textContent = label;
+				item.setAttribute('role', 'menuitem');
+				item.disabled = !!options.disabled;
+				item.addEventListener('click', event => {
+					event.preventDefault();
+					event.stopPropagation();
+					hideBookmarkContextMenu();
+					if (!item.disabled) action();
+				});
+				menu.appendChild(item);
+				return item;
+			}
+
+			function appendContextMenuSeparator(menu) {
+				const separator = document.createElement('div');
+				separator.className = 'context-menu-separator';
+				separator.setAttribute('role', 'separator');
+				menu.appendChild(separator);
+			}
+
+			function showBookmarkContextMenu(x, y, url) {
+				const menu = document.getElementById('bookmark-context-menu');
+				if (!menu) return;
+				menu.textContent = '';
+				if (url) {
+					const index = favorites.indexOf(url);
+					appendContextMenuItem(menu, t('bookmarks.editAlias'), () => openFavoriteAliasDialog(url));
+					appendContextMenuItem(menu, t('bookmarks.moveLeft'), () => ipcRenderer.send('move-favorite', url, -1), { disabled: index <= 0 });
+					appendContextMenuItem(menu, t('bookmarks.moveRight'), () => ipcRenderer.send('move-favorite', url, 1), { disabled: index < 0 || index >= favorites.length - 1 });
+					appendContextMenuSeparator(menu);
+					appendContextMenuItem(menu, t('bookmarks.delete'), () => ipcRenderer.send('remove-favorite-url', url), { danger: true });
+				} else {
+					appendContextMenuItem(menu, t('bookmarks.hideBar'), () => {
+						showBookmarksBar = false;
+						renderBookmarksBar();
+						ipcRenderer.send('set-show-bookmarks-bar', false);
+					});
+					appendContextMenuItem(menu, t('bookmarks.addFavorite'), () => openAddFavoriteDialog());
+				}
+				menu.hidden = false;
+				menu.style.left = '0px';
+				menu.style.top = '0px';
+				const rect = menu.getBoundingClientRect();
+				const left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 4));
+				const top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 4));
+				menu.style.left = left + 'px';
+				menu.style.top = top + 'px';
+			}
+
+			const favoriteDialog = document.getElementById('favorite-dialog');
+			const favoriteDialogTitle = document.getElementById('favorite-dialog-title');
+			const favoriteDialogForm = document.getElementById('favorite-dialog-form');
+			const favoriteDialogUrl = document.getElementById('favorite-dialog-url');
+			const favoriteDialogAlias = document.getElementById('favorite-dialog-alias');
+			const favoriteDialogError = document.getElementById('favorite-dialog-error');
+			const favoriteDialogCancel = document.getElementById('favorite-dialog-cancel');
+			let favoriteDialogMode = 'add';
+
+			function setFavoriteDialogError(message) {
+				if (!favoriteDialogError) return;
+				favoriteDialogError.textContent = message || '';
+				favoriteDialogError.hidden = !message;
+			}
+
+			function openAddFavoriteDialog() {
+				if (!favoriteDialog) return;
+				favoriteDialogMode = 'add';
+				favoriteDialogTitle.textContent = t('bookmarks.addTitle');
+				favoriteDialogUrl.readOnly = false;
+				favoriteDialogUrl.value = getCurrentFavoriteUrl() || '';
+				favoriteDialogAlias.value = '';
+				setFavoriteDialogError('');
+				favoriteDialog.hidden = false;
+				if (favoriteDialogUrl.value) {
+					favoriteDialogAlias.focus();
+				} else {
+					favoriteDialogUrl.focus();
+				}
+			}
+
+			function openFavoriteAliasDialog(url) {
+				if (!favoriteDialog) return;
+				favoriteDialogMode = 'edit';
+				favoriteDialogTitle.textContent = t('bookmarks.editAliasTitle');
+				favoriteDialogUrl.readOnly = true;
+				favoriteDialogUrl.value = url;
+				favoriteDialogAlias.value = getFavoriteAlias(url);
+				setFavoriteDialogError('');
+				favoriteDialog.hidden = false;
+				favoriteDialogAlias.focus();
+				favoriteDialogAlias.select();
+			}
+
+			function closeFavoriteDialog() {
+				if (!favoriteDialog) return;
+				favoriteDialog.hidden = true;
+				setFavoriteDialogError('');
+			}
+
+			if (favoriteDialogForm) {
+				favoriteDialogForm.addEventListener('submit', event => {
+					event.preventDefault();
+					if (favoriteDialogMode === 'add') {
+						const url = favoriteDialogUrl.value.trim();
+						if (!/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
+							setFavoriteDialogError(t('bookmarks.invalidUrl'));
+							favoriteDialogUrl.focus();
+							return;
+						}
+						ipcRenderer.send('add-favorite', url, favoriteDialogAlias.value.trim());
+						showToast(t('toast.favoriteAdded'));
+					} else {
+						ipcRenderer.send('set-favorite-alias', favoriteDialogUrl.value, favoriteDialogAlias.value.trim());
+					}
+					closeFavoriteDialog();
+				});
+			}
+			if (favoriteDialogCancel) {
+				favoriteDialogCancel.addEventListener('click', closeFavoriteDialog);
+			}
+			if (favoriteDialog) {
+				favoriteDialog.addEventListener('click', event => {
+					if (event.target === favoriteDialog) closeFavoriteDialog();
+				});
+			}
+
 			function applyFullscreenUI(fullScreen) {
 				const isFullScreen = !!fullScreen;
 				header.style.display = isFullScreen ? "none" : oldStyle;
@@ -660,6 +833,9 @@ function handleDoubleClick () {
 	ipcRenderer.on('preferences-changed', (event, preferences) => {
 		if (!preferences) return;
 		favorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
+		favoriteAliases = preferences.favoriteAliases && typeof preferences.favoriteAliases === 'object' && !Array.isArray(preferences.favoriteAliases)
+			? preferences.favoriteAliases
+			: {};
 		showBookmarksBar = preferences.showBookmarksBar !== false;
 		home = typeof preferences.homepage === 'string' ? preferences.homepage : null;
 		syncFavoriteButton();
@@ -736,6 +912,32 @@ function handleDoubleClick () {
 		});
 	}
 
+	const bookmarksBarElement = document.getElementById('bookmarks-bar');
+	if (bookmarksBarElement) {
+		bookmarksBarElement.addEventListener('contextmenu', event => {
+			event.preventDefault();
+			event.stopPropagation();
+			const target = event.target && event.target.closest ? event.target.closest('.bookmark-item') : null;
+			const url = target && target.dataset ? target.dataset.url : '';
+			showBookmarkContextMenu(event.clientX, event.clientY, url);
+		});
+	}
+	document.addEventListener('click', event => {
+		const menu = document.getElementById('bookmark-context-menu');
+		if (!menu || menu.hidden) return;
+		if (menu.contains(event.target)) return;
+		hideBookmarkContextMenu();
+	});
+	document.addEventListener('contextmenu', event => {
+		const menu = document.getElementById('bookmark-context-menu');
+		if (!menu || menu.hidden) return;
+		if (menu.contains(event.target)) return;
+		hideBookmarkContextMenu();
+	});
+	window.addEventListener('blur', hideBookmarkContextMenu);
+	window.addEventListener('resize', hideBookmarkContextMenu);
+	document.addEventListener('scroll', hideBookmarkContextMenu, true);
+
 	const adblockToggle = document.getElementById('adblock-toggle');
 	const adblockStatus = document.getElementById('adblock-status');
 	let lastAdblockState = null;
@@ -807,6 +1009,16 @@ settingsNavItems.forEach(item => {
 
 document.addEventListener('keydown', event => {
 	if (event.key !== 'Escape') return;
+	const dialog = document.getElementById('favorite-dialog');
+	if (dialog && !dialog.hidden) {
+		closeFavoriteDialog();
+		return;
+	}
+	const menu = document.getElementById('bookmark-context-menu');
+	if (menu && !menu.hidden) {
+		hideBookmarkContextMenu();
+		return;
+	}
 	const div = document.getElementById('overlay');
 	if (div && window.getComputedStyle(div).display !== 'none') {
 		showHideSettings();
@@ -841,6 +1053,9 @@ function applyTranslations() {
 	});
 	document.querySelectorAll('[data-i18n-aria-label]').forEach(element => {
 		element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
+	});
+	document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+		element.setAttribute('placeholder', t(element.dataset.i18nPlaceholder));
 	});
 	if (languageSelect) languageSelect.value = languagePreference;
 	syncThemeControl();
@@ -883,7 +1098,7 @@ function makeUL(array) {
         list.appendChild(empty);
         return list;
     }
-    items.forEach((url, index) => {
+    items.forEach(url => {
         if (typeof url !== 'string') return;
         const item = document.createElement('li');
         item.className = 'favorite-item';
@@ -892,31 +1107,46 @@ function makeUL(array) {
         icon.className = 'favorite-icon';
         icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
 
+        const info = document.createElement('div');
+        info.className = 'favorite-info';
+
         const link = document.createElement('a');
         link.className = 'favorite-link';
         link.href = url;
         link.title = url;
-        link.textContent = url.replace(/(^\w+:|^)\/\//, '').replace(/^www\./, '');
+        link.textContent = getFavoriteDisplayName(url);
         link.onclick = jsfunction;
+        info.appendChild(link);
+
+        if (getFavoriteAlias(url)) {
+            const urlLabel = document.createElement('span');
+            urlLabel.className = 'favorite-url';
+            urlLabel.textContent = getFavoriteUrlLabel(url);
+            info.appendChild(urlLabel);
+        }
+
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'favorite-edit-alias';
+        edit.textContent = t('bookmarks.editAlias');
+        edit.addEventListener('click', () => openFavoriteAliasDialog(url));
 
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'favorite-remove';
         remove.textContent = t('overlay.remove');
         remove.addEventListener('click', () => {
-            ipcRenderer.send('remove-favorite', String(index));
+            ipcRenderer.send('remove-favorite-url', url);
         });
 
         item.appendChild(icon);
-        item.appendChild(link);
+        item.appendChild(info);
+        item.appendChild(edit);
         item.appendChild(remove);
         list.appendChild(item);
     });
     return list;
 }
-
-
-
 
 
 

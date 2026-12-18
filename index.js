@@ -570,8 +570,8 @@ app.on('ready',   () => {
     ipcMain.on('set-homepage', (_event, homepage) => {
         homeSetter(homepage);
     });
-    ipcMain.on('add-favorite', (_event, url) => {
-        favoriteSetter(url);
+    ipcMain.on('add-favorite', (_event, url, alias) => {
+        favoriteSetter(url, alias);
     });
     ipcMain.on('toggle-favorite', (_event, url) => {
         if (typeof url !== 'string' || !/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
@@ -583,6 +583,7 @@ app.on('ready',   () => {
             favorites.push(url);
         } else {
             favorites.splice(index, 1);
+            deleteStoredFavoriteAlias(url);
         }
         store.set('favorites', favorites);
         broadcastPreferences();
@@ -592,6 +593,23 @@ app.on('ready',   () => {
     });
     ipcMain.on('remove-favorite', (_event, index) => {
         removeFav(index);
+    });
+    ipcMain.on('remove-favorite-url', (_event, url) => {
+        removeFavoriteByUrl(url);
+    });
+    ipcMain.on('set-favorite-alias', (_event, url, alias) => {
+        if (typeof url !== 'string' || !getFavorites().includes(url)) {
+            return;
+        }
+        setFavoriteAlias(url, alias);
+        broadcastPreferences();
+    });
+    ipcMain.on('move-favorite', (_event, url, offset) => {
+        const delta = Number(offset);
+        if (!Number.isFinite(delta) || delta === 0) {
+            return;
+        }
+        moveFavoriteByUrl(url, delta > 0 ? 1 : -1);
     });
 
     mainWindow.loadURL(pathToFileURL(path.join(__dirname, 'browser.html')).href);
@@ -922,10 +940,53 @@ function getHomepage() {
 	return typeof homepage === 'string' && homepage.trim() ? homepage : null;
 }
 
+function sanitizeFavoriteAlias(alias) {
+	return typeof alias === 'string' ? alias.trim() : '';
+}
+
+function getStoredFavoriteAliases() {
+	const stored = store.get('favoriteAliases');
+	return stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {};
+}
+
+function getFavoriteAliases() {
+	const stored = getStoredFavoriteAliases();
+	const favorites = getFavorites();
+	const aliases = {};
+	for (const [url, alias] of Object.entries(stored)) {
+		const value = sanitizeFavoriteAlias(alias);
+		if (favorites.includes(url) && value) {
+			aliases[url] = value;
+		}
+	}
+	return aliases;
+}
+
+function setFavoriteAlias(url, alias) {
+	if (typeof url !== 'string') return;
+	const aliases = getStoredFavoriteAliases();
+	const value = sanitizeFavoriteAlias(alias);
+	if (value) {
+		aliases[url] = value;
+	} else {
+		delete aliases[url];
+	}
+	store.set('favoriteAliases', aliases);
+}
+
+function deleteStoredFavoriteAlias(url) {
+	const aliases = getStoredFavoriteAliases();
+	if (Object.prototype.hasOwnProperty.call(aliases, url)) {
+		delete aliases[url];
+		store.set('favoriteAliases', aliases);
+	}
+}
+
 function getPreferencesSnapshot() {
 	return {
 		homepage: getHomepage(),
 		favorites: getFavorites(),
+		favoriteAliases: getFavoriteAliases(),
 		language: getLanguagePreference(),
 		locale: getEffectiveLocale(),
 		theme: getThemePreference(),
@@ -946,32 +1007,72 @@ function homeSetter(homepage) {
 	broadcastPreferences();
 }
 
-function favoriteSetter(url) {
+function favoriteSetter(url, alias) {
 	if (typeof url !== 'string' || !/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
-		return;
+		return false;
 	}
 	const favorites = getFavorites();
+	let changed = false;
 	if (favorites.indexOf(url) === -1) {
 		favorites.push(url);
 		store.set('favorites', favorites);
+		changed = true;
+	}
+	if (alias !== undefined) {
+		const aliases = getStoredFavoriteAliases();
+		const value = sanitizeFavoriteAlias(alias);
+		const previous = typeof aliases[url] === 'string' ? aliases[url] : '';
+		if (value && value !== previous) {
+			aliases[url] = value;
+			store.set('favoriteAliases', aliases);
+			changed = true;
+		} else if (!value && Object.prototype.hasOwnProperty.call(aliases, url)) {
+			delete aliases[url];
+			store.set('favoriteAliases', aliases);
+			changed = true;
+		}
+	}
+	if (changed) {
 		broadcastPreferences();
 	}
+	return true;
 }
 
 function removeAllFav() {
 	store.set('favorites', []);
+	store.set('favoriteAliases', {});
+	broadcastPreferences();
+}
+
+function removeFavoriteByUrl(url) {
+	if (typeof url !== 'string') return;
+	const favorites = getFavorites();
+	const nextFavorites = favorites.filter(item => item !== url);
+	if (nextFavorites.length === favorites.length) return;
+	store.set('favorites', nextFavorites);
+	deleteStoredFavoriteAlias(url);
 	broadcastPreferences();
 }
 
 function removeFav(index) {
 	const favorites = getFavorites();
-	const nextFavorites = [];
-	for (let i = 0; i < favorites.length; i++) {
-		if (String(i) !== String(index)) {
-			nextFavorites.push(favorites[i]);
-		}
+	const url = favorites[Number(index)];
+	if (url !== undefined) {
+		removeFavoriteByUrl(url);
 	}
-	store.set('favorites', nextFavorites);
+}
+
+function moveFavoriteByUrl(url, offset) {
+	if (typeof url !== 'string') return;
+	const favorites = getFavorites();
+	const index = favorites.indexOf(url);
+	const target = index + offset;
+	if (index === -1 || target < 0 || target >= favorites.length || target === index) {
+		return;
+	}
+	const [item] = favorites.splice(index, 1);
+	favorites.splice(target, 0, item);
+	store.set('favorites', favorites);
 	broadcastPreferences();
 }
 
