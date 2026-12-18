@@ -178,6 +178,10 @@ html.theme-light #close-button:active .icon {
     border-bottom: 1px solid var(--chrome-border-bottom);
 }
 
+body.bookmarks-bar-visible #nav-body-ctrls {
+  border-bottom-color: transparent;
+}
+
 #bookmarks-bar {
   display: flex;
   align-items: center;
