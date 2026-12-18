@@ -161,7 +161,8 @@ const store = new Store({
     windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
     adblockEnabled: false,
     language: 'auto',
-    theme: 'dark'
+    theme: 'dark',
+    showBookmarksBar: true
   }
 });
 
@@ -175,6 +176,10 @@ function getThemePreference() {
 
 function getThemeBackgroundColor() {
 	return getThemePreference() === 'light' ? '#f8f9fa' : '#202124';
+}
+
+function getShowBookmarksBar() {
+	return store.get('showBookmarksBar') !== false;
 }
 
 function getLanguagePreference() {
@@ -558,6 +563,10 @@ app.on('ready',   () => {
         }
         broadcastPreferences();
     });
+    ipcMain.on('set-show-bookmarks-bar', (_event, visible) => {
+        store.set('showBookmarksBar', !!visible);
+        broadcastPreferences();
+    });
     ipcMain.on('set-homepage', (_event, homepage) => {
         homeSetter(homepage);
     });
@@ -919,7 +928,8 @@ function getPreferencesSnapshot() {
 		favorites: getFavorites(),
 		language: getLanguagePreference(),
 		locale: getEffectiveLocale(),
-		theme: getThemePreference()
+		theme: getThemePreference(),
+		showBookmarksBar: getShowBookmarksBar()
 	};
 }
 

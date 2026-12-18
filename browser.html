@@ -71,6 +71,17 @@
                                         </label>
                                     </div>
                                 </div>
+                                <div class="settings-divider"></div>
+                                <div class="settings-row">
+                                    <div class="settings-row-info">
+                                        <div class="settings-row-title" data-i18n="overlay.showBookmarksBar">Show bookmarks bar</div>
+                                        <div class="settings-row-description" data-i18n="overlay.showBookmarksBarDesc">Show saved favorites below the toolbar when favorites are available.</div>
+                                    </div>
+                                    <label class="switch">
+                                        <input type="checkbox" id="bookmarks-bar-toggle" aria-label="Show bookmarks bar" data-i18n-aria-label="overlay.showBookmarksBar">
+                                        <span class="switch-track"></span>
+                                    </label>
+                                </div>
                             </div>
                         </section>
                         <section class="settings-section" id="settings-privacy">
@@ -136,6 +147,8 @@
         <div id="nav-body-tabs"></div>
 		
         <div id="nav-body-ctrls"></div>
+
+        <div id="bookmarks-bar" role="toolbar" aria-label="Bookmarks bar" data-i18n-aria-label="overlay.bookmarksBar" hidden></div>
 	 
         <div id="nav-body-views"></div>
 		
@@ -148,6 +161,7 @@
 		// The main process is the single source of truth for persisted preferences.
 		const initialPreferences = ipcRenderer.sendSync('get-preferences') || {};
 		let favorites = Array.isArray(initialPreferences.favorites) ? initialPreferences.favorites : [];
+		let showBookmarksBar = initialPreferences.showBookmarksBar !== false;
 		let home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
 		let languagePreference = LANGUAGE_PREFERENCES.includes(initialPreferences.language) ? initialPreferences.language : 'auto';
 		let currentLocale = typeof initialPreferences.locale === 'string'
@@ -286,6 +300,7 @@
 					showToast(t('toast.favoriteAdded'));
 				}
 				syncFavoriteButton();
+				renderBookmarksBar();
 				ipcRenderer.send('toggle-favorite', url);
 			}
 
@@ -299,6 +314,44 @@
 				attributes: true,
 				attributeFilter: ['class']
 			});
+
+			function renderBookmarksBar() {
+				const bar = document.getElementById('bookmarks-bar');
+				const toggle = document.getElementById('bookmarks-bar-toggle');
+				if (toggle) toggle.checked = showBookmarksBar;
+				if (!bar) return;
+				const items = Array.isArray(favorites) ? favorites.filter(item => typeof item === 'string') : [];
+				const visible = showBookmarksBar && items.length > 0;
+				bar.hidden = !visible;
+				document.body.classList.toggle('bookmarks-bar-visible', visible);
+				bar.textContent = '';
+				if (!visible) return;
+				items.forEach(url => {
+					const item = document.createElement('button');
+					item.type = 'button';
+					item.className = 'bookmark-item';
+					item.title = url;
+					item.setAttribute('aria-label', url);
+					item.innerHTML = '<svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+					const label = document.createElement('span');
+					label.className = 'bookmark-title';
+					label.textContent = url.replace(/^(https?:\/\/|file:\/\/\/)/i, '').replace(/^www\./i, '').replace(/\/$/, '');
+					item.appendChild(label);
+					item.addEventListener('click', event => {
+						event.preventDefault();
+						const overlay = document.getElementById('overlay');
+						if (overlay && window.getComputedStyle(overlay).display !== 'none') {
+							showHideSettings();
+						}
+						if (event.ctrlKey || event.metaKey) {
+							enav.newTab(url);
+						} else {
+							enav.changeTab(url);
+						}
+					});
+					bar.appendChild(item);
+				});
+			}
 			
 			
 			function applyFullscreenUI(fullScreen) {
@@ -311,6 +364,10 @@
 				if (settingsOverlay) {
 					settingsOverlay.style.top = isFullScreen ? '0' : '';
 					settingsOverlay.style.height = isFullScreen ? '100%' : '';
+				}
+				const bookmarksBar = document.getElementById('bookmarks-bar');
+				if (bookmarksBar) {
+					bookmarksBar.style.display = isFullScreen ? 'none' : '';
 				}
 			}
 
@@ -603,8 +660,10 @@ function handleDoubleClick () {
 	ipcRenderer.on('preferences-changed', (event, preferences) => {
 		if (!preferences) return;
 		favorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
+		showBookmarksBar = preferences.showBookmarksBar !== false;
 		home = typeof preferences.homepage === 'string' ? preferences.homepage : null;
 		syncFavoriteButton();
+		renderBookmarksBar();
 		const nextLanguagePreference = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
 		const nextLocale = typeof preferences.locale === 'string'
 			? preferences.locale
@@ -667,6 +726,15 @@ function handleDoubleClick () {
 			ipcRenderer.send('set-theme', themePreference);
 		});
 	});
+
+	const bookmarksBarToggle = document.getElementById('bookmarks-bar-toggle');
+	if (bookmarksBarToggle) {
+		bookmarksBarToggle.addEventListener('change', () => {
+			showBookmarksBar = !!bookmarksBarToggle.checked;
+			renderBookmarksBar();
+			ipcRenderer.send('set-show-bookmarks-bar', showBookmarksBar);
+		});
+	}
 
 	const adblockToggle = document.getElementById('adblock-toggle');
 	const adblockStatus = document.getElementById('adblock-status');
@@ -777,6 +845,7 @@ function applyTranslations() {
 	if (languageSelect) languageSelect.value = languagePreference;
 	syncThemeControl();
 	syncFavoriteButton();
+	renderBookmarksBar();
 	applyDependencyLabels();
 	renderAdblockStatus();
 	refreshSettingsIfOpen();
