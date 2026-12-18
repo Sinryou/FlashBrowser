@@ -178,6 +178,80 @@ html.theme-light #close-button:active .icon {
     border-bottom: 1px solid var(--chrome-border-bottom);
 }
 
+#bookmarks-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  background: var(--chrome-toolbar);
+  border-bottom: 1px solid var(--chrome-border-bottom);
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  -webkit-user-select: none;
+}
+
+#bookmarks-bar[hidden] {
+  display: none !important;
+}
+
+#bookmarks-bar::-webkit-scrollbar {
+  height: 0;
+}
+
+.bookmark-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  max-width: 180px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.bookmark-item:hover {
+  background: var(--hover);
+}
+
+.bookmark-item:active {
+  background: var(--hover-strong);
+}
+
+.bookmark-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.bookmark-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  fill: var(--text-muted);
+}
+
+.bookmark-item:hover .bookmark-icon {
+  fill: var(--accent);
+}
+
+.bookmark-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #nav-body-tabs {
   -webkit-app-region: drag;
   -webkit-user-select: none;
@@ -436,10 +510,14 @@ body {
   transform: translate(-50%, 0);
 }
 
+body.bookmarks-bar-visible {
+  --bookmarks-bar-offset: 32px;
+}
+
 #overlay {
   position: fixed;
   display: none;
-  top: 65px;
+  top: calc(65px + var(--bookmarks-bar-offset, 0px));
   left: 0;
   right: 0;
   bottom: 0;
