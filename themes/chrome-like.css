@@ -797,6 +797,18 @@ body.bookmarks-bar-visible {
   background: var(--danger-soft);
 }
 
+.settings-button--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.settings-button--primary:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  filter: brightness(1.05);
+}
+
 .theme-switch {
   display: inline-flex;
   flex: 0 0 auto;
@@ -958,13 +970,32 @@ body.bookmarks-bar-visible {
   fill: var(--text-muted);
 }
 
-.favorite-link {
+.favorite-info {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.favorite-link {
+  display: block;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   color: var(--text);
   font-size: 14px;
+  line-height: 20px;
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.favorite-url {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -989,6 +1020,23 @@ body.bookmarks-bar-visible {
 .favorite-remove:hover {
   background: var(--danger-soft-hover);
   color: var(--danger);
+}
+
+.favorite-edit-alias {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.favorite-edit-alias:hover {
+  background: var(--accent-soft-light);
+  color: var(--accent);
 }
 
 .favorites-empty {
@@ -1020,9 +1068,155 @@ body.bookmarks-bar-visible {
 .settings-button:focus-visible,
 .settings-select:focus-visible,
 .favorite-remove:focus-visible,
-.favorite-link:focus-visible {
+.favorite-link:focus-visible,
+.favorite-edit-alias:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 130;
+  min-width: 180px;
+  padding: 6px 0;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  -webkit-app-region: no-drag;
+}
+
+.context-menu[hidden] {
+  display: none !important;
+}
+
+.context-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu-item:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.context-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.context-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.context-menu-item--danger {
+  color: var(--danger);
+}
+
+.context-menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--divider);
+}
+
+.dialog-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.dialog-backdrop[hidden] {
+  display: none !important;
+}
+
+.dialog {
+  width: min(420px, 100%);
+  padding: 20px 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+}
+
+.dialog-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dialog-field input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.dialog-field input:focus {
+  border-color: var(--accent);
+}
+
+.dialog-field input[readonly] {
+  color: var(--text-muted);
+}
+
+.dialog-error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.dialog-error[hidden] {
+  display: none !important;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 @media (max-width: 760px) {

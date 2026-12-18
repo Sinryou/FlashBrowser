@@ -61,6 +61,22 @@ const MESSAGES = {
 			unmuted: 'Unmuted',
 			zoomLevel: 'Zoom: {zoom}%'
 		},
+		bookmarks: {
+			hideBar: 'Hide bookmarks bar',
+			addFavorite: 'Add new favorite',
+			editAlias: 'Change alias',
+			moveLeft: 'Move left',
+			moveRight: 'Move right',
+			delete: 'Delete',
+			addTitle: 'Add new favorite',
+			editAliasTitle: 'Change alias',
+			urlLabel: 'URL',
+			aliasLabel: 'Alias',
+			aliasPlaceholder: 'Optional name shown on the bookmarks bar',
+			save: 'Save',
+			cancel: 'Cancel',
+			invalidUrl: 'Enter a valid http(s) or file URL'
+		},
 		adblock: {
 			loading: 'Loading...',
 			enabled: 'Enabled',
@@ -188,6 +204,22 @@ const MESSAGES = {
 			muted: '已静音',
 			unmuted: '退出静音',
 			zoomLevel: '缩放：{zoom}%'
+		},
+		bookmarks: {
+			hideBar: '隐藏书签栏',
+			addFavorite: '添加新收藏项',
+			editAlias: '修改别名',
+			moveLeft: '向左移动',
+			moveRight: '向右移动',
+			delete: '删除',
+			addTitle: '添加新收藏项',
+			editAliasTitle: '修改别名',
+			urlLabel: '网址',
+			aliasLabel: '别名',
+			aliasPlaceholder: '可选，显示在书签栏的名称',
+			save: '保存',
+			cancel: '取消',
+			invalidUrl: '请输入有效的 http(s) 或 file 地址'
 		},
 		adblock: {
 			loading: '加载中...',
