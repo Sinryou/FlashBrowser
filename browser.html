@@ -170,6 +170,7 @@
                 // The "+" button opens the start page instead of google.com
                 newTabParams: () => [getStartPageUrl(currentLocale), {icon: "clean"}],
                 changeTabCallback: () => {
+                    syncFavoriteButton();
                     if (findInPage) {
                         try {
                             findInPage.closeFindWindow();
@@ -184,6 +185,10 @@
                     options.contextMenu = false;
                     options.postTabOpenCallback = webview => {
                         webview.setAttribute('plugins', '');
+                        webview.addEventListener('did-navigate', syncFavoriteButton);
+                        webview.addEventListener('did-navigate-in-page', syncFavoriteButton);
+                        webview.addEventListener('did-fail-load', syncFavoriteButton);
+                        webview.addEventListener('did-finish-load', syncFavoriteButton);
                         webview.addEventListener('did-fail-load', event => {
                             if (!event || event.errorCode === -3 || event.isMainFrame === false) return;
                             showLoadErrorInWebview(webview, event);
@@ -217,6 +222,82 @@
 				set: url => {
 					addressBarValue.set.call(addressBar, isStartPage(url) ? '' : url);
 				}
+			});
+
+			const addressBarWrapper = document.createElement('div');
+			addressBarWrapper.className = 'address-bar';
+			addressBar.parentNode.insertBefore(addressBarWrapper, addressBar);
+			addressBarWrapper.appendChild(addressBar);
+
+			const FAVORITE_ICONS = {
+				filled: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
+				outline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>'
+			};
+
+			const favoriteButton = document.createElement('button');
+			favoriteButton.type = 'button';
+			favoriteButton.id = 'favorite-button';
+			favoriteButton.className = 'address-favorite';
+			favoriteButton.disabled = true;
+			favoriteButton.innerHTML = FAVORITE_ICONS.outline;
+			addressBarWrapper.appendChild(favoriteButton);
+
+			function getCurrentFavoriteUrl() {
+				const isValidUrl = value => typeof value === 'string' &&
+					/^(https?:\/\/|file:\/\/\/)/i.test(value.trim()) &&
+					!isStartPage(value.trim());
+				const webview = getActiveWebview();
+				let url = '';
+				if (webview) {
+					try {
+						url = typeof webview.getURL === 'function' ? webview.getURL() : '';
+					} catch (error) {
+						url = '';
+					}
+				}
+				if (!isValidUrl(url)) {
+					url = addressBar.value || '';
+				}
+				return isValidUrl(url) ? url.trim() : null;
+			}
+
+			function syncFavoriteButton() {
+				const url = getCurrentFavoriteUrl();
+				const isFavorite = !!url && favorites.includes(url);
+				favoriteButton.disabled = !url;
+				favoriteButton.classList.toggle('active', isFavorite);
+				favoriteButton.setAttribute('aria-pressed', String(isFavorite));
+				favoriteButton.innerHTML = isFavorite ? FAVORITE_ICONS.filled : FAVORITE_ICONS.outline;
+				const title = url
+					? t(isFavorite ? 'toolbar.unfavorite' : 'toolbar.favorite')
+					: t('toolbar.favorite');
+				favoriteButton.title = title;
+				favoriteButton.setAttribute('aria-label', title);
+			}
+
+			function toggleFavorite() {
+				const url = getCurrentFavoriteUrl();
+				if (!url) return;
+				if (favorites.includes(url)) {
+					favorites = favorites.filter(item => item !== url);
+					showToast(t('toast.favoriteRemoved'));
+				} else {
+					favorites = favorites.concat(url);
+					showToast(t('toast.favoriteAdded'));
+				}
+				syncFavoriteButton();
+				ipcRenderer.send('toggle-favorite', url);
+			}
+
+			favoriteButton.addEventListener('click', toggleFavorite);
+			syncFavoriteButton();
+
+			const favoriteTabObserver = new MutationObserver(() => syncFavoriteButton());
+			favoriteTabObserver.observe(document.getElementById('nav-body-views'), {
+				subtree: true,
+				childList: true,
+				attributes: true,
+				attributeFilter: ['class']
 			});
 			
 			
@@ -317,40 +398,6 @@ if (initialSwfUrl) {
 
 
 
-/// Set Favorite Button
-
- 
-  let setFavoriteButton = document.createElement("button");
-			 setFavoriteButton.className = 'fs-button';
-			 setFavoriteButton.innerHTML = TOOLBAR_ICONS.favorite;
-			 setFavoriteButton.dataset.i18nTitle = 'toolbar.favorite';
-			 setFavoriteButton.onclick = setFavorit;
-			 nav.appendChild(setFavoriteButton);
-			 function setFavorit() {
-				try {
-					// SECURITY: Sanitize URL input before setting as favorite
-                   	let favURL = document.getElementById('nav-ctrls-url').value;
-
-					// Basic URL validation
-					if (!favURL || favURL.trim() === '') {
-						console.warn('Empty URL provided');
-						return;
-					}
-
-					// Sanitize and validate URL format
-					favURL = favURL.trim();
-					if (!favURL.match(/^(https?:\/\/|file:\/\/\/)/i)) {
-						console.warn('Invalid URL protocol:', favURL);
-						return;
-					}
-
-					ipcRenderer.send('add-favorite', favURL);
-					showToast(t('toast.favoriteAdded'));
-				} catch (error) {
-					console.error('Error setting favorite:', error);
-				}
-			 } 
-				 
 // Set Home
 let setHomeButton = document.createElement("button");
 			 setHomeButton.className = 'fs-button';
@@ -555,6 +602,7 @@ function handleDoubleClick () {
 		if (!preferences) return;
 		favorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
 		home = typeof preferences.homepage === 'string' ? preferences.homepage : null;
+		syncFavoriteButton();
 		const nextLanguagePreference = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
 		const nextLocale = typeof preferences.locale === 'string'
 			? preferences.locale
@@ -726,6 +774,7 @@ function applyTranslations() {
 	});
 	if (languageSelect) languageSelect.value = languagePreference;
 	syncThemeControl();
+	syncFavoriteButton();
 	applyDependencyLabels();
 	renderAdblockStatus();
 	refreshSettingsIfOpen();
