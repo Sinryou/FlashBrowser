@@ -428,8 +428,8 @@
 				if (url) {
 					const index = favorites.indexOf(url);
 					appendContextMenuItem(menu, t('bookmarks.editAlias'), () => openFavoriteAliasDialog(url));
-					appendContextMenuItem(menu, t('bookmarks.moveLeft'), () => ipcRenderer.send('move-favorite', url, -1), { disabled: index <= 0 });
-					appendContextMenuItem(menu, t('bookmarks.moveRight'), () => ipcRenderer.send('move-favorite', url, 1), { disabled: index < 0 || index >= favorites.length - 1 });
+					appendContextMenuItem(menu, t('bookmarks.moveEarlier'), () => ipcRenderer.send('move-favorite', url, -1), { disabled: index <= 0 });
+					appendContextMenuItem(menu, t('bookmarks.moveLater'), () => ipcRenderer.send('move-favorite', url, 1), { disabled: index < 0 || index >= favorites.length - 1 });
 					appendContextMenuSeparator(menu);
 					appendContextMenuItem(menu, t('bookmarks.delete'), () => ipcRenderer.send('remove-favorite-url', url), { danger: true });
 				} else {
