@@ -5,14 +5,8 @@ const {
   resolveLocale,
   createTranslator
 } = require('../shared/locales.js');
+const { isAllowedAddress, normalizeSearchEngine } = require('../shared/url-utils.js');
 const Store = require('./store.js');
-
-// A homepage or favorite may only point at a web page or a local file.
-const ADDRESS_PROTOCOL = /^(?:https?:\/\/|file:\/\/\/)/i;
-
-function isAllowedAddress(value) {
-  return typeof value === 'string' && ADDRESS_PROTOCOL.test(value);
-}
 
 function normalizeThemePreference(value) {
   return value === 'light' ? 'light' : 'dark';
@@ -32,6 +26,7 @@ class Preferences extends EventEmitter {
         adblockEnabled: false,
         language: 'auto',
         theme: 'dark',
+        searchEngine: 'google',
         showBookmarksBar: true
       }
     });
@@ -45,6 +40,7 @@ class Preferences extends EventEmitter {
       language: this.getLanguagePreference(),
       locale: this.getLocale(),
       theme: this.getTheme(),
+      searchEngine: this.getSearchEngine(),
       showBookmarksBar: this.getShowBookmarksBar()
     };
   }
@@ -65,7 +61,11 @@ class Preferences extends EventEmitter {
   }
 
   setLanguage(language) {
-    this.store.set('language', normalizeLanguagePreference(language));
+    const next = normalizeLanguagePreference(language);
+    if (next === this.getLanguagePreference() && this.store.get('language') === next) {
+      return;
+    }
+    this.store.set('language', next);
     this.emitChange();
   }
 
@@ -78,7 +78,24 @@ class Preferences extends EventEmitter {
   }
 
   setTheme(theme) {
-    this.store.set('theme', normalizeThemePreference(theme));
+    const next = normalizeThemePreference(theme);
+    if (next === this.getTheme() && this.store.get('theme') === next) {
+      return;
+    }
+    this.store.set('theme', next);
+    this.emitChange();
+  }
+
+  getSearchEngine() {
+    return normalizeSearchEngine(this.store.get('searchEngine'));
+  }
+
+  setSearchEngine(engine) {
+    const next = normalizeSearchEngine(engine);
+    if (next === this.getSearchEngine() && this.store.get('searchEngine') === next) {
+      return;
+    }
+    this.store.set('searchEngine', next);
     this.emitChange();
   }
 
@@ -87,7 +104,11 @@ class Preferences extends EventEmitter {
   }
 
   setShowBookmarksBar(visible) {
-    this.store.set('showBookmarksBar', !!visible);
+    const next = !!visible;
+    if (next === this.getShowBookmarksBar() && this.store.get('showBookmarksBar') === next) {
+      return;
+    }
+    this.store.set('showBookmarksBar', next);
     this.emitChange();
   }
 
@@ -98,6 +119,10 @@ class Preferences extends EventEmitter {
     const value = typeof homepage === 'string' ? homepage.trim() : '';
     // The UI only offers web pages and local files; anything else is ignored here too.
     if (value && !isAllowedAddress(value)) {
+      return;
+    }
+    const previous = this.getHomepage() || '';
+    if (value === previous && (!value ? this.store.get('homepage') === undefined : this.store.get('homepage') === value)) {
       return;
     }
     if (value) {
@@ -192,6 +217,11 @@ class Preferences extends EventEmitter {
   }
 
   removeAllFavorites() {
+    const favorites = this.getFavorites();
+    const aliases = this.getStoredFavoriteAliases();
+    if (favorites.length === 0 && Object.keys(aliases).length === 0) {
+      return;
+    }
     this.store.set('favorites', []);
     this.store.set('favoriteAliases', {});
     this.emitChange();
@@ -204,9 +234,16 @@ class Preferences extends EventEmitter {
     }
     const aliases = this.getStoredFavoriteAliases();
     const value = this.sanitizeAlias(alias);
+    const hadKey = Object.prototype.hasOwnProperty.call(aliases, url);
     if (value) {
+      if (hadKey && aliases[url] === value) {
+        return;
+      }
       aliases[url] = value;
     } else {
+      if (!hadKey) {
+        return;
+      }
       delete aliases[url];
     }
     this.store.set('favoriteAliases', aliases);

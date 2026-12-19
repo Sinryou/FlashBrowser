@@ -131,6 +131,9 @@ function registerIpc() {
       window.setBackgroundColor(preferences.getThemeBackgroundColor());
     }
   });
+  ipcMain.on('set-search-engine', (_event, engine) => {
+    preferences.setSearchEngine(engine);
+  });
   ipcMain.on('set-show-bookmarks-bar', (_event, visible) => {
     preferences.setShowBookmarksBar(visible);
   });

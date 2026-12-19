@@ -1,7 +1,5 @@
 const { ipcRenderer } = require('electron');
 const { state, t } = require('./state.js');
-const i18n = require('./i18n.js');
-const navigation = require('./navigation.js');
 const {
   renderBookmarksBar,
   createFavoritesList,
@@ -14,6 +12,7 @@ const {
 let settingsOverlay = null;
 let favoritesList = null;
 let languageSelect = null;
+let searchEngineSelect = null;
 let themeInputs = [];
 let bookmarksBarToggle = null;
 let adblockToggle = null;
@@ -25,6 +24,7 @@ function init() {
   settingsOverlay = document.getElementById('overlay');
   favoritesList = document.getElementById('favorites-list');
   languageSelect = document.getElementById('language-select');
+  searchEngineSelect = document.getElementById('search-engine-select');
   themeInputs = Array.from(document.querySelectorAll('input[name="theme"]'));
   bookmarksBarToggle = document.getElementById('bookmarks-bar-toggle');
   adblockToggle = document.getElementById('adblock-toggle');
@@ -73,14 +73,13 @@ function init() {
   languageSelect.addEventListener('change', () => {
     ipcRenderer.send('set-language', languageSelect.value);
   });
+  searchEngineSelect.addEventListener('change', () => {
+    ipcRenderer.send('set-search-engine', searchEngineSelect.value);
+  });
   themeInputs.forEach(input => {
     input.addEventListener('change', () => {
       if (!input.checked) return;
-      state.themePreference = input.value === 'light' ? 'light' : 'dark';
-      i18n.applyTheme();
-      showThemePreference();
-      navigation.reloadStartPages();
-      ipcRenderer.send('set-theme', state.themePreference);
+      ipcRenderer.send('set-theme', input.value === 'light' ? 'light' : 'dark');
     });
   });
   bookmarksBarToggle.addEventListener('change', event => {
@@ -146,6 +145,10 @@ function showLanguagePreference() {
   languageSelect.value = state.languagePreference;
 }
 
+function showSearchEnginePreference() {
+  searchEngineSelect.value = state.searchEngine;
+}
+
 function showThemePreference() {
   themeInputs.forEach(input => {
     input.checked = input.value === state.themePreference;
@@ -158,6 +161,7 @@ function showBookmarksBarPreference() {
 
 function syncControls() {
   showLanguagePreference();
+  showSearchEnginePreference();
   showThemePreference();
   showBookmarksBarPreference();
 }
@@ -198,6 +202,7 @@ module.exports = {
   toggle,
   close,
   showLanguagePreference,
+  showSearchEnginePreference,
   showThemePreference,
   showBookmarksBarPreference,
   refreshFavoritesIfOpen

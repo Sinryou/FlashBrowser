@@ -55,8 +55,10 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
   settings.showBookmarksBarPreference();
   const localeChanged = next.locale !== state.currentLocale;
   const themeChanged = next.theme !== state.themePreference;
+  const searchEngineChanged = next.searchEngine !== state.searchEngine;
   state.languagePreference = next.language;
   state.themePreference = next.theme;
+  state.searchEngine = next.searchEngine;
   if (localeChanged) {
     // Renders everything, the favorites list of the settings page included.
     setLocale(next.locale);
@@ -69,7 +71,10 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
     i18n.applyTheme();
     settings.showThemePreference();
   }
-  if (localeChanged || themeChanged) {
+  if (searchEngineChanged) {
+    settings.showSearchEnginePreference();
+  }
+  if (localeChanged || themeChanged || searchEngineChanged) {
     navigation.reloadStartPages();
   }
 });

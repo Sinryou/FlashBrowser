@@ -2,20 +2,13 @@ const path = require('path');
 const { ipcRenderer } = require('electron');
 const { pathToFileURL } = require('url');
 const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('../../shared/locales.js');
+const { isAllowedAddress, normalizeSearchEngine } = require('../../shared/url-utils.js');
 
 // Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
 const START_PAGE_BASE = pathToFileURL(path.join(__dirname, '..', 'startpage.html')).href;
 
 function isStartPage(url) {
   return typeof url === 'string' && (url === START_PAGE_BASE || url.startsWith(START_PAGE_BASE + '?') || url.startsWith(START_PAGE_BASE + '#'));
-}
-
-// A homepage or favorite may only point at a web page or a local file. The main
-// process applies the same rule to what it stores.
-const ADDRESS_PROTOCOL = /^(?:https?:\/\/|file:\/\/\/)/i;
-
-function isAllowedAddress(value) {
-  return typeof value === 'string' && ADDRESS_PROTOCOL.test(value.trim());
 }
 
 // The preferences as the browser UI keeps them. The main process is the single
@@ -28,6 +21,7 @@ const state = {
   languagePreference: 'auto',
   currentLocale: 'en',
   themePreference: 'dark',
+  searchEngine: 'google',
   // Read once: the homepage only decides which page the first tab opens.
   homepage: null
 };
@@ -47,7 +41,8 @@ function normalizePreferences(preferences) {
     showBookmarksBar: preferences.showBookmarksBar !== false,
     language,
     locale: typeof preferences.locale === 'string' ? preferences.locale : resolveLocale(language, navigator.language || ''),
-    theme: preferences.theme === 'light' ? 'light' : 'dark'
+    theme: preferences.theme === 'light' ? 'light' : 'dark',
+    searchEngine: normalizeSearchEngine(preferences.searchEngine)
   };
 }
 
@@ -73,11 +68,12 @@ function init() {
   state.homepage = typeof snapshot.homepage === 'string' ? snapshot.homepage : null;
   state.languagePreference = normalized.language;
   state.themePreference = normalized.theme;
+  state.searchEngine = normalized.searchEngine;
   setLocale(normalized.locale);
 }
 
 function getStartPageUrl(locale) {
-  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.themePreference)}`;
+  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.themePreference)}&engine=${encodeURIComponent(state.searchEngine)}`;
 }
 
 module.exports = {
