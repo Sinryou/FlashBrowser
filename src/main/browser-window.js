@@ -4,6 +4,7 @@ const { pathToFileURL } = require('url');
 const { preferences } = require('./preferences.js');
 
 let mainWindow = null;
+let flushWindowBoundsFn = null;
 // A file handed over while the UI could not receive it yet: either the window
 // did not exist, or its page had not finished loading.
 let pendingOpenUrl = null;
@@ -72,7 +73,7 @@ function createMainWindow(initialOpenUrl) {
     // the system title bar.
     frame: !isWin,
     ...(isMac ? { titleBarStyle: 'hidden' } : {}),
-    show: true,
+    show: false,
     autoHideMenuBar: true,
     backgroundColor: preferences.getThemeBackgroundColor(),
     webPreferences: {
@@ -108,12 +109,15 @@ function createMainWindow(initialOpenUrl) {
     window.setMenuBarVisibility(false);
   }
 
-  window.on('closed', () => {
-    rendererReady = false;
-    mainWindow = null;
-  });
-
-  window.once('ready-to-show', () => {
+  let windowShown = false;
+  let showFallbackTimer = null;
+  const showWindow = () => {
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
+    if (windowShown || window.isDestroyed()) return;
+    windowShown = true;
     if (isMax) {
       window.maximize();
     }
@@ -121,7 +125,21 @@ function createMainWindow(initialOpenUrl) {
       window.setFullScreen(true);
     }
     window.show();
+  };
+
+  window.on('closed', () => {
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
+    flushWindowBoundsFn = null;
+    rendererReady = false;
+    mainWindow = null;
   });
+
+  window.once('ready-to-show', showWindow);
+  // Guard against compositors that never emit ready-to-show for hidden windows.
+  showFallbackTimer = setTimeout(showWindow, 3000);
 
   // Electron 11 on Windows still reports the previous fullscreen value from
   // isFullScreen() inside these events, so send the target state explicitly.
@@ -174,17 +192,20 @@ function trackWindowBounds(window) {
     if (window.isDestroyed()) return;
     const maximized = window.isMaximized();
     const fullscreen = window.isFullScreen();
+    const minimized = window.isMinimized();
     const stored = preferences.getWindowBounds();
     let width = Number.isFinite(stored.width) ? stored.width : 1280;
     let height = Number.isFinite(stored.height) ? stored.height : 720;
     let x = Number.isFinite(stored.x) ? stored.x : null;
     let y = Number.isFinite(stored.y) ? stored.y : null;
-    if (!maximized && !fullscreen) {
+    if (!maximized && !fullscreen && !minimized) {
       const bounds = window.getBounds();
-      width = bounds.width;
-      height = bounds.height;
-      x = bounds.x;
-      y = bounds.y;
+      if (Number.isFinite(bounds.width) && Number.isFinite(bounds.height) && bounds.width >= 100 && bounds.height >= 100) {
+        width = bounds.width;
+        height = bounds.height;
+        x = bounds.x;
+        y = bounds.y;
+      }
     }
     const nextBounds = { width, height, max: maximized, fullscreen };
     if (Number.isFinite(x) && Number.isFinite(y)) {
@@ -200,18 +221,27 @@ function trackWindowBounds(window) {
       saveWindowBounds();
     }, 250);
   }
-  window.on('resize', scheduleSaveWindowBounds);
-  window.on('maximize', scheduleSaveWindowBounds);
-  window.on('unmaximize', scheduleSaveWindowBounds);
-  window.on('enter-full-screen', scheduleSaveWindowBounds);
-  window.on('leave-full-screen', scheduleSaveWindowBounds);
-  window.on('close', () => {
+  function flushSave() {
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
     saveWindowBounds();
-  });
+  }
+  flushWindowBoundsFn = flushSave;
+  window.on('resize', scheduleSaveWindowBounds);
+  window.on('move', scheduleSaveWindowBounds);
+  window.on('maximize', scheduleSaveWindowBounds);
+  window.on('unmaximize', scheduleSaveWindowBounds);
+  window.on('enter-full-screen', scheduleSaveWindowBounds);
+  window.on('leave-full-screen', scheduleSaveWindowBounds);
+  window.on('close', flushSave);
+}
+
+function flushWindowBounds() {
+  if (flushWindowBoundsFn) {
+    flushWindowBoundsFn();
+  }
 }
 
 // ---- Full screen ----
@@ -252,5 +282,6 @@ module.exports = {
   openUrlInWindow,
   takePendingOpenUrl,
   toggleFullScreen,
-  exitFullScreen
+  exitFullScreen,
+  flushWindowBounds
 };

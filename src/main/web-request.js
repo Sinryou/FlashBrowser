@@ -75,7 +75,7 @@ const FALLBACK_CSP = [
   "img-src 'self' data: blob: http: https:;",
   "media-src 'self' data: blob: http: https:;",
   "object-src 'self' data: blob: http: https:;",
-  "connect-src 'self' data: blob: ws: wss:;",
+  "connect-src 'self' data: blob: http: https: ws: wss:;",
   "frame-src 'self' data: blob: http: https:;"
 ].join(' ');
 

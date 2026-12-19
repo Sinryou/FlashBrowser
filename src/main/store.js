@@ -40,7 +40,7 @@ class Store {
       fs.writeFileSync(tmpPath, JSON.stringify(this.data));
       fs.renameSync(tmpPath, this.path);
     } catch (error) {
-      console.error('Failed to save preferences:', error);
+      console.error(`Failed to save store file (${this.path}):`, error);
       try {
         fs.unlinkSync(tmpPath);
       } catch (cleanupError) {
@@ -58,7 +58,10 @@ function parseDataFile(filePath, defaults) {
       return Object.assign(data, parsed);
     }
   } catch (error) {
-    // Missing or invalid config file: fall back to defaults.
+    // Missing config file is expected on first launch; warn on corrupt content or read errors.
+    if (!error || error.code !== 'ENOENT') {
+      console.warn(`Failed to read store file (${filePath}), falling back to defaults:`, error);
+    }
   }
   return data;
 }
