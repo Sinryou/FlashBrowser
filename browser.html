@@ -255,6 +255,8 @@
                         webview.addEventListener('did-navigate-in-page', syncFavoriteButton);
                         webview.addEventListener('did-fail-load', syncFavoriteButton);
                         webview.addEventListener('did-finish-load', syncFavoriteButton);
+                        // Runs after electron-navigation's own handler for this event.
+                        webview.addEventListener('leave-html-full-screen', restoreChromeAfterHtmlFullscreen);
                         webview.addEventListener('did-fail-load', event => {
                             if (!event || event.errorCode === -3 || event.isMainFrame === false) return;
                             showLoadErrorInWebview(webview, event);
@@ -560,8 +562,10 @@
 				});
 			}
 
+			let isWindowFullScreen = false;
 			function applyFullscreenUI(fullScreen) {
 				const isFullScreen = !!fullScreen;
+				isWindowFullScreen = isFullScreen;
 				header.style.display = isFullScreen ? "none" : oldStyle;
 				tabs.style.display = isFullScreen ? "none" : oldStyle1;
 				nav.style.display = isFullScreen ? "none" : oldStyle2;
@@ -575,6 +579,24 @@
 				if (bookmarksBar) {
 					bookmarksBar.style.display = isFullScreen ? 'none' : '';
 				}
+			}
+
+			// electron-navigation hides the rest of the UI with jQuery while a page is in HTML
+			// fullscreen and shows every sibling again afterwards. That drops the inline hiding
+			// used by the window fullscreen state and forces stylesheet-hidden elements visible,
+			// so the chrome is restored from the application state instead.
+			function restoreChromeAfterHtmlFullscreen() {
+				const settingsOverlay = document.getElementById('overlay');
+				if (settingsOverlay) {
+					settingsOverlay.style.display = settingsOverlay.getAttribute('aria-hidden') === 'false' ? 'block' : 'none';
+				}
+				// These are shown through their hidden attribute and must keep their stylesheet layout.
+				['bookmark-context-menu', 'favorite-dialog'].forEach(id => {
+					const element = document.getElementById(id);
+					if (element) element.style.display = '';
+				});
+				document.head.style.display = '';
+				applyFullscreenUI(isWindowFullScreen);
 			}
 
 			function toggleFullscreen() {
