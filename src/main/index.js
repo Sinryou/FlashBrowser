@@ -106,6 +106,17 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
+// Web pages may request privileged permissions. Deny them by default: full
+// screen is the only one Flash games and HTML5 media need, and legacy Flash
+// sites should not get cameras, microphones, location, or notifications.
+function configureSessionPermissions(session) {
+  const isAllowedPermission = permission => permission === 'fullscreen';
+  session.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(isAllowedPermission(permission));
+  });
+  session.setPermissionCheckHandler((_webContents, permission) => isAllowedPermission(permission));
+}
+
 function onReady() {
   applyLocaleChrome();
 
@@ -130,9 +141,11 @@ function onReady() {
     });
   });
 
+  const session = window.webContents.session;
+  configureSessionPermissions(session);
+
   // Inject the compatibility preload into every page loaded in this session
   // (including <webview> guests) before the page's own scripts run.
-  const session = window.webContents.session;
   session.setPreloads([path.join(__dirname, '..', 'preload', 'flash-compat.js')]);
 
   // The UI reads the preferences once at startup and receives every change.
