@@ -1226,33 +1226,33 @@ function makeUL(array) {
 
 
 /// Suggest nav bar
-let navBar = document.getElementById('nav-ctrls-url')
-navBar.addEventListener('keyup', checkFavorites);
-   function checkFavorites(e) {
-	
-		
-      
-		
-		
-		
-		if(Array.isArray(favorites)){
-			let inputText = navBar.value;
-			let deURL;
-			
-			for ( var i=0; i < favorites.length; i++) 
-			{
-				if(typeof favorites[i] !== 'string') continue;
-				deURL = favorites[i].replace(/(^\w+:|^)\/\//, '');
-				deURL = deURL.replace("www.", "");
-				if(e.keyCode !=8 && e.keyCode !=17 && !e.ctrlKey && deURL != inputText && deURL && deURL.indexOf(inputText) == 0 ) {
-					navBar.value = deURL;
-					navBar.setSelectionRange(inputText.length,999);
-					
-				}
-			}
-		}
-		
-    }
+// Completes what was typed in the address bar from the favorites list, with the
+// completed part selected so that the next keystroke replaces it.
+const navBar = document.getElementById('nav-ctrls-url');
+
+// What is typed for a favorite: the scheme and a leading "www." are left out.
+function getFavoriteAddress(url) {
+	return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^www\./i, '');
+}
+
+function completeFavorite(event) {
+	// Only typed text is completed: not while an IME is composing, not on paste, and
+	// not on deletions, so Backspace right after a completion undoes it instead of
+	// deleting a character of the completion.
+	if (event.isComposing || event.inputType !== 'insertText') return;
+	const typed = navBar.value;
+	if (!typed || !Array.isArray(favorites)) return;
+	const favorite = favorites.find(url => {
+		if (typeof url !== 'string') return false;
+		const address = getFavoriteAddress(url);
+		return address.length > typed.length && address.startsWith(typed);
+	});
+	if (!favorite) return;
+	navBar.value = getFavoriteAddress(favorite);
+	navBar.setSelectionRange(typed.length, navBar.value.length);
+}
+
+navBar.addEventListener('input', completeFavorite);
 
 
 //Find on Page
