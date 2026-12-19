@@ -845,7 +845,7 @@ let muteButton = document.createElement("button");
 			 settingsButton.onclick = showSettings;
 			 nav.appendChild(settingsButton);
 			 function showSettings() {
-				showHideSettings(favorites);
+				showHideSettings();
             }
 
 			document.getElementById('overlay-close').addEventListener('click', () => showHideSettings());
@@ -1055,13 +1055,16 @@ function refreshSettingsIfOpen() {
 	list.appendChild(makeUL(favorites));
 }
 
-function showHideSettings(message) {
+// Shows the settings page with the current favorites, or hides it when it is open.
+// The list is always read from the current preferences: passing it in let a call
+// without an argument open the page with "No favorites saved yet".
+function showHideSettings() {
 	var div = document.getElementById('overlay');
 	var list = document.getElementById('favoritesDiv');
 	var isHidden = window.getComputedStyle(div).display === 'none';
 	if (isHidden) {
 		list.innerHTML = "";
-		list.appendChild(makeUL(message));
+		list.appendChild(makeUL(favorites));
 		div.style.display = 'block';
 		div.setAttribute('aria-hidden', 'false');
 	} else {
