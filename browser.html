@@ -236,7 +236,8 @@
       ? initialPreferences.favoriteAliases
       : {};
     let showBookmarksBar = initialPreferences.showBookmarksBar !== false;
-    let home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
+    // Read once: the homepage only decides which page the first tab opens.
+    const home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
     let languagePreference = LANGUAGE_PREFERENCES.includes(initialPreferences.language) ? initialPreferences.language : 'auto';
     let currentLocale = typeof initialPreferences.locale === 'string'
       ? initialPreferences.locale
@@ -708,7 +709,6 @@
     // Inline SVG icons keep the toolbar visible even when the system only has
     // COLRv1 color emoji fonts, which Chromium 87 cannot render.
     const TOOLBAR_ICONS = {
-      favorite: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
       home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>',
       zoomIn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>',
       zoomOut: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg>',
@@ -718,11 +718,6 @@
       volumeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>',
       settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>'
     };
-
-
-
-
-
 
     const args = window.process.argv;
     const lastArgument = args[args.length - 1];
@@ -736,10 +731,6 @@
     } else {
       enav.newTab(getStartPageUrl(currentLocale), { icon: "clean" });
     }
-
-
-
-
 
     // Set Home
     let setHomeButton = document.createElement("button");
@@ -798,7 +789,6 @@
       setActiveWebviewZoom(-ZOOM_STEP);
     }
 
-
     let savetButton = document.createElement("button");
     savetButton.className = 'fs-button';
     savetButton.innerHTML = TOOLBAR_ICONS.save;
@@ -822,7 +812,6 @@
       }
       ipcRenderer.send('download-button', info);
     }
-
 
     //FullScreen Buton
 
@@ -867,13 +856,7 @@
       button.setAttribute('aria-pressed', String(muted));
     }
 
-
-
-
-
-
     ///// Clear Cache Button ////
-
 
     function dispachClearCache() {
       ipcRenderer.send('clearChache-click');
@@ -900,27 +883,6 @@
     document.getElementById('clear-cache-button').addEventListener('click', dispachClearCache);
     document.getElementById('clear-favorites-button').addEventListener('click', clearAllFavorites);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     function handleDoubleClick() {
       try {
         const { remote } = require('electron');
@@ -942,7 +904,6 @@
       }
     }
 
-
     function jsfunction(e) {
       e.preventDefault();
       enav.newTab(e.currentTarget.href);
@@ -959,7 +920,6 @@
         ? preferences.favoriteAliases
         : {};
       showBookmarksBar = preferences.showBookmarksBar !== false;
-      home = typeof preferences.homepage === 'string' ? preferences.homepage : null;
       syncFavoriteButton();
       renderBookmarksBar();
       const nextLanguagePreference = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
@@ -1094,7 +1054,6 @@
     });
     ipcRenderer.send('get-adblock-state');
 
-
     function refreshSettingsIfOpen() {
       var div = document.getElementById('overlay');
       if (window.getComputedStyle(div).display === 'none') return;
@@ -1211,7 +1170,6 @@
       });
     }
 
-
     function makeUL(array) {
       const list = document.createElement('ul');
       list.className = 'favorites-list';
@@ -1273,9 +1231,6 @@
       return list;
     }
 
-
-
-
     /// Suggest nav bar
     // Completes what was typed in the address bar from the favorites list, with the
     // completed part selected so that the next keystroke replaces it.
@@ -1304,7 +1259,6 @@
     }
 
     navBar.addEventListener('input', completeFavorite);
-
 
     //Find on Page
     function createFindInPageForActiveWebview() {
@@ -1350,8 +1304,6 @@
         console.error('Error opening find window:', error);
       }
     }
-
-    ipcRenderer.on('on-find', openFindInPage);
 
     function withActiveWebview(callback) {
       const webview = getActiveWebview();
@@ -1486,10 +1438,6 @@
       });
     }
 
-
-
-
-
     // Keep at least one tab open when the last tab is closed.
     const tabsContainer = document.getElementById('nav-body-tabs');
     tabsContainer.addEventListener('click', (event) => {
@@ -1501,8 +1449,6 @@
     });
 
     applyTranslations();
-
-
   </script>
 </body>
 

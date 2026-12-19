@@ -298,18 +298,6 @@ body.bookmarks-bar-visible #nav-body-ctrls {
   background-color: var(--chrome-icon-hover-bg);
 }
 
-.nav-icons-small {
-  fill: var(--chrome-icon) !important;
-  transition: 0.3s;
-  height: 16px !important;
-  width: 22px !important;
-}
-
-.nav-icons-small:hover {
-  fill: var(--chrome-icon) !important;
-  background-color: var(--chrome-icon-hover-bg);
-}
-
 #nav-ctrls-back,
 #nav-ctrls-forward,
 #nav-ctrls-reload {
@@ -319,7 +307,6 @@ body.bookmarks-bar-visible #nav-body-ctrls {
   margin-right: 10px;
   border-radius: 20px;
 }
-
 
 .address-bar {
   position: relative;
@@ -449,8 +436,6 @@ body.bookmarks-bar-visible #nav-body-ctrls {
   color: var(--chrome-tab-title);
 }
 
-.nav-tabs-title:hover {}
-
 .nav-tabs-close {
   -webkit-app-region: no-drag;
   width: 15px !important;
@@ -464,13 +449,6 @@ body.bookmarks-bar-visible #nav-body-ctrls {
   fill: #dc143c !important;
 }
 
-.vl {
-  border-left: 1px solid var(--chrome-divider);
-  height: 22px;
-}
-
-.vl.active {}
-
 html,
 body {
   margin: 0;
@@ -481,17 +459,6 @@ body {
   flex-direction: column;
   background: var(--chrome-bg);
   color: var(--text);
-}
-
-#wrapper {
-  display: flex;
-  flex-direction: column;
-  flex: 1
-}
-
-#nav-body-view-wrapper {
-  display: flex;
-  flex: 1
 }
 
 #toast {

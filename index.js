@@ -129,21 +129,18 @@ if (!gotSingleInstanceLock) {
   });
 }
 
-let pluginName = null; // put the right flash plugin in depending on the operating system.
+// Only 64-bit plugins are shipped for Windows and Linux.
+let pluginName = null;
 switch (process.platform) {
   case 'win32':
-    if (process.arch === 'ia32' || process.arch === 'x64') {
+    if (process.arch === 'x64') {
       pluginName = 'flashver/pepflashplayer.dll';
     }
     break;
   case 'linux':
-    if (process.arch === 'ia32' || process.arch === 'x64') {
+    if (process.arch === 'x64') {
       pluginName = 'flashver/libpepflashplayer.so';
     }
-
-    // SECURITY NOTE: no-sandbox is required for PPAPI Flash plugin support on Linux
-    // This reduces security isolation. Only run in isolated/VM environment.
-    app.commandLine.appendSwitch('no-sandbox');
     break;
   case 'darwin':
     pluginName = 'flashver/PepperFlashPlayer.plugin';
@@ -159,22 +156,26 @@ if (!app.isPackaged) {
 }
 
 // SECURITY NOTE: Load PPAPI Flash plugin with error handling
-try {
-  // 基础资源路径：开发环境用 __dirname，打包后用 process.resourcesPath
-  const baseResourcesPath = app.isPackaged ? process.resourcesPath : __dirname;
-  const pluginPath = path.join(baseResourcesPath, pluginName);
-  // 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
-  // 各平台插件版本并不相同，所以从实际文件读取
-  const flashVersion = getFlashVersion(pluginPath);
-  if (flashVersion) {
-    app.commandLine.appendSwitch('ppapi-flash-path', pluginPath);
-    app.commandLine.appendSwitch('ppapi-flash-version', flashVersion);
-    console.log(`Flash plugin loaded from: ${pluginPath} (version ${flashVersion})`);
-  } else {
-    console.warn(`Flash plugin not found: ${pluginPath}`);
+if (pluginName) {
+  try {
+    // 基础资源路径：开发环境用 __dirname，打包后用 process.resourcesPath
+    const baseResourcesPath = app.isPackaged ? process.resourcesPath : __dirname;
+    const pluginPath = path.join(baseResourcesPath, pluginName);
+    // 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
+    // 各平台插件版本并不相同，所以从实际文件读取
+    const flashVersion = getFlashVersion(pluginPath);
+    if (flashVersion) {
+      app.commandLine.appendSwitch('ppapi-flash-path', pluginPath);
+      app.commandLine.appendSwitch('ppapi-flash-version', flashVersion);
+      console.log(`Flash plugin loaded from: ${pluginPath} (version ${flashVersion})`);
+    } else {
+      console.warn(`Flash plugin not found: ${pluginPath}`);
+    }
+  } catch (error) {
+    console.error('Failed to load Flash plugin:', error);
   }
-} catch (error) {
-  console.error('Failed to load Flash plugin:', error);
+} else {
+  console.warn(`No Flash plugin is available for ${process.platform} ${process.arch}`);
 }
 // SECURITY WARNING: The following flags reduce security isolation and are required for Flash
 // - disable-site-isolation-trials: Required for PPAPI plugin content access
@@ -713,9 +714,6 @@ app.on('ready', () => {
   ipcMain.on('remove-all-favorites', () => {
     removeAllFav();
   });
-  ipcMain.on('remove-favorite', (_event, index) => {
-    removeFav(index);
-  });
   ipcMain.on('remove-favorite-url', (_event, url) => {
     removeFavoriteByUrl(url);
   });
@@ -736,28 +734,10 @@ app.on('ready', () => {
 
   mainWindow.loadURL(pathToFileURL(path.join(__dirname, 'browser.html')).href);
 
-  // Modify the user agent for DarkOrbit/WhatsApp requests and record SWF URLs.
-  const filter = { urls: ['*://*/*'] };
-
-  mainWindow.webContents.session.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
-    const url = details.url || '';
-    if (isSwfUrl(url)) {
+  // Request records for "Save SWF"; the sizes follow with the response headers.
+  mainWindow.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['*://*/*'] }, (details, callback) => {
+    if (isSwfUrl(details.url || '')) {
       recordSwf(details);
-    } else {
-      let hostname = '';
-      try {
-        hostname = new URL(url).hostname.toLowerCase();
-      } catch (error) {
-        hostname = '';
-      }
-      const isDarkOrbit = hostname === 'darkorbit.com' || hostname.endsWith('.darkorbit.com');
-      const isWhatsApp = hostname === 'whatsapp.com' || hostname.endsWith('.whatsapp.com');
-      if (isDarkOrbit || isWhatsApp) {
-        details.requestHeaders['X-APP'] = app.getVersion();
-        details.requestHeaders['User-Agent'] = isWhatsApp
-          ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 11_2_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0.3 Safari/605.1.15"
-          : 'BigpointClient/1.4.6';
-      }
     }
     callback({ requestHeaders: details.requestHeaders });
   });
@@ -765,16 +745,10 @@ app.on('ready', () => {
   // Response headers: the fallback Content Security Policy and the SWF sizes.
   registerHeadersReceivedHandler();
 
-
   mainWindow.on('closed', () => {
     rendererReady = false;
     mainWindow = null;
   });
-
-
-
-
-
 
   mainWindow.once('ready-to-show', () => {
     if (isMax) {
@@ -808,10 +782,8 @@ app.on('ready', () => {
     }
   });
 
-
   // Keep the browser UI zoom within the same range as web page zoom.
   mainWindow.webContents.setVisualZoomLevelLimits(1, 5).catch((err) => console.error('Failed to set zoom limits:', err));
-
 
   let boundsSaveTimer = null;
   function saveWindowBounds() {
@@ -857,8 +829,6 @@ app.on('ready', () => {
     saveWindowBounds();
   });
 
-
-
   ipcMain.on('download-button', async (event, info = {}) => {
     const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
     const activeUrl = info && typeof info.url === 'string' ? info.url : null;
@@ -883,7 +853,6 @@ app.on('ready', () => {
       console.error('Failed to download SWF:', error);
     }
   });
-
 
   ipcMain.on('fullScreen-click', toggleWindowFullScreen);
   ipcMain.on('exit-fullscreen', exitFullScreen);
@@ -1024,7 +993,6 @@ app.on('ready', () => {
     sendWindow('app-command', command);
   }
 
-
   mainWindow.webContents.zoomFactor = 1;
 
   ipcMain.on('get-adblock-state', (event) => {
@@ -1041,7 +1009,6 @@ app.on('open-file', (event, filePath) => {
   const swfUrl = toSwfUrl(filePath);
   if (swfUrl) openUrlInWindow(swfUrl);
 });
-
 
 // A homepage or favorite may only point at a web page or a local file.
 const ADDRESS_PROTOCOL = /^(?:https?:\/\/|file:\/\/\/)/i;
@@ -1134,7 +1101,7 @@ function homeSetter(homepage) {
 
 function favoriteSetter(url, alias) {
   if (!isAllowedAddress(url)) {
-    return false;
+    return;
   }
   const favorites = getFavorites();
   let changed = false;
@@ -1160,7 +1127,6 @@ function favoriteSetter(url, alias) {
   if (changed) {
     broadcastPreferences();
   }
-  return true;
 }
 
 function removeAllFav() {
@@ -1177,14 +1143,6 @@ function removeFavoriteByUrl(url) {
   store.set('favorites', nextFavorites);
   deleteStoredFavoriteAlias(url);
   broadcastPreferences();
-}
-
-function removeFav(index) {
-  const favorites = getFavorites();
-  const url = favorites[Number(index)];
-  if (url !== undefined) {
-    removeFavoriteByUrl(url);
-  }
 }
 
 function moveFavoriteByUrl(url, offset) {
@@ -1204,7 +1162,4 @@ function moveFavoriteByUrl(url, offset) {
 app.on('window-all-closed', () => {
   app.quit();
 });
-
-
-
 
