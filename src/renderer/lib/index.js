@@ -71,6 +71,7 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
   if (themeChanged) {
     i18n.applyTheme();
     settings.showThemePreference();
+    find.destroy();
   }
   if (searchEngineChanged) {
     settings.showSearchEnginePreference();
@@ -94,6 +95,7 @@ ipcRenderer.on('open-file', (event, url) => {
 new MutationObserver(() => {
   bookmarks.syncFavoriteButton();
   toolbar.syncMuteButton();
+  find.destroyIfDetached();
 }).observe(document.getElementById('nav-body-views'), {
   subtree: true,
   childList: true,

@@ -57,6 +57,8 @@ body.win-platform #window-controls {
 }
 
 #window-controls .icon {
+  width: 10px;
+  height: 10px;
   filter: var(--window-icon-filter);
 }
 
@@ -79,18 +81,6 @@ html.theme-light #close-button:active .icon {
 
 #restore-button {
   display: none !important;
-}
-
-@media (-webkit-device-pixel-ratio: 1.5),
-(device-pixel-ratio: 1.5),
-(-webkit-device-pixel-ratio: 2),
-(device-pixel-ratio: 2),
-(-webkit-device-pixel-ratio: 3),
-(device-pixel-ratio: 3) {
-  #window-controls .icon {
-    width: 10px;
-    height: 10px;
-  }
 }
 
 .maximized #restore-button {
