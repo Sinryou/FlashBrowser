@@ -119,6 +119,7 @@ body.bookmarks-bar-visible #nav-body-ctrls {
   white-space: nowrap;
   -webkit-app-region: no-drag;
   -webkit-user-select: none;
+  user-select: none;
 }
 
 #bookmarks-bar[hidden] {
@@ -180,6 +181,7 @@ body.bookmarks-bar-visible #nav-body-ctrls {
 #nav-body-tabs {
   -webkit-app-region: drag;
   -webkit-user-select: none;
+  user-select: none;
   background: var(--chrome-bg);
   height: 30px;
   font-family: Lucida Grande, Arial, sans-serif;
