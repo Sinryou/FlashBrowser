@@ -1,0 +1,256 @@
+const { BrowserWindow, screen } = require('electron');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { preferences } = require('./preferences.js');
+
+let mainWindow = null;
+// A file handed over while the UI could not receive it yet: either the window
+// did not exist, or its page had not finished loading.
+let pendingOpenUrl = null;
+let rendererReady = false;
+// Whether the next full screen transition was started by the user, who then
+// gets a notification for it.
+let pendingFullscreenToast = null;
+
+function getMainWindow() {
+  return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+}
+
+function getSession() {
+  const window = getMainWindow();
+  return window ? window.webContents.session : null;
+}
+
+// Sends to the browser UI page; dropped while there is none.
+function sendToWindow(channel, ...args) {
+  const window = getMainWindow();
+  if (window) {
+    window.webContents.send(channel, ...args);
+  }
+}
+
+// Opens a file in a new tab of the browser UI, or keeps it until the UI can receive it.
+function openUrlInWindow(url) {
+  if (!url) return;
+  const window = getMainWindow();
+  if (!window || !rendererReady) {
+    pendingOpenUrl = url;
+    return;
+  }
+  window.webContents.send('open-file', url);
+  if (window.isMinimized()) window.restore();
+  window.focus();
+}
+
+// The file that was kept while the UI was not there yet, if any.
+function takePendingOpenUrl() {
+  const url = pendingOpenUrl;
+  pendingOpenUrl = null;
+  return url;
+}
+
+// initialOpenUrl, if any, is shown by the UI in its first tab.
+function createMainWindow(initialOpenUrl) {
+  const isMac = process.platform === 'darwin';
+  const isWin = process.platform === 'win32';
+  const windowBounds = preferences.getWindowBounds();
+  let { width, height } = windowBounds;
+  // "isMax" is the field name of versions before 1.0.
+  const isMax = !!(windowBounds.max || windowBounds.isMax);
+  const isFullscreen = !!windowBounds.fullscreen;
+  const savedX = windowBounds.x;
+  const savedY = windowBounds.y;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 100 || height < 100) {
+    width = 1280;
+    height = 720;
+  }
+  const windowOptions = {
+    width: width,
+    height: height,
+    // Windows uses the in-page custom title bar, so the native frame must be
+    // removed. macOS keeps its traffic lights via titleBarStyle; Linux keeps
+    // the system title bar.
+    frame: !isWin,
+    ...(isMac ? { titleBarStyle: 'hidden' } : {}),
+    show: true,
+    autoHideMenuBar: true,
+    backgroundColor: preferences.getThemeBackgroundColor(),
+    webPreferences: {
+      // electron-navigation needs Node.js and the remote module in the page.
+      nodeIntegration: true,
+      webviewTag: true,
+      plugins: true,
+      contextIsolation: false,
+      enableRemoteModule: true,
+      // A file from the command line, or one handed over before the window was
+      // ready, reaches the UI as "--open=<url>" at the end of its process.argv.
+      additionalArguments: initialOpenUrl ? [`--open=${initialOpenUrl}`] : []
+    }
+  };
+  if (Number.isFinite(savedX) && Number.isFinite(savedY)) {
+    const restoreBounds = { x: savedX, y: savedY, width, height };
+    // A position on a display that is no longer attached would make the window unreachable.
+    const isOnScreen = screen.getAllDisplays().some(display => {
+      const area = display.workArea;
+      return restoreBounds.x < area.x + area.width &&
+        restoreBounds.x + restoreBounds.width > area.x &&
+        restoreBounds.y < area.y + area.height &&
+        restoreBounds.y + restoreBounds.height > area.y;
+    });
+    if (isOnScreen) {
+      windowOptions.x = savedX;
+      windowOptions.y = savedY;
+    }
+  }
+  const window = new BrowserWindow(windowOptions);
+  mainWindow = window;
+  if (!isMac) {
+    window.setMenuBarVisibility(false);
+  }
+
+  window.on('closed', () => {
+    rendererReady = false;
+    mainWindow = null;
+  });
+
+  window.once('ready-to-show', () => {
+    if (isMax) {
+      window.maximize();
+    }
+    if (isFullscreen) {
+      window.setFullScreen(true);
+    }
+    window.show();
+  });
+
+  // Electron 11 on Windows still reports the previous fullscreen value from
+  // isFullScreen() inside these events, so send the target state explicitly.
+  // Only user-initiated transitions get a toast notification.
+  window.on('enter-full-screen', () => {
+    const notify = pendingFullscreenToast === true;
+    pendingFullscreenToast = null;
+    sendFullscreenState(true, notify);
+  });
+  window.on('leave-full-screen', () => {
+    const notify = pendingFullscreenToast === false;
+    pendingFullscreenToast = null;
+    sendFullscreenState(false, notify);
+  });
+
+  window.webContents.on('did-finish-load', () => {
+    rendererReady = true;
+    sendFullscreenState();
+    if (pendingOpenUrl) {
+      const url = pendingOpenUrl;
+      pendingOpenUrl = null;
+      window.webContents.send('open-file', url);
+    }
+  });
+
+  // Keep the browser UI zoom within the same range as web page zoom.
+  window.webContents.setVisualZoomLevelLimits(1, 5).catch((error) => console.error('Failed to set zoom limits:', error));
+  // The zoom shortcuts only act on pages, so the browser UI itself always starts at 100%.
+  window.webContents.zoomFactor = 1;
+
+  trackWindowBounds(window);
+  return window;
+}
+
+// Loads the browser UI page into the window. Separate from createMainWindow so
+// that everything the page talks to at startup can be set up first.
+function loadBrowserUi() {
+  const window = getMainWindow();
+  if (window) {
+    window.loadURL(pathToFileURL(path.join(__dirname, '..', 'renderer', 'browser.html')).href);
+  }
+}
+
+// The size, position and state of the window are stored for the next start. The
+// size and position are only taken while the window is normal: a maximized or
+// full screen window still remembers the bounds it had before.
+function trackWindowBounds(window) {
+  let saveTimer = null;
+  function saveWindowBounds() {
+    if (window.isDestroyed()) return;
+    const maximized = window.isMaximized();
+    const fullscreen = window.isFullScreen();
+    const stored = preferences.getWindowBounds();
+    let width = Number.isFinite(stored.width) ? stored.width : 1280;
+    let height = Number.isFinite(stored.height) ? stored.height : 720;
+    let x = Number.isFinite(stored.x) ? stored.x : null;
+    let y = Number.isFinite(stored.y) ? stored.y : null;
+    if (!maximized && !fullscreen) {
+      const bounds = window.getBounds();
+      width = bounds.width;
+      height = bounds.height;
+      x = bounds.x;
+      y = bounds.y;
+    }
+    const nextBounds = { width, height, max: maximized, fullscreen };
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      nextBounds.x = x;
+      nextBounds.y = y;
+    }
+    preferences.saveWindowBounds(nextBounds);
+  }
+  function scheduleSaveWindowBounds() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveWindowBounds();
+    }, 250);
+  }
+  window.on('resize', scheduleSaveWindowBounds);
+  window.on('maximize', scheduleSaveWindowBounds);
+  window.on('unmaximize', scheduleSaveWindowBounds);
+  window.on('enter-full-screen', scheduleSaveWindowBounds);
+  window.on('leave-full-screen', scheduleSaveWindowBounds);
+  window.on('close', () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    saveWindowBounds();
+  });
+}
+
+// ---- Full screen ----
+
+// Tells the UI whether the window is in full screen, which then hides or shows the
+// browser chrome. notify is only set for transitions the user started.
+function sendFullscreenState(fullScreen, notify) {
+  const window = getMainWindow();
+  if (window) {
+    const isFullScreen = typeof fullScreen === 'boolean' ? fullScreen : window.isFullScreen();
+    window.webContents.send('fullscreen-state', isFullScreen, !!notify);
+  }
+}
+
+function toggleFullScreen() {
+  const window = getMainWindow();
+  if (window) {
+    const nextFullScreen = !window.isFullScreen();
+    pendingFullscreenToast = nextFullScreen;
+    window.setFullScreen(nextFullScreen);
+  }
+}
+
+function exitFullScreen() {
+  const window = getMainWindow();
+  if (window && window.isFullScreen()) {
+    pendingFullscreenToast = false;
+    window.setFullScreen(false);
+  }
+}
+
+module.exports = {
+  createMainWindow,
+  loadBrowserUi,
+  getMainWindow,
+  getSession,
+  sendToWindow,
+  openUrlInWindow,
+  takePendingOpenUrl,
+  toggleFullScreen,
+  exitFullScreen
+};
