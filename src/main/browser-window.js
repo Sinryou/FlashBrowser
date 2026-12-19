@@ -50,6 +50,42 @@ function takePendingOpenUrl() {
   return url;
 }
 
+function getBrowserUiUrl() {
+  return pathToFileURL(path.join(__dirname, '..', 'renderer', 'browser.html')).href;
+}
+
+// The browser UI runs with Node.js integration. It must never navigate away
+// from its own local page, open extra windows, or attach a guest webview with
+// Node.js access, or remote content could inherit those privileges.
+function hardenMainWindowContents(window) {
+  const browserUiUrl = getBrowserUiUrl();
+  const isOwnUiUrl = url => typeof url === 'string' && url.split('#')[0] === browserUiUrl;
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!isOwnUiUrl(url)) {
+      event.preventDefault();
+    }
+  });
+  window.webContents.on('will-redirect', (event, url) => {
+    if (!isOwnUiUrl(url)) {
+      event.preventDefault();
+    }
+  });
+  window.webContents.on('new-window', (event) => {
+    event.preventDefault();
+  });
+  window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    // Guests never get Node.js, the remote module, or a custom preload. The
+    // compatibility script is injected through the session preloads instead.
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.nodeIntegrationInSubFrames = false;
+    webPreferences.enableRemoteModule = false;
+    if (typeof params.src !== 'string' || !/^(?:https?:\/\/|file:\/\/)/i.test(params.src)) {
+      event.preventDefault();
+    }
+  });
+}
+
 // initialOpenUrl, if any, is shown by the UI in its first tab.
 function createMainWindow(initialOpenUrl) {
   const isMac = process.platform === 'darwin';
@@ -105,6 +141,7 @@ function createMainWindow(initialOpenUrl) {
   }
   const window = new BrowserWindow(windowOptions);
   mainWindow = window;
+  hardenMainWindowContents(window);
   if (!isMac) {
     window.setMenuBarVisibility(false);
   }
@@ -179,7 +216,7 @@ function createMainWindow(initialOpenUrl) {
 function loadBrowserUi() {
   const window = getMainWindow();
   if (window) {
-    window.loadURL(pathToFileURL(path.join(__dirname, '..', 'renderer', 'browser.html')).href);
+    window.loadURL(getBrowserUiUrl());
   }
 }
 
