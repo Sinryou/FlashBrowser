@@ -114,48 +114,65 @@ function downloadSwf(targetWindow, url) {
   }
 }
 
+function isTrustedSender(event) {
+  const window = getMainWindow();
+  return !!(window && event && event.sender === window.webContents);
+}
+
 // Everything the browser UI asks the main process to do. Registered once the
 // window exists; see index.js.
 function registerIpc() {
-  ipcMain.on('get-preferences', (event) => {
+  // Only the browser UI may call these handlers. Guest pages do not get
+  // Node.js integration, but checking the sender keeps the boundary explicit.
+  const onIpc = (channel, listener) => {
+    ipcMain.on(channel, (event, ...args) => {
+      if (!isTrustedSender(event)) {
+        console.warn('Ignoring IPC from untrusted sender:', channel);
+        return;
+      }
+      listener(event, ...args);
+    });
+  };
+
+  onIpc('get-preferences', (event) => {
     event.returnValue = preferences.getSnapshot();
   });
-  ipcMain.on('set-language', (_event, language) => {
+  onIpc('set-language', (_event, language) => {
     preferences.setLanguage(language);
     applyLocaleChrome();
   });
-  ipcMain.on('set-theme', (_event, theme) => {
+  onIpc('set-theme', (_event, theme) => {
     preferences.setTheme(theme);
     const window = getMainWindow();
     if (window) {
       window.setBackgroundColor(preferences.getThemeBackgroundColor());
     }
   });
-  ipcMain.on('set-search-engine', (_event, engine) => {
+  onIpc('set-search-engine', (_event, engine) => {
     preferences.setSearchEngine(engine);
   });
-  ipcMain.on('set-show-bookmarks-bar', (_event, visible) => {
+  onIpc('set-show-bookmarks-bar', (_event, visible) => {
     preferences.setShowBookmarksBar(visible);
   });
-  ipcMain.on('set-homepage', (_event, homepage) => {
+  onIpc('set-homepage', (_event, homepage) => {
     preferences.setHomepage(homepage);
   });
-  ipcMain.on('add-favorite', (_event, url, alias) => {
+  onIpc('add-favorite', (_event, url, alias) => {
     preferences.addFavorite(url, alias);
   });
-  ipcMain.on('toggle-favorite', (_event, url) => {
+  onIpc('toggle-favorite', (_event, url) => {
     preferences.toggleFavorite(url);
   });
-  ipcMain.on('remove-all-favorites', () => {
+  onIpc('remove-all-favorites', () => {
     preferences.removeAllFavorites();
   });
-  ipcMain.on('remove-favorite-url', (_event, url) => {
+  onIpc('remove-favorite-url', (_event, url) => {
     preferences.removeFavorite(url);
   });
-  ipcMain.on('set-favorite-alias', (_event, url, alias) => {
+  onIpc('set-favorite-alias', (_event, url, alias) => {
     preferences.setFavoriteAlias(url, alias);
   });
-  ipcMain.on('move-favorite', (_event, url, offset) => {
+  onIpc('move-favorite', (_event, url, offset) => {
     const delta = Number(offset);
     if (!Number.isFinite(delta) || delta === 0) {
       return;
@@ -165,7 +182,7 @@ function registerIpc() {
 
   // Downloads the SWF of the active tab: the one the tab recorded, or its own
   // address when that is an SWF.
-  ipcMain.on('save-swf', (_event, info = {}) => {
+  onIpc('save-swf', (_event, info = {}) => {
     const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
     const activeUrl = info && typeof info.url === 'string' ? info.url : null;
     const url = (webContentsId !== null && getRecordedSwfUrl(webContentsId)) ||
@@ -187,14 +204,14 @@ function registerIpc() {
     downloadSwf(targetWindow, url);
   });
 
-  ipcMain.on('toggle-fullscreen', toggleFullScreen);
-  ipcMain.on('exit-fullscreen', exitFullScreen);
-  ipcMain.on('clear-cache', clearCacheAndRestart);
+  onIpc('toggle-fullscreen', toggleFullScreen);
+  onIpc('exit-fullscreen', exitFullScreen);
+  onIpc('clear-cache', clearCacheAndRestart);
 
-  ipcMain.on('get-adblock-state', (event) => {
+  onIpc('get-adblock-state', (event) => {
     event.sender.send('adblock-state', adblock.getState());
   });
-  ipcMain.on('set-adblock', (_event, enabled) => {
+  onIpc('set-adblock', (_event, enabled) => {
     adblock.setEnabled(enabled);
   });
 }
