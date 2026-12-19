@@ -2,17 +2,18 @@
   "name": "FlashBrowser",
   "productName": "Flash Browser",
   "description": "Browser For Flash Player Games",
-  "homepage": "https://www.flash.pm",
-  "author": "AS3",
+  "homepage": "https://github.com/Sinryou/FlashBrowser",
+  "author": "Sinryou",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
     "start": "electron .",
     "lint": "eslint .",
     "publish": "electron-builder --publish always",
-    "build": "electron-builder --win",
+    "build": "electron-builder",
     "buildLinux": "electron-builder --linux",
-    "buildMac": "electron-builder --mac"
+    "buildMac": "electron-builder --mac",
+    "buildWin": "electron-builder --win"
   },
   "license": "MIT",
   "engines": {
@@ -152,8 +153,5 @@
       "perMachine": false,
       "artifactName": "FlashBrowser.${ext}"
     }
-  },
-  "volta": {
-    "node": "24.24.0"
   }
 }

@@ -12,7 +12,7 @@ This application should **ONLY** be used in isolated, sandboxed environments suc
 
 - **Electron 11.5.0** (end-of-support: August 31, 2021; the newest Electron that can still load PPAPI plugins) - No security patches available
 - **Adobe Flash Player** (EOL: January 12, 2021) - No longer supported by Adobe
-- **Node.js 12.18** - Bundled with Electron 11, also reached EOL
+- **Node.js 12.18.3** - Bundled with Electron 11, also reached EOL
 
 ### 2. Required Security-Reducing Flags
 
@@ -20,7 +20,7 @@ To support PPAPI Flash Player plugins, the following security flags are **requir
 
 | Flag | Risk | Reason Required |
 |------|------|-----------------|
-| `no-sandbox` | Disables process isolation | Required for PPAPI plugin loading on Linux and Windows |
+| `no-sandbox` | Disables process isolation | Required for PPAPI plugin loading; added on every platform |
 | `disable-site-isolation-trials` | Reduces cross-site isolation | Required for Flash plugin content access |
 | `ignore-certificate-errors` | Accepts invalid SSL certificates | Many Flash game sites use expired/self-signed certificates |
 | `allow-insecure-localhost` | Permits insecure local connections | Required for local Flash development |
@@ -41,11 +41,11 @@ As of the last update, the following known vulnerabilities exist:
 #### @cliqz/adblocker-electron (v1.27.3, pinned to the exact version)
 - **Peer Dependency Mismatch:** declares `electron >11` (12 or newer). The range is overridden in `package.json`, so the project installs without `--legacy-peer-deps`
 - **Why not newer:** 1.27.4+ and its successor `@ghostery/adblocker-electron` use `node:`-prefixed imports, which Electron 11's bundled Node.js 12 cannot load
-- **Status:** Not used by the app (the `ElectronBlocker` call in index.js is commented out). Loading and request blocking were verified on Electron 11.5.0
-- **Mitigation:** Can be disabled if compatibility issues arise
+- **How it is used:** off by default and switched on by the user in the settings. On the first start with blocking enabled the filter lists are downloaded and cached in `userData/adblock-engine.bin`; afterwards the cached lists are loaded without network access and refreshed in the background once a day
+- **Mitigation:** Can be switched off again at any time
 
 #### Additional Dependencies
-- Total reported by `npm audit`: 20 (15 moderate, 5 high, 0 critical)
+- Total reported by `npm audit` on 2026-12-19: 19 (14 moderate, 5 high, 0 critical). The number changes as advisories are published or withdrawn
 - These are primarily Electron 11 itself, the install/build tooling, and transitive dependencies with no fixes available for Electron 11
 
 ## Security Improvements Implemented
@@ -55,9 +55,9 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
 ### Code-Level Protections
 
 1. **URL Validation**
-   - Command-line argument validation for SWF file paths
-   - URL sanitization before setting favorites/homepage
-   - Path traversal detection and warnings
+   - A command line argument is only accepted as a SWF path or URL, and reaches the browser UI as a validated URL
+   - URL sanitization before setting favorites/homepage, in the browser UI and again in the main process
+   - Only `http:`, `https:` and `file:` addresses can be opened from the address bar; the address is serialized before it is handed to the tab
 
 2. **Content Security Policy**
    - Pages that send no CSP of their own get a fallback policy that keeps them to web sources (`http:`, `https:`, `data:`, `blob:`); pages that send their own CSP are left untouched
@@ -65,7 +65,7 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
    - This is defense in depth only. Chromium already refuses non-web sources such as local files from web pages, so in practice the fallback policy blocks nothing on its own. Do not rely on it to contain a malicious site
 
 3. **Error Handling**
-   - Try-catch blocks around all remote module calls
+   - Error handling around the window-control and find-in-page calls into the main process
    - IPC communication error handling
    - Plugin loading failure detection
 
@@ -220,4 +220,4 @@ For security-related questions or concerns, please open an issue on the GitHub r
 
 **Last Updated:** December 2026
 **Electron Version:** 11.5.0 (end-of-support)
-**Flash Player Versions:** Windows 32.0.0.363, Linux 32.0.0.371, macOS 32.0.0.303 (all EOL). `index.js` reads the version from the installed plugin file at startup; these are the fallback values for the plugins that ship with Flash Browser.
+**Flash Player Versions:** Windows 34.0.0.330, Linux 32.0.0.465, macOS 32.0.0.303 (all EOL). At startup `flashversion.js` reads the version from the installed plugin file; these are the fallback values for the plugins that ship with Flash Browser.
