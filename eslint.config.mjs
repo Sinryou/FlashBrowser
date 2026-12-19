@@ -31,6 +31,14 @@ export default [
     }
   },
   {
+    files: ['src/renderer/lib/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser
+      }
+    }
+  },
+  {
     files: ['**/*.html'],
     plugins: {
       html

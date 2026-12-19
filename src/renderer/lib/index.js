@@ -1,0 +1,110 @@
+// Start-up of the browser UI. The page has Node.js integration, so the UI is a
+// set of CommonJS modules that do nothing when they are merely loaded. This is
+// the only place that sets them up, in an order that matters:
+//
+//   1. the preferences, because everything renders its texts in the current language;
+//   2. the tab strip that electron-navigation creates, and the patches for it;
+//   3. the window controls, which change how the chrome is laid out;
+//   4. the full screen bookkeeping, which reads the layout after 2 and 3;
+//   5. the rest of the UI, the texts, and the first tab last.
+const { ipcRenderer } = require('electron');
+const { state, init: initState, applyPreferences, setLocale } = require('./state.js');
+const i18n = require('./i18n.js');
+const navigation = require('./navigation.js');
+const windowControls = require('./window-controls.js');
+const fullscreen = require('./fullscreen.js');
+const bookmarks = require('./bookmarks.js');
+const settings = require('./settings.js');
+const toolbar = require('./toolbar.js');
+const find = require('./find.js');
+const commands = require('./commands.js');
+const errorPage = require('./error-page.js');
+
+initState();
+navigation.init({
+  // Runs before electron-navigation has removed a closed tab.
+  tabChanged: () => {
+    bookmarks.syncFavoriteButton();
+    find.close();
+  },
+  // Guest methods only work from dom-ready on.
+  webviewReady: () => toolbar.syncMuteButton(),
+  pageNavigated: () => bookmarks.syncFavoriteButton(),
+  leftHtmlFullscreen: () => fullscreen.restoreChromeAfterHtmlFullscreen(),
+  loadFailed: (webview, event) => errorPage.showLoadError(webview, event)
+});
+windowControls.init();
+fullscreen.init();
+bookmarks.init();
+settings.init();
+toolbar.init();
+
+// What has to be re-rendered after a start and after a language change.
+i18n.onRender(() => {
+  bookmarks.render();
+  settings.render();
+  navigation.refreshTooltips();
+});
+
+ipcRenderer.on('preferences-changed', (event, preferences) => {
+  if (!preferences) return;
+  const next = applyPreferences(preferences);
+  bookmarks.render();
+  settings.showBookmarksBarPreference();
+  const localeChanged = next.locale !== state.currentLocale;
+  const themeChanged = next.theme !== state.themePreference;
+  state.languagePreference = next.language;
+  state.themePreference = next.theme;
+  if (localeChanged) {
+    // Renders everything, the favorites list of the settings page included.
+    setLocale(next.locale);
+    i18n.render();
+  } else {
+    settings.showLanguagePreference();
+    settings.refreshFavoritesIfOpen();
+  }
+  if (themeChanged) {
+    i18n.applyTheme();
+    settings.showThemePreference();
+  }
+  if (localeChanged || themeChanged) {
+    navigation.reloadStartPages();
+  }
+});
+
+ipcRenderer.on('app-command', (event, command) => commands.run(command));
+ipcRenderer.on('open-file', (event, url) => {
+  if (typeof url !== 'string') return;
+  navigation.openFileInNewTab(url);
+});
+
+// Runs after the tabs have actually changed: the callbacks of electron-navigation
+// run before a closed tab is removed, so they cannot be used to read the active tab.
+new MutationObserver(() => {
+  bookmarks.syncFavoriteButton();
+  toolbar.syncMuteButton();
+}).observe(document.getElementById('nav-body-views'), {
+  subtree: true,
+  childList: true,
+  attributes: true,
+  attributeFilter: ['class']
+});
+
+i18n.render();
+openInitialTab();
+
+// The first tab shows a file from the command line, else the homepage, else the start page.
+function openInitialTab() {
+  // A file from the command line reaches the UI as "--open=<url>" in its
+  // process.argv (see the main process).
+  const OPEN_ARGUMENT = '--open=';
+  const openArgument = process.argv.find(argument => typeof argument === 'string' && argument.startsWith(OPEN_ARGUMENT));
+  const openUrl = openArgument ? openArgument.slice(OPEN_ARGUMENT.length) : '';
+  if (/^(?:https?|file):\/\//i.test(openUrl)) {
+    navigation.openFileInNewTab(openUrl);
+  } else if (state.homepage) {
+    navigation.getTabView().newTab(state.homepage, { icon: 'clean' });
+  } else {
+    navigation.openStartPageInNewTab();
+  }
+}

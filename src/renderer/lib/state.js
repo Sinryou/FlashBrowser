@@ -1,0 +1,92 @@
+const path = require('path');
+const { ipcRenderer } = require('electron');
+const { pathToFileURL } = require('url');
+const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('../../shared/locales.js');
+
+// Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
+const START_PAGE_BASE = pathToFileURL(path.join(__dirname, '..', 'startpage.html')).href;
+
+function isStartPage(url) {
+  return typeof url === 'string' && (url === START_PAGE_BASE || url.startsWith(START_PAGE_BASE + '?') || url.startsWith(START_PAGE_BASE + '#'));
+}
+
+// A homepage or favorite may only point at a web page or a local file. The main
+// process applies the same rule to what it stores.
+const ADDRESS_PROTOCOL = /^(?:https?:\/\/|file:\/\/\/)/i;
+
+function isAllowedAddress(value) {
+  return typeof value === 'string' && ADDRESS_PROTOCOL.test(value.trim());
+}
+
+// The preferences as the browser UI keeps them. The main process is the single
+// source of truth: it sends a snapshot at startup (see init) and a new one after
+// every change (see index.js).
+const state = {
+  favorites: [],
+  favoriteAliases: {},
+  showBookmarksBar: true,
+  languagePreference: 'auto',
+  currentLocale: 'en',
+  themePreference: 'dark',
+  // Read once: the homepage only decides which page the first tab opens.
+  homepage: null
+};
+
+let translator = createTranslator(state.currentLocale);
+
+function t(key, vars) {
+  return translator(key, vars);
+}
+
+function normalizePreferences(preferences) {
+  const language = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
+  const aliases = preferences.favoriteAliases;
+  return {
+    favorites: Array.isArray(preferences.favorites) ? preferences.favorites : [],
+    favoriteAliases: aliases && typeof aliases === 'object' && !Array.isArray(aliases) ? aliases : {},
+    showBookmarksBar: preferences.showBookmarksBar !== false,
+    language,
+    locale: typeof preferences.locale === 'string' ? preferences.locale : resolveLocale(language, navigator.language || ''),
+    theme: preferences.theme === 'light' ? 'light' : 'dark'
+  };
+}
+
+// Stores the favorites and the bookmarks bar setting of a snapshot. Language and
+// theme are only returned: the caller decides what a change means.
+function applyPreferences(preferences) {
+  const normalized = normalizePreferences(preferences);
+  state.favorites = normalized.favorites;
+  state.favoriteAliases = normalized.favoriteAliases;
+  state.showBookmarksBar = normalized.showBookmarksBar;
+  return normalized;
+}
+
+function setLocale(locale) {
+  state.currentLocale = locale;
+  translator = createTranslator(locale);
+}
+
+// Reads the snapshot from the main process. Has to run before anything renders text.
+function init() {
+  const snapshot = ipcRenderer.sendSync('get-preferences') || {};
+  const normalized = applyPreferences(snapshot);
+  state.homepage = typeof snapshot.homepage === 'string' ? snapshot.homepage : null;
+  state.languagePreference = normalized.language;
+  state.themePreference = normalized.theme;
+  setLocale(normalized.locale);
+}
+
+function getStartPageUrl(locale) {
+  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.themePreference)}`;
+}
+
+module.exports = {
+  state,
+  t,
+  init,
+  applyPreferences,
+  setLocale,
+  getStartPageUrl,
+  isStartPage,
+  isAllowedAddress
+};
