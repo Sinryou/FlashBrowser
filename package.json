@@ -96,6 +96,7 @@
       ],
       "category": "Network",
       "executableName": "FlashBrowser",
+      "icon": "icon.png",
       "extraResources": [
         {
           "from": "flashver",
