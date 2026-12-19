@@ -1,8 +1,10 @@
-const { ipcMain, BrowserWindow, dialog } = require('electron');
-const { download } = require('electron-dl');
+const fs = require('fs');
+const path = require('path');
+const { app, ipcMain, BrowserWindow, dialog } = require('electron');
 const { preferences, t } = require('./preferences.js');
 const {
   getMainWindow,
+  sendToWindow,
   toggleFullScreen,
   exitFullScreen
 } = require('./browser-window.js');
@@ -10,6 +12,107 @@ const adblock = require('./adblock.js');
 const { isSwfUrl, getRecordedSwfUrl } = require('./web-request.js');
 const { clearCacheAndRestart } = require('./shortcuts.js');
 const { applyLocaleChrome } = require('./menu.js');
+
+const DOWNLOAD_START_TIMEOUT_MS = 15000;
+const activeSwfDownloads = new Set();
+
+function getUniqueFilePath(directory, rawName) {
+  const sanitized = path.basename(rawName || 'download.swf').replace(/[<>:"/\\|?*]/g, '_') || 'download.swf';
+  const ext = path.extname(sanitized);
+  const stem = ext ? sanitized.slice(0, -ext.length) : sanitized;
+  let candidate = path.join(directory, sanitized);
+  let counter = 1;
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(directory, `${stem} (${counter})${ext}`);
+    counter++;
+  }
+  return candidate;
+}
+
+function updateDownloadProgress(targetWindow) {
+  if (!targetWindow || targetWindow.isDestroyed()) return;
+  if (activeSwfDownloads.size === 0) {
+    targetWindow.setProgressBar(-1);
+    return;
+  }
+  let received = 0;
+  let total = 0;
+  for (const item of activeSwfDownloads) {
+    received += item.getReceivedBytes();
+    total += item.getTotalBytes();
+  }
+  targetWindow.setProgressBar(total > 0 ? received / total : 2);
+}
+
+// Scoped SWF download using a self-cleaning will-download listener with a start
+// timeout, so failed requests or concurrent downloads cannot leak listeners.
+function downloadSwf(targetWindow, url) {
+  const session = targetWindow.webContents.session;
+  let settled = false;
+  let timer = null;
+
+  const cleanup = () => {
+    if (settled) return;
+    settled = true;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    session.removeListener('will-download', onWillDownload);
+  };
+
+  const onWillDownload = (_event, item) => {
+    const chain = typeof item.getURLChain === 'function' ? item.getURLChain() : [];
+    if (item.getURL() !== url && !chain.includes(url)) {
+      return;
+    }
+    cleanup();
+
+    const downloadsDir = app.getPath('downloads');
+    let filename = item.getFilename() || 'download.swf';
+    if (!path.extname(filename) && (isSwfUrl(url) || /shockwave-flash|futuresplash/i.test(item.getMimeType()))) {
+      filename += '.swf';
+    }
+    const savePath = getUniqueFilePath(downloadsDir, filename);
+    const savedName = path.basename(savePath);
+    item.setSavePath(savePath);
+    activeSwfDownloads.add(item);
+    sendToWindow('toast', t('toast.swfSaving', { filename: savedName }));
+
+    item.on('updated', () => {
+      updateDownloadProgress(targetWindow);
+    });
+    item.once('done', (_doneEvent, state) => {
+      activeSwfDownloads.delete(item);
+      updateDownloadProgress(targetWindow);
+      if (state === 'completed') {
+        if (process.platform === 'darwin' && app.dock) {
+          app.dock.downloadFinished(savePath);
+        }
+        sendToWindow('toast', t('toast.swfSaved', { filename: savedName }));
+      } else if (state === 'interrupted') {
+        console.error('SWF download interrupted:', url);
+        sendToWindow('toast', t('toast.swfSaveFailed'));
+      }
+    });
+  };
+
+  session.on('will-download', onWillDownload);
+  timer = setTimeout(() => {
+    if (settled) return;
+    cleanup();
+    console.warn('Timed out waiting for SWF download to start:', url);
+    sendToWindow('toast', t('toast.swfSaveFailed'));
+  }, DOWNLOAD_START_TIMEOUT_MS);
+
+  try {
+    targetWindow.webContents.downloadURL(url);
+  } catch (error) {
+    cleanup();
+    console.error('Failed to start SWF download:', error);
+    sendToWindow('toast', t('toast.swfSaveFailed'));
+  }
+}
 
 // Everything the browser UI asks the main process to do. Registered once the
 // window exists; see index.js.
@@ -59,7 +162,7 @@ function registerIpc() {
 
   // Downloads the SWF of the active tab: the one the tab recorded, or its own
   // address when that is an SWF.
-  ipcMain.on('save-swf', async (_event, info = {}) => {
+  ipcMain.on('save-swf', (_event, info = {}) => {
     const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
     const activeUrl = info && typeof info.url === 'string' ? info.url : null;
     const url = (webContentsId !== null && getRecordedSwfUrl(webContentsId)) ||
@@ -78,11 +181,7 @@ function registerIpc() {
     }
     const targetWindow = BrowserWindow.getFocusedWindow() || getMainWindow();
     if (!targetWindow) return;
-    try {
-      await download(targetWindow, url);
-    } catch (error) {
-      console.error('Failed to download SWF:', error);
-    }
+    downloadSwf(targetWindow, url);
   });
 
   ipcMain.on('toggle-fullscreen', toggleFullScreen);

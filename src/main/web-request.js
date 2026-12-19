@@ -1,7 +1,12 @@
 // Request handling of the browser session: the records that "Save SWF" is based
 // on, and the fallback Content Security Policy.
 
+const MAX_SWFS_PER_TAB = 50;
+// Below this threshold a known-size SWF is likely a tiny tracker or shim rather
+// than the main game when another SWF on the page arrived without content-length.
+const MIN_LIKELY_MAIN_SWF_BYTES = 1024;
 const swfByWebContents = new Map();
+let swfOrderCounter = 0;
 
 function isSwfUrl(url) {
   return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
@@ -16,46 +21,93 @@ function getContentLength(details) {
   return Number.isFinite(length) ? length : -1;
 }
 
-function outranksSwf(candidate, current) {
-  if (candidate.isMainFrame !== current.isMainFrame) {
-    return candidate.isMainFrame;
-  }
-  if (candidate.isMainFrame) {
-    // A redirect chain: the last request is the document that gets shown.
-    return true;
-  }
-  // The size is only known once the response headers have arrived.
-  if (candidate.size < 0) return current.size < 0;
-  if (current.size < 0) return true;
-  return candidate.size > current.size;
-}
-
-// Remembers the SWF that "Save SWF" downloads for a tab. When the tab shows an SWF
-// directly, that document wins; otherwise the largest SWF the page loaded is kept,
-// so that preloaders and ad banners do not replace the game. The request made by
-// the download itself carries the same URL, so it only refreshes the size.
-function recordSwf(details) {
+// Remembers the SWFs loaded by a tab so "Save SWF" can pick the best one:
+// direct main-frame SWFs win (latest redirect first); otherwise the largest
+// known-size SWF wins, while protecting chunked/gzip SWFs without content-length
+// from being replaced by tiny tracker/shim SWFs.
+function recordSwf(details, headersReceived) {
   if (!details || typeof details.webContentsId !== 'number') return;
   if (!/^(https?:|file:)/i.test(details.url || '')) return;
   const id = details.webContentsId;
+  const url = details.url;
   const isMainFrame = details.resourceType === 'mainFrame';
-  const size = getContentLength(details);
-  const current = swfByWebContents.get(id);
-  if (current && current.url === details.url) {
-    if (size >= 0) {
-      current.size = size;
+  const size = headersReceived ? getContentLength(details) : -1;
+  let tabMap = swfByWebContents.get(id);
+  if (!tabMap) {
+    tabMap = new Map();
+    swfByWebContents.set(id, tabMap);
+  }
+  const existing = tabMap.get(url);
+  if (existing) {
+    if (isMainFrame) {
+      existing.isMainFrame = true;
+      existing.order = ++swfOrderCounter;
+    }
+    if (headersReceived) {
+      existing.headersReceived = true;
+      if (size >= 0) {
+        existing.size = size;
+      }
     }
     return;
   }
-  if (!current || outranksSwf({ url: details.url, isMainFrame, size }, current)) {
-    swfByWebContents.set(id, { url: details.url, isMainFrame, size });
+  if (tabMap.size >= MAX_SWFS_PER_TAB) {
+    // Evict the oldest non-main-frame entry with the smallest known size.
+    let evictKey = null;
+    let evictEntry = null;
+    for (const [key, entry] of tabMap.entries()) {
+      if (entry.isMainFrame) continue;
+      if (!evictEntry ||
+        (entry.size >= 0 && (evictEntry.size < 0 || entry.size < evictEntry.size)) ||
+        (entry.size < 0 && evictEntry.size < 0 && entry.order < evictEntry.order)) {
+        evictKey = key;
+        evictEntry = entry;
+      }
+    }
+    if (evictKey !== null) {
+      tabMap.delete(evictKey);
+    } else {
+      return;
+    }
   }
+  tabMap.set(url, {
+    url,
+    isMainFrame,
+    size,
+    headersReceived: !!headersReceived,
+    order: ++swfOrderCounter
+  });
 }
 
-// The SWF recorded for a tab, or null when it did not load any.
+// The best SWF recorded for a tab, or null when it did not load any.
 function getRecordedSwfUrl(webContentsId) {
-  const recorded = swfByWebContents.get(webContentsId);
-  return recorded ? recorded.url : null;
+  const tabMap = swfByWebContents.get(webContentsId);
+  if (!tabMap || tabMap.size === 0) return null;
+  let mainFrameWinner = null;
+  let largestKnown = null;
+  let chunkedCandidate = null;
+  let firstEntry = null;
+  for (const entry of tabMap.values()) {
+    if (!firstEntry) firstEntry = entry;
+    if (entry.isMainFrame && (!mainFrameWinner || entry.order > mainFrameWinner.order)) {
+      mainFrameWinner = entry;
+    }
+    if (entry.size >= 0) {
+      if (!largestKnown || entry.size > largestKnown.size) {
+        largestKnown = entry;
+      }
+    } else if (entry.headersReceived) {
+      if (!chunkedCandidate || entry.order > chunkedCandidate.order) {
+        chunkedCandidate = entry;
+      }
+    }
+  }
+  if (mainFrameWinner) return mainFrameWinner.url;
+  if (largestKnown && (largestKnown.size >= MIN_LIKELY_MAIN_SWF_BYTES || !chunkedCandidate)) {
+    return largestKnown.url;
+  }
+  if (chunkedCandidate) return chunkedCandidate.url;
+  return firstEntry ? firstEntry.url : null;
 }
 
 // A new document in the tab means the SWFs of the previous page are gone.
@@ -90,7 +142,7 @@ function handleResponseHeaders(details, callback) {
     }
   }
   if (isSwfUrl(details.url) || contentType.includes('application/x-shockwave-flash') || contentType.includes('application/futuresplash')) {
-    recordSwf(details);
+    recordSwf(details, true);
   }
   const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
   const hasCsp = headerNames.some(name => name.toLowerCase() === 'content-security-policy');
@@ -128,7 +180,7 @@ function installResponseHeadersHandler(session, getBlocker) {
 function trackSwfRequests(session) {
   session.webRequest.onBeforeSendHeaders({ urls: ['*://*/*'] }, (details, callback) => {
     if (isSwfUrl(details.url || '')) {
-      recordSwf(details);
+      recordSwf(details, false);
     }
     callback({ requestHeaders: details.requestHeaders });
   });
