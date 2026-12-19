@@ -1,5 +1,7 @@
+const { ipcRenderer } = require('electron');
 const { getAddressBar, getTabView, getActiveWebview, openStartPageInNewTab } = require('./navigation.js');
 const find = require('./find.js');
+const settings = require('./settings.js');
 const { setZoom, ZOOM_STEP } = require('./toolbar.js');
 
 function withActiveWebview(callback) {
@@ -56,7 +58,18 @@ function run(command) {
       setZoom(0);
       break;
     case 'toggle-devtools':
-      withActiveWebview(webview => webview.openDevTools());
+      withActiveWebview(webview => {
+        if (typeof webview.isDevToolsOpened === 'function' && webview.isDevToolsOpened()) {
+          webview.closeDevTools();
+        } else {
+          webview.openDevTools();
+        }
+      });
+      break;
+    case 'escape':
+      if (!settings.closeTopmost()) {
+        ipcRenderer.send('exit-fullscreen');
+      }
       break;
     default:
       break;

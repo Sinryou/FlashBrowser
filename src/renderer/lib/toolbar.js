@@ -48,18 +48,22 @@ function setHomepage() {
     return;
   }
   ipcRenderer.send('set-homepage', homepage);
-  showToast(t('toast.homepageSet'));
+  showToast(t(homepage ? 'toast.homepageSet' : 'toast.homepageReset'));
 }
 
 // A delta of 0 resets the zoom of the page in the active tab.
 function setZoom(delta) {
   const webview = getActiveWebview();
   if (!webview) return;
-  let zoomFactor = delta === 0 ? 1 : webview.getZoomFactor() + delta;
-  zoomFactor = Math.min(MAX_ZOOM_FACTOR, Math.max(MIN_ZOOM_FACTOR, zoomFactor));
-  zoomFactor = Math.round(zoomFactor * 100) / 100;
-  webview.zoomFactor = zoomFactor;
-  showToast(t('toast.zoomLevel', { zoom: Math.round(zoomFactor * 100) }));
+  try {
+    let zoomFactor = delta === 0 ? 1 : webview.getZoomFactor() + delta;
+    zoomFactor = Math.min(MAX_ZOOM_FACTOR, Math.max(MIN_ZOOM_FACTOR, zoomFactor));
+    zoomFactor = Math.round(zoomFactor * 100) / 100;
+    webview.zoomFactor = zoomFactor;
+    showToast(t('toast.zoomLevel', { zoom: Math.round(zoomFactor * 100) }));
+  } catch (error) {
+    console.error('Failed to change zoom:', error);
+  }
 }
 
 // The main process downloads the SWF of the active tab.
@@ -85,10 +89,14 @@ function saveSwf() {
 function toggleMute() {
   const webview = getActiveWebview();
   if (!webview) return;
-  const muted = !webview.isAudioMuted();
-  webview.setAudioMuted(muted);
-  syncMuteButton();
-  showToast(t(muted ? 'toast.muted' : 'toast.unmuted'));
+  try {
+    const muted = !webview.isAudioMuted();
+    webview.setAudioMuted(muted);
+    syncMuteButton();
+    showToast(t(muted ? 'toast.muted' : 'toast.unmuted'));
+  } catch (error) {
+    console.error('Failed to toggle mute:', error);
+  }
 }
 
 function syncMuteButton() {

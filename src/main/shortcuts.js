@@ -3,7 +3,6 @@ const { t } = require('./preferences.js');
 const {
   getMainWindow,
   toggleFullScreen,
-  exitFullScreen,
   flushWindowBounds,
   sendToWindow
 } = require('./browser-window.js');
@@ -31,7 +30,8 @@ function handleBeforeInput(event, input) {
     const window = getMainWindow();
     if (window && window.isFullScreen()) {
       event.preventDefault();
-      exitFullScreen();
+      // Let the UI close any open dialog, menu, or settings overlay before exiting full screen.
+      sendToWindow('app-command', 'escape');
     }
     return;
   }
@@ -91,42 +91,52 @@ function handleBeforeInput(event, input) {
   sendToWindow('app-command', command);
 }
 
+let isClearingCache = false;
+
 // The one shortcut the UI cannot carry out: clearing the cache ends the session,
 // so the browser restarts. Both the settings button and Ctrl+Shift+F10 end up here.
 async function clearCacheAndRestart() {
+  if (isClearingCache) {
+    return;
+  }
   const window = getMainWindow();
   if (!window) {
     return;
   }
-  // Restarting closes every tab, so the action is confirmed first.
-  let confirmed = false;
+  isClearingCache = true;
   try {
-    const { response } = await dialog.showMessageBox(window, {
-      type: 'question',
-      buttons: [t('dialog.cancel'), t('dialog.clearCacheConfirm')],
-      defaultId: 1,
-      cancelId: 0,
-      noLink: true,
-      message: t('dialog.clearCacheTitle'),
-      detail: t('dialog.clearCacheDetail')
-    });
-    confirmed = response === 1;
-  } catch (error) {
-    console.error('Failed to ask for confirmation:', error);
-    return;
+    // Restarting closes every tab, so the action is confirmed first.
+    let confirmed = false;
+    try {
+      const { response } = await dialog.showMessageBox(window, {
+        type: 'question',
+        buttons: [t('dialog.cancel'), t('dialog.clearCacheConfirm')],
+        defaultId: 1,
+        cancelId: 0,
+        noLink: true,
+        message: t('dialog.clearCacheTitle'),
+        detail: t('dialog.clearCacheDetail')
+      });
+      confirmed = response === 1;
+    } catch (error) {
+      console.error('Failed to ask for confirmation:', error);
+      return;
+    }
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await window.webContents.session.clearCache();
+    } catch (error) {
+      console.error('Failed to clear cache:', error);
+      return;
+    }
+    flushWindowBounds();
+    app.relaunch();
+    app.exit();
+  } finally {
+    isClearingCache = false;
   }
-  if (!confirmed) {
-    return;
-  }
-  try {
-    await window.webContents.session.clearCache();
-  } catch (error) {
-    console.error('Failed to clear cache:', error);
-    return;
-  }
-  flushWindowBounds();
-  app.relaunch();
-  app.exit();
 }
 
 module.exports = {

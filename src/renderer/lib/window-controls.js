@@ -4,7 +4,6 @@ const { remote } = require('electron');
 // the main process removes the native frame. Every platform that keeps its
 // native title bar gets the same inset on the left of the tab strip.
 function init() {
-  const tabs = document.getElementById('nav-body-tabs');
   const dragSpacer = document.getElementById('titlebar-spacer');
 
   if (process.platform === 'win32') {
@@ -21,8 +20,9 @@ function init() {
     win.on('maximize', syncMaximized);
     win.on('unmaximize', syncMaximized);
     syncMaximized();
-  } else {
-    tabs.style.paddingLeft = '5rem';
+  } else if (process.platform === 'darwin') {
+    // Only macOS renders traffic-light window controls inside the tab strip area.
+    document.body.classList.add('mac-platform');
   }
   dragSpacer.addEventListener('dblclick', handleDoubleClick);
 }

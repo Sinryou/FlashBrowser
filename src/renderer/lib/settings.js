@@ -43,15 +43,7 @@ function init() {
   // Escape closes whatever is on top: the dialog, the bookmark menu, the settings page.
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (isFavoriteDialogOpen()) {
-      closeFavoriteDialog();
-      return;
-    }
-    if (isBookmarkMenuOpen()) {
-      hideBookmarkContextMenu();
-      return;
-    }
-    close();
+    closeTopmost();
   });
 
   const settingsNavItems = Array.from(document.querySelectorAll('.settings-nav-item'));
@@ -125,6 +117,22 @@ function close() {
   if (!isOpen()) return;
   settingsOverlay.style.display = 'none';
   settingsOverlay.setAttribute('aria-hidden', 'true');
+}
+
+function closeTopmost() {
+  if (isFavoriteDialogOpen()) {
+    closeFavoriteDialog();
+    return true;
+  }
+  if (isBookmarkMenuOpen()) {
+    hideBookmarkContextMenu();
+    return true;
+  }
+  if (isOpen()) {
+    close();
+    return true;
+  }
+  return false;
 }
 
 // ---- Content ----
@@ -201,6 +209,7 @@ module.exports = {
   isOpen,
   toggle,
   close,
+  closeTopmost,
   showLanguagePreference,
   showSearchEnginePreference,
   showThemePreference,

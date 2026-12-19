@@ -2,11 +2,18 @@ const { ipcRenderer } = require('electron');
 const { state, t, getStartPageUrl, isStartPage } = require('./state.js');
 const { SEARCH_ENGINE_IDS, resolveAddress: resolveSharedAddress } = require('../../shared/url-utils.js');
 
+let addressOverrideResolver = null;
+
 // electron-navigation inserts the address into its own <webview> markup without
 // escaping it, so every address is resolved here first: the result is always a
 // serialized http(s)/file URL, or null when the address must not be opened.
 function resolveAddress(input) {
-  return resolveSharedAddress(input, state.searchEngine);
+  const override = addressOverrideResolver ? addressOverrideResolver(input) : null;
+  return resolveSharedAddress(override || input, state.searchEngine);
+}
+
+function setAddressOverrideResolver(resolver) {
+  addressOverrideResolver = typeof resolver === 'function' ? resolver : null;
 }
 
 let tabView = null;
@@ -61,7 +68,17 @@ function init(nextHooks) {
             syncSearchEngineFromStartPage(event.url);
           }
         });
-        webview.addEventListener('did-fail-load', () => hooks.pageNavigated());
+        webview.addEventListener('did-fail-load', event => {
+          hooks.pageNavigated();
+          // electron-navigation reads res.validatedUrl (wrong case), so keep the
+          // failed address visible here when the main frame fails to load.
+          if (event && event.isMainFrame !== false && event.validatedURL &&
+            webview.classList.contains('active') &&
+            document.activeElement !== addressBar &&
+            !isStartPage(event.validatedURL)) {
+            addressBar.value = event.validatedURL;
+          }
+        });
         webview.addEventListener('did-finish-load', () => hooks.pageNavigated());
         // Runs after electron-navigation's own handler for this event.
         webview.addEventListener('leave-html-full-screen', () => hooks.leftHtmlFullscreen());
@@ -85,6 +102,9 @@ function init(nextHooks) {
   // does not exist on the Navigation instance. Suppress it and render a
   // safe error page from our own listener in postTabOpenCallback.
   tabView.executeJavaScript = () => { };
+  // Every address is already validated and serialized by resolveAddress(), so
+  // bypass electron-navigation's ReDoS-prone url-regex check.
+  tabView._purifyUrl = url => url;
 
   // Failed webview loads also reject Electron's internal guest-view
   // promise. The did-fail-load handler above already shows the error page.
@@ -114,6 +134,21 @@ function init(nextHooks) {
   addressBarWrapper.className = 'address-bar';
   addressBar.parentNode.insertBefore(addressBarWrapper, addressBar);
   addressBarWrapper.appendChild(addressBar);
+  // Prevent IME confirmation Enter from triggering electron-navigation's keyup handler.
+  let imeComposing = false;
+  addressBar.addEventListener('compositionstart', () => {
+    imeComposing = true;
+  });
+  addressBar.addEventListener('compositionend', () => {
+    setTimeout(() => {
+      imeComposing = false;
+    }, 0);
+  });
+  addressBarWrapper.addEventListener('keyup', event => {
+    if (event.key === 'Enter' && (imeComposing || event.isComposing || event.keyCode === 229)) {
+      event.stopImmediatePropagation();
+    }
+  }, true);
 
   // Keep at least one tab open when the last tab is closed. This runs after
   // electron-navigation's own click handler has removed the tab, so an empty
@@ -207,5 +242,6 @@ module.exports = {
   openStartPageInNewTab,
   openFileInNewTab,
   reloadStartPages,
-  refreshTooltips
+  refreshTooltips,
+  setAddressOverrideResolver
 };

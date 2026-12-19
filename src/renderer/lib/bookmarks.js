@@ -15,6 +15,9 @@ let favoriteDialogAlias = null;
 let favoriteDialogError = null;
 let favoriteDialogCancel = null;
 let favoriteDialogMode = 'add';
+// Tracks the full URL behind an inline autocomplete suggestion so pressing
+// Enter preserves https:// or file:/// instead of falling back to http://.
+let activeCompletion = null;
 
 function init() {
   bookmarksBar = document.getElementById('bookmarks-bar');
@@ -84,6 +87,9 @@ function init() {
   // ---- Completion of favorites in the address bar ----
 
   getAddressBar().addEventListener('input', completeFavorite);
+  getAddressBar().addEventListener('blur', () => {
+    activeCompletion = null;
+  });
 
   syncFavoriteButton();
 }
@@ -153,8 +159,13 @@ function getFavoriteAlias(url) {
   return state.favoriteAliases && typeof state.favoriteAliases[url] === 'string' ? state.favoriteAliases[url].trim() : '';
 }
 
-// The scheme and a leading "www." are left out of what is typed and shown for a favorite.
+// The scheme and a leading "www." are left out of what is typed and shown for a
+// web favorite; Windows file:/// drive paths keep the drive letter without the
+// extra leading slash.
 function stripScheme(url) {
+  if (/^file:\/\/\/[a-z]:\//i.test(url)) {
+    return url.slice('file:///'.length);
+  }
   return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^www\./i, '');
 }
 
@@ -375,6 +386,7 @@ function createFavoritesList() {
 // Completes what was typed in the address bar from the favorites list, with the
 // completed part selected so that the next keystroke replaces it.
 function completeFavorite(event) {
+  activeCompletion = null;
   // Only typed text is completed: not while an IME is composing, not on paste, and
   // not on deletions, so Backspace right after a completion undoes it instead of
   // deleting a character of the completion.
@@ -382,14 +394,36 @@ function completeFavorite(event) {
   const addressBar = getAddressBar();
   const typed = addressBar.value;
   if (!typed || !Array.isArray(state.favorites)) return;
-  const favorite = state.favorites.find(url => {
-    if (typeof url !== 'string') return false;
-    const address = stripScheme(url);
-    return address.length > typed.length && address.startsWith(typed);
-  });
-  if (!favorite) return;
-  addressBar.value = stripScheme(favorite);
-  addressBar.setSelectionRange(typed.length, addressBar.value.length);
+  const typedLower = typed.toLowerCase();
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed);
+  let matchedUrl = null;
+  let matchedDisplay = null;
+  for (const url of state.favorites) {
+    if (typeof url !== 'string') continue;
+    const candidates = hasScheme
+      ? [url]
+      : [stripScheme(url), url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')];
+    for (const candidate of candidates) {
+      if (candidate.length > typed.length && candidate.toLowerCase().startsWith(typedLower)) {
+        matchedUrl = url;
+        matchedDisplay = typed + candidate.slice(typed.length);
+        break;
+      }
+    }
+    if (matchedUrl) break;
+  }
+  if (!matchedUrl) return;
+  addressBar.value = matchedDisplay;
+  addressBar.setSelectionRange(typed.length, matchedDisplay.length);
+  activeCompletion = { display: matchedDisplay, url: matchedUrl };
+}
+
+function consumeCompletedFavorite(input) {
+  if (!activeCompletion) return null;
+  const text = typeof input === 'string' ? input.trim() : '';
+  const match = text === activeCompletion.display ? activeCompletion.url : null;
+  activeCompletion = null;
+  return match;
 }
 
 module.exports = {
@@ -402,5 +436,6 @@ module.exports = {
   isFavoriteDialogOpen,
   closeFavoriteDialog,
   isBookmarkMenuOpen,
-  hideBookmarkContextMenu
+  hideBookmarkContextMenu,
+  consumeCompletedFavorite
 };
