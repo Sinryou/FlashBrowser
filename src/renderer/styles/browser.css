@@ -1,0 +1,436 @@
+/* The frame around the pages: title bar, window controls, toolbar, bookmarks bar,
+   tabs, and address bar. */
+
+/* Empty drag region above the tabs. It is a paragraph on purpose: the default
+   margin of 1em is 1px at this font size and is part of the title bar layout. */
+#titlebar-spacer {
+  height: 28px;
+  min-height: 28px;
+  font-size: 1px;
+  -webkit-app-region: drag;
+}
+
+#window-controls {
+  display: none;
+  grid-template-columns: repeat(3, 46px);
+  position: fixed;
+  top: 0;
+  right: 0;
+  -webkit-app-region: no-drag;
+  height: 30px;
+  line-height: 30px;
+}
+
+body.win-platform #window-controls {
+  display: grid;
+}
+
+#window-controls .button {
+  grid-row: 1 / span 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+#min-button {
+  grid-column: 1;
+}
+
+#max-button,
+#restore-button {
+  grid-column: 2;
+}
+
+#close-button {
+  grid-column: 3;
+}
+
+#window-controls .button:hover {
+  background: var(--window-btn-hover);
+}
+
+#window-controls .button:active {
+  background: var(--window-btn-active);
+}
+
+#window-controls .icon {
+  filter: var(--window-icon-filter);
+}
+
+html.theme-light #close-button:hover .icon,
+html.theme-light #close-button:active .icon {
+  filter: none;
+}
+
+#close-button:hover {
+  background: #E81123 !important;
+}
+
+#close-button:active {
+  background: #F1707A !important;
+}
+
+#close-button:active .icon {
+  filter: invert(1);
+}
+
+#restore-button {
+  display: none !important;
+}
+
+@media (-webkit-device-pixel-ratio: 1.5),
+(device-pixel-ratio: 1.5),
+(-webkit-device-pixel-ratio: 2),
+(device-pixel-ratio: 2),
+(-webkit-device-pixel-ratio: 3),
+(device-pixel-ratio: 3) {
+  #window-controls .icon {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+.maximized #restore-button {
+  display: flex !important;
+}
+
+.maximized #max-button {
+  display: none;
+}
+
+#nav-body-ctrls {
+  -webkit-app-region: no-drag;
+  background-color: var(--chrome-toolbar);
+  padding: 3px;
+  font-family: Lucida Grande, Arial, sans-serif;
+  border-bottom: 1px solid var(--chrome-border-bottom);
+}
+
+body.bookmarks-bar-visible #nav-body-ctrls {
+  border-bottom-color: transparent;
+}
+
+#bookmarks-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  background: var(--chrome-toolbar);
+  border-bottom: 1px solid var(--chrome-border-bottom);
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  -webkit-user-select: none;
+}
+
+#bookmarks-bar[hidden] {
+  display: none !important;
+}
+
+#bookmarks-bar::-webkit-scrollbar {
+  height: 0;
+}
+
+.bookmark-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  max-width: 180px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.bookmark-item:hover {
+  background: var(--hover);
+}
+
+.bookmark-item:active {
+  background: var(--hover-strong);
+}
+
+.bookmark-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.bookmark-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  fill: var(--text-muted);
+}
+
+.bookmark-item:hover .bookmark-icon {
+  fill: var(--accent);
+}
+
+.bookmark-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#nav-body-tabs {
+  -webkit-app-region: drag;
+  -webkit-user-select: none;
+  background: var(--chrome-bg);
+  height: 30px;
+  font-family: Lucida Grande, Arial, sans-serif;
+  font-size: 12px;
+  overflow: hidden !important;
+  min-height: 30px;
+  display: flex;
+  flex-direction: row;
+  max-width: calc(100vw - 154px);
+  padding-left: 1rem;
+  padding-top: 0px;
+  position: fixed;
+}
+
+#nav-body-views {
+  flex: 1
+}
+
+.nav-icons {
+  fill: var(--chrome-icon) !important;
+  transition: 0.3s;
+  height: 16px !important;
+  width: 16px !important;
+}
+
+.nav-icons:hover {
+  fill: var(--chrome-icon) !important;
+  background-color: var(--chrome-icon-hover-bg);
+}
+
+#nav-ctrls-back,
+#nav-ctrls-forward,
+#nav-ctrls-reload {
+  height: 20px;
+  width: 20px;
+  padding: 5px;
+  margin-right: 10px;
+  border-radius: 20px;
+}
+
+.address-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  margin-left: 8px;
+  margin-right: 6px;
+  border-radius: 50px;
+  background-color: var(--chrome-url-bg);
+}
+
+.address-bar:focus-within {
+  box-shadow: 0 0 2px 3px var(--chrome-url-focus);
+}
+
+#nav-ctrls-url {
+  border: 0;
+  border-radius: 50px;
+  height: 28px !important;
+  margin-left: 0;
+  font-size: 11pt;
+  outline: none;
+  padding-left: 18px;
+  padding-right: 38px;
+  color: var(--chrome-url-text);
+  background-color: transparent;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex: 1;
+}
+
+#nav-ctrls-url:focus {
+  box-shadow: none;
+}
+
+.address-favorite {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+  -webkit-app-region: no-drag;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.address-favorite svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.address-favorite:hover:not(:disabled) {
+  background: var(--chrome-icon-hover-bg);
+  color: var(--accent);
+}
+
+.address-favorite.active {
+  color: var(--accent);
+}
+
+.address-favorite:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.address-favorite:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#nav-tabs-add {
+  margin: 5px;
+  fill: #0e8cd0 !important;
+  -webkit-app-region: no-drag;
+}
+
+#nav-tabs-add:hover {
+  fill: #0ba0f1 !important;
+}
+
+.nav-tabs-tab {
+  border-radius: 6px;
+  height: 30px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  display: flex;
+  flex: 1;
+  max-width: 200px;
+  -webkit-app-region: no-drag;
+}
+
+.nav-tabs-tab.active {
+  background: var(--chrome-tab-active);
+}
+
+.nav-tabs-tab.active:hover {
+  background: var(--chrome-tab-active);
+}
+
+.nav-tabs-tab:hover {
+  background: var(--chrome-tab-hover);
+}
+
+.nav-tabs-favicon {
+  margin: 6px
+}
+
+.nav-tabs-title {
+  padding-left: 5px;
+  font-style: normal;
+  color: var(--chrome-tab-title);
+}
+
+.nav-tabs-close {
+  -webkit-app-region: no-drag;
+  width: 15px !important;
+  height: 15px !important;
+  margin: 6px;
+  margin-left: 2px;
+  border-radius: 10px;
+}
+
+.nav-tabs-close:hover {
+  fill: #dc143c !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--chrome-bg);
+  color: var(--text);
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  top: 48px;
+  z-index: 100;
+  max-width: 80vw;
+  padding: 10px 18px;
+  border: 1px solid var(--toast-border);
+  border-radius: 8px;
+  background: var(--toast-bg);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+#toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+body.bookmarks-bar-visible {
+  --bookmarks-bar-offset: 32px;
+}
+
+.fs-button {
+  background-color: Transparent;
+  background-repeat: no-repeat;
+  border: none;
+  cursor: pointer;
+  overflow: hidden;
+  outline: none;
+  color: var(--chrome-button-color);
+  padding: 4px;
+  transform: scale(0.7);
+  filter: grayscale(100%);
+}
+
+.fs-button svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
