@@ -266,6 +266,8 @@ const ADBLOCK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 let adblocker = null;
 let adblockLoadPromise = null;
 let adblockRefreshPromise = null;
+// The engine that is filtering the requests of the session, null while blocking is off.
+let sessionBlocker = null;
 let adblockState = { enabled: false, status: 'disabled', message: '' };
 
 function updateAdblockState(patch) {
@@ -341,6 +343,12 @@ function refreshAdblockCacheInBackground() {
 		try {
 			const blocker = await fetchAdblockerFromNetwork();
 			await saveAdblockCache(blocker);
+			// The new lists also replace the engine in use, so that they take effect
+			// now rather than at the next start.
+			adblocker = blocker;
+			if (sessionBlocker && mainWindow && !mainWindow.isDestroyed()) {
+				setSessionBlocker(blocker);
+			}
 		} catch (error) {
 			console.warn('Failed to refresh ad blocker cache:', error);
 		} finally {
@@ -367,7 +375,11 @@ async function loadAdblocker() {
 		})();
 	}
 	try {
-		adblocker = await adblockLoadPromise;
+		const blocker = await adblockLoadPromise;
+		// A refresh that finished in the meantime already provided newer lists.
+		if (!adblocker) {
+			adblocker = blocker;
+		}
 		adblockLoadPromise = null;
 		return adblocker;
 	} catch (error) {
@@ -378,12 +390,9 @@ async function loadAdblocker() {
 
 async function applyAdblockPreference() {
 	if (!store.get('adblockEnabled')) {
-		if (adblocker && mainWindow && !mainWindow.isDestroyed()) {
+		if (sessionBlocker && mainWindow && !mainWindow.isDestroyed()) {
 			try {
-				const session = mainWindow.webContents.session;
-				if (adblocker.isBlockingEnabled(session)) {
-					adblocker.disableBlockingInSession(session);
-				}
+				setSessionBlocker(null);
 			} catch (error) {
 				console.error('Failed to disable ad blocker:', error);
 			}
@@ -393,16 +402,13 @@ async function applyAdblockPreference() {
 	}
 	updateAdblockState({ enabled: true, status: 'loading', message: '' });
 	try {
-		const blocker = await loadAdblocker();
+		await loadAdblocker();
 		if (!store.get('adblockEnabled')) {
 			updateAdblockState({ enabled: false, status: 'disabled', message: '' });
 			return;
 		}
 		if (!mainWindow || mainWindow.isDestroyed()) return;
-		const session = mainWindow.webContents.session;
-		if (!blocker.isBlockingEnabled(session)) {
-			blocker.enableBlockingInSession(session);
-		}
+		setSessionBlocker(adblocker);
 		updateAdblockState({ enabled: true, status: 'enabled', message: '' });
 	} catch (error) {
 		console.error('Failed to initialize ad blocker:', error);
@@ -418,6 +424,20 @@ function setAdblockEnabled(enabled) {
 	store.set('adblockEnabled', !!enabled);
 	applyAdblockPreference();
 }
+
+// Starts blocking the requests of the session (blocker), stops it (null), or switches
+// the engine doing it. The caller makes sure the window still exists.
+function setSessionBlocker(blocker) {
+	const session = mainWindow.webContents.session;
+	if (sessionBlocker && sessionBlocker.isBlockingEnabled(session)) {
+		sessionBlocker.disableBlockingInSession(session);
+	}
+	sessionBlocker = blocker;
+	if (blocker && !blocker.isBlockingEnabled(session)) {
+		blocker.enableBlockingInSession(session);
+	}
+}
+
 
 // Log unhandled errors instead of terminating the app immediately, so a
 // recoverable main-process error does not discard the current session.
