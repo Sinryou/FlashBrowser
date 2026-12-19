@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Linux build uses the application icon.
 - Repository metadata (homepage, author) now belongs to this fork instead of upstream; the funding link to upstream was removed.
 - The user agent override for DarkOrbit and WhatsApp, inherited from upstream, was removed, as was the lookup of 32-bit plugins for which the repository ships no file.
+- The source is organized by process: `src/main/` (main process), `src/preload/`, `src/renderer/` (the browser UI, its logic in `lib/` and its styles in `styles/`) and `src/shared/`; the application icons are in `resources/`. The entry point is `src/main/index.js`.
+- The main process and the script of the browser UI, which used to be inline in `browser.html`, are each split into modules of one responsibility each; the stylesheet became `theme.css`, `browser.css` and `settings.css`. The layout of the UI is the same as before.
+- IPC channel names and some ids follow one naming scheme and say what they do (`clear-cache`, `toggle-fullscreen`, `save-swf`, …).
+- All text files use LF line endings; `.gitattributes` and `.editorconfig` were added.
+
+### Removed
+
+- Dead code: an IPC channel and a listener that nothing used, leftover toolbar and settings code, an unused settings store, 24 unused icons, and style rules that matched no element.
 
 ### Fixed
 

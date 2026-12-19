@@ -86,6 +86,36 @@ npm run start
 
 `npm install` 不需要额外的参数。如果 npm 输出 `EBADENGINE` / “Unsupported engine” 警告，说明你的 Node.js 版本超出了上述范围。
 
+### 目录结构
+
+```
+src/
+├── main/                  主进程
+│   ├── index.js                 启动顺序，以及把下面各模块装配起来
+│   ├── browser-window.js        窗口的创建、状态保存与全屏
+│   ├── preferences.js           偏好设置与收藏的读写、变更事件
+│   ├── ipc.js                   界面与主进程之间的全部 IPC
+│   ├── web-request.js           请求处理：记录页面里的 SWF（供“保存 SWF”）与回退 CSP
+│   ├── adblock.js               广告拦截引擎的加载与开关
+│   ├── menu.js                  应用菜单与页面右键菜单
+│   ├── shortcuts.js             键盘快捷键
+│   ├── flash-plugin.js          Flash 插件的路径与运行参数
+│   ├── flashversion.js          从插件文件读取版本号
+│   └── store.js                 用户数据目录里 JSON 文件的读写
+├── preload/               注入到每个网页的兼容脚本 flash-compat.js
+├── renderer/              浏览器界面
+│   ├── browser.html             界面的标记
+│   ├── startpage.html           起始页
+│   ├── lib/                     界面逻辑：index.js 是入口，其余模块各管一块功能
+│   ├── styles/                  theme.css 主题变量、browser.css 界面框架、settings.css 设置页
+│   └── assets/icons/            界面图标
+└── shared/                主进程与界面共用的本地化词典 locales.js
+flashver/                 随应用打包的 Flash Player 插件
+resources/                应用图标
+```
+
+界面页面开启了 Node.js 集成，`lib/` 下的模块用 `require` 直接加载。模块被加载时不做任何事，一律由 `index.js` 按顺序初始化。
+
 ### Flash Player 插件文件
 
 `flashver/` 目录带有随应用打包的 Flash Player 插件，只有 64 位版本：
