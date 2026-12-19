@@ -5,9 +5,9 @@ const path = require('path');
 // the Windows DLLs bundled with the v0.81 installers, and the Linux and macOS
 // plugins that are in this repository. They are not the same on every platform.
 const SHIPPED_VERSION = {
-  win32: '34.0.0.330',
-  linux: '32.0.0.465',
-  darwin: '32.0.0.303'
+  win32: '34.0.0.376',
+  linux: '34.0.0.137',
+  darwin: '34.0.0.376'
 };
 
 // Flash versions always have four numeric parts. The Windows version resource
