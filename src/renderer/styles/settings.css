@@ -4,7 +4,7 @@
 #overlay {
   position: fixed;
   display: none;
-  top: calc(67px + var(--bookmarks-bar-offset, 0px));
+  top: calc(64px + var(--bookmarks-bar-offset, 0px));
   left: 0;
   right: 0;
   bottom: 0;
