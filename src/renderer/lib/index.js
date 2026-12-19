@@ -95,10 +95,17 @@ ipcRenderer.on('open-file', (event, url) => {
 
 // Runs after the tabs have actually changed: the callbacks of electron-navigation
 // run before a closed tab is removed, so they cannot be used to read the active tab.
-new MutationObserver(() => {
+// A tab switch mutates several elements in one frame, so coalesce the updates.
+let tabUiFrame = null;
+function syncTabUi() {
+  tabUiFrame = null;
   bookmarks.syncFavoriteButton();
   toolbar.syncMuteButton();
   find.destroyIfDetached();
+}
+new MutationObserver(() => {
+  if (tabUiFrame !== null) return;
+  tabUiFrame = requestAnimationFrame(syncTabUi);
 }).observe(document.getElementById('nav-body-views'), {
   subtree: true,
   childList: true,

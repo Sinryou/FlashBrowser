@@ -18,6 +18,7 @@ let favoriteDialogMode = 'add';
 // Tracks the full URL behind an inline autocomplete suggestion so pressing
 // Enter preserves https:// or file:/// instead of falling back to http://.
 let activeCompletion = null;
+let lastFavoriteButtonState = null;
 
 function init() {
   bookmarksBar = document.getElementById('bookmarks-bar');
@@ -126,13 +127,16 @@ function getCurrentFavoriteUrl() {
 function syncFavoriteButton() {
   const url = getCurrentFavoriteUrl();
   const isFavorite = !!url && state.favorites.includes(url);
+  const title = url
+    ? t(isFavorite ? 'toolbar.unfavorite' : 'toolbar.favorite')
+    : t('toolbar.favorite');
+  const stateKey = `${url || ''}\n${isFavorite ? '1' : '0'}\n${title}`;
+  if (lastFavoriteButtonState === stateKey) return;
+  lastFavoriteButtonState = stateKey;
   favoriteButton.disabled = !url;
   favoriteButton.classList.toggle('active', isFavorite);
   favoriteButton.setAttribute('aria-pressed', String(isFavorite));
   favoriteButton.innerHTML = isFavorite ? ICONS.favorite : ICONS.favoriteOutline;
-  const title = url
-    ? t(isFavorite ? 'toolbar.unfavorite' : 'toolbar.favorite')
-    : t('toolbar.favorite');
   favoriteButton.title = title;
   favoriteButton.setAttribute('aria-label', title);
 }
