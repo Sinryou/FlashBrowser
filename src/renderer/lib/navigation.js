@@ -108,6 +108,10 @@ function init(nextHooks) {
   // Every address is already validated and serialized by resolveAddress(), so
   // bypass electron-navigation's ReDoS-prone url-regex check.
   tabView._purifyUrl = url => url;
+  // "clean" favicon mode makes electron-navigation load each page's favicon in
+  // the UI page (through color.js) to pick a tab color. Keep the inline SVG
+  // icon and avoid loading arbitrary remote images in the privileged UI.
+  tabView._setTabColor = () => { };
 
   // Failed webview loads also reject Electron's internal guest-view
   // promise. The did-fail-load handler above already shows the error page.
