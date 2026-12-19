@@ -872,6 +872,27 @@ app.on('ready',   () => {
 		if (!mainWindow || mainWindow.isDestroyed()) {
 			return;
 		}
+		// Restarting closes every tab, so the action is confirmed first. Both the
+		// settings button and the Ctrl+Shift+F10 shortcut end up here.
+		let confirmed = false;
+		try {
+			const { response } = await dialog.showMessageBox(mainWindow, {
+				type: 'question',
+				buttons: [t('dialog.cancel'), t('dialog.clearCacheConfirm')],
+				defaultId: 1,
+				cancelId: 0,
+				noLink: true,
+				message: t('dialog.clearCacheTitle'),
+				detail: t('dialog.clearCacheDetail')
+			});
+			confirmed = response === 1;
+		} catch (error) {
+			console.error('Failed to ask for confirmation:', error);
+			return;
+		}
+		if (!confirmed) {
+			return;
+		}
 		try {
 			await mainWindow.webContents.session.clearCache();
 		} catch (error) {
@@ -886,7 +907,8 @@ app.on('ready',   () => {
 		if (!input || input.type !== 'keyDown') return;
 
 		const key = input.key || '';
-		const lowerKey = key.length === 1 ? key.toLowerCase() : key;
+		// Compared in lower case: single characters, but also key names such as "F10".
+		const lowerKey = key.toLowerCase();
 		const mod = input.control || input.meta;
 		const shift = input.shift;
 		const alt = input.alt;
