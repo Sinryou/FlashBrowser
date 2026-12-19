@@ -1,0 +1,92 @@
+/* The colors of the dark theme and of the light theme that html.theme-light selects.
+   The other stylesheets read every color through these variables. */
+
+:root {
+  color-scheme: dark;
+  --chrome-bg: #202124;
+  --chrome-toolbar: #35363a;
+  --chrome-border-bottom: #282828;
+  --chrome-tab-active: #35363a;
+  --chrome-tab-hover: #292a2d;
+  --chrome-icon: #f1f3f4;
+  --chrome-icon-hover-bg: #454648;
+  --chrome-divider: #505155;
+  --chrome-button-color: #f1f3f4;
+  --chrome-url-bg: #202124;
+  --chrome-url-text: #fcfcfc;
+  --chrome-url-focus: #285c82;
+  --chrome-tab-title: #f1f3f4;
+  --window-btn-hover: rgba(255, 255, 255, 0.1);
+  --window-btn-active: rgba(255, 255, 255, 0.2);
+  --bg: #202124;
+  --surface: #292a2d;
+  --surface-border: #35363a;
+  --border: #3c4043;
+  --border-strong: #5f6368;
+  --divider: #3c4043;
+  --text: #e8eaed;
+  --text-muted: #9aa0a6;
+  --hover: #3c4043;
+  --hover-strong: #4a4d51;
+  --accent: #8ab4f8;
+  --accent-contrast: #202124;
+  --accent-soft: rgba(138, 180, 248, 0.14);
+  --accent-soft-light: rgba(138, 180, 248, 0.08);
+  --accent-soft-strong: rgba(138, 180, 248, 0.16);
+  --danger: #f28b82;
+  --danger-soft: rgba(242, 139, 130, 0.1);
+  --danger-soft-hover: rgba(242, 139, 130, 0.12);
+  --switch-track: #5f6368;
+  --switch-knob: #bdc1c6;
+  --switch-knob-on: #202124;
+  --scrollbar-thumb: #5f6368;
+  --scrollbar-thumb-hover: #80868b;
+  --window-icon-filter: none;
+  --toast-bg: rgba(60, 64, 67, 0.88);
+  --toast-border: rgba(255, 255, 255, 0.12);
+}
+
+html.theme-light {
+  color-scheme: light;
+  --chrome-bg: #dee1e6;
+  --chrome-toolbar: #ffffff;
+  --chrome-border-bottom: #c4c7c5;
+  --chrome-tab-active: #ffffff;
+  --chrome-tab-hover: #cfd3d8;
+  --chrome-icon: #5f6368;
+  --chrome-icon-hover-bg: #e8eaed;
+  --chrome-divider: #bdc1c6;
+  --chrome-button-color: #5f6368;
+  --chrome-url-bg: #f1f3f4;
+  --chrome-url-text: #202124;
+  --chrome-url-focus: #1a73e8;
+  --chrome-tab-title: #202124;
+  --window-btn-hover: rgba(0, 0, 0, 0.06);
+  --window-btn-active: rgba(0, 0, 0, 0.12);
+  --bg: #f8f9fa;
+  --surface: #ffffff;
+  --surface-border: #dadce0;
+  --border: #dadce0;
+  --border-strong: #bdc1c6;
+  --divider: #dadce0;
+  --text: #202124;
+  --text-muted: #5f6368;
+  --hover: #f1f3f4;
+  --hover-strong: #e8eaed;
+  --accent: #1a73e8;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(26, 115, 232, 0.12);
+  --accent-soft-light: rgba(26, 115, 232, 0.06);
+  --accent-soft-strong: rgba(26, 115, 232, 0.18);
+  --danger: #d93025;
+  --danger-soft: rgba(217, 48, 37, 0.08);
+  --danger-soft-hover: rgba(217, 48, 37, 0.1);
+  --switch-track: #bdc1c6;
+  --switch-knob: #ffffff;
+  --switch-knob-on: #ffffff;
+  --scrollbar-thumb: #bdc1c6;
+  --scrollbar-thumb-hover: #9aa0a6;
+  --window-icon-filter: invert(1);
+  --toast-bg: rgba(32, 33, 36, 0.82);
+  --toast-border: rgba(255, 255, 255, 0.08);
+}
