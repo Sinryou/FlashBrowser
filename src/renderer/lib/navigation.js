@@ -53,6 +53,7 @@ function init(nextHooks) {
       // that electron-navigation builds from the returned URL.
       const address = resolveAddress(url);
       if (!address) return null;
+      hooks.newTabOpened();
       // Use the main-process context menu; the one bundled with
       // electron-navigation is incompatible with Electron 11.
       options.contextMenu = false;
@@ -96,7 +97,9 @@ function init(nextHooks) {
   const changeTab = tabView.changeTab.bind(tabView);
   tabView.changeTab = (input, id) => {
     const address = resolveAddress(input);
-    if (address) changeTab(address, id);
+    if (!address) return;
+    hooks.addressNavigated();
+    changeTab(address, id);
   };
   // electron-navigation's did-fail-load handler calls this method, which
   // does not exist on the Navigation instance. Suppress it and render a
