@@ -7,9 +7,8 @@ export default [
     ignores: [
       'node_modules/**',
       'release/**',
-      'release_/**',
       'flashver/**',
-      'icons/**'
+      'src/renderer/assets/**'
     ]
   },
   js.configs.recommended,
@@ -24,7 +23,7 @@ export default [
     }
   },
   {
-    files: ['preload.js'],
+    files: ['src/preload/*.js'],
     languageOptions: {
       globals: {
         ...globals.browser
