@@ -147,7 +147,11 @@ const MESSAGES = {
 		},
 		dialog: {
 			noSwfFound: 'No SWF file was found in the current tab.',
-			ok: 'OK'
+			ok: 'OK',
+			clearCacheTitle: 'Clear cache and restart?',
+			clearCacheDetail: 'The cache will be cleared and Flash Browser will restart. Open tabs will be closed.',
+			clearCacheConfirm: 'Clear and restart',
+			cancel: 'Cancel'
 		}
 	},
 	'zh-CN': {
@@ -291,7 +295,11 @@ const MESSAGES = {
 		},
 		dialog: {
 			noSwfFound: '当前标签页中未找到 SWF 文件。',
-			ok: '确定'
+			ok: '确定',
+			clearCacheTitle: '清除缓存并重启？',
+			clearCacheDetail: '将清除缓存并重新启动 Flash Browser，所有打开的标签页都会被关闭。',
+			clearCacheConfirm: '清除并重启',
+			cancel: '取消'
 		}
 	}
 };
