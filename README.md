@@ -118,11 +118,11 @@ resources/                应用图标
 
 ### Flash Player 插件文件
 
-`flashver/` 目录带有随应用打包的 Flash Player 插件，只有 64 位版本：
+`flashver/` 目录带有随应用打包的 Flash Player 插件，只有 64 位版本，均使用 [FlashPatch](https://github.com/darktohka/FlashPatch) 的补丁绕过禁用：
 
-- **Windows (x64)**：`flashver/pepflashplayer.dll`（34.0.0.330）
-- **Linux (x64)**：`flashver/libpepflashplayer.so`（32.0.0.465，使用 [FlashPatch](https://github.com/darktohka/FlashPatch) 的补丁绕过停服后的禁用开关）
-- **macOS**：`flashver/PepperFlashPlayer.plugin`（32.0.0.303）
+- **Windows (x64)**：`flashver/pepflashplayer.dll`（34.0.0.376）
+- **Linux (x64)**：`flashver/libpepflashplayer.so`（34.0.0.137）
+- **macOS**：`flashver/PepperFlashPlayer.plugin`（34.0.0.376）
 
 浏览器向网页报告的版本号在启动时从插件文件中读取（`flashversion.js`）。
 
