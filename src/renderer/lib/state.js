@@ -36,7 +36,7 @@ function normalizePreferences(preferences) {
   const language = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
   const aliases = preferences.favoriteAliases;
   return {
-    favorites: Array.isArray(preferences.favorites) ? preferences.favorites : [],
+    favorites: Array.isArray(preferences.favorites) ? preferences.favorites.filter(isAllowedAddress) : [],
     favoriteAliases: aliases && typeof aliases === 'object' && !Array.isArray(aliases) ? aliases : {},
     showBookmarksBar: preferences.showBookmarksBar !== false,
     language,

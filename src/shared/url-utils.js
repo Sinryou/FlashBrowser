@@ -22,8 +22,22 @@ const FILE_EXTENSIONS = new Set((
   'js json html htm css txt md py ts tsx jsx java c cpp h sh zip rar 7z png jpg jpeg gif svg pdf doc docx xls xlsx mp3 mp4 exe dmg iso apk'
 ).split(/\s+/));
 
+// Validates that value is a well-formed http(s) or file URL that can actually
+// be opened; a matching protocol prefix alone is not enough ("http://" or
+// "https://exa mple.com" must be rejected just like resolveAddress does).
 function isAllowedAddress(value) {
-  return typeof value === 'string' && ADDRESS_PROTOCOL.test(value.trim());
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  if (!ADDRESS_PROTOCOL.test(text)) return false;
+  try {
+    const url = new URL(text);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      return !!url.hostname;
+    }
+    return url.protocol === 'file:';
+  } catch (error) {
+    return false;
+  }
 }
 
 function normalizeSearchEngine(value) {
