@@ -21,12 +21,50 @@ const swfByWebContents = new Map();
 function isSwfUrl(url) {
 	return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
 }
+
+function getContentLength(details) {
+    const headers = details.responseHeaders || {};
+    const name = Object.keys(headers).find(key => key.toLowerCase() === 'content-length');
+    if (!name) return -1;
+    const value = Array.isArray(headers[name]) ? headers[name][0] : headers[name];
+    const length = parseInt(value, 10);
+    return Number.isFinite(length) ? length : -1;
+}
+
+function outranksSwf(candidate, current) {
+    if (candidate.isMainFrame !== current.isMainFrame) {
+        return candidate.isMainFrame;
+    }
+    if (candidate.isMainFrame) {
+        // A redirect chain: the last request is the document that gets shown.
+        return true;
+    }
+    // The size is only known once the response headers have arrived.
+    if (candidate.size < 0) return current.size < 0;
+    if (current.size < 0) return true;
+    return candidate.size > current.size;
+}
+
+// Remembers the SWF that "Save SWF" downloads for a tab. When the tab shows an SWF
+// directly, that document wins; otherwise the largest SWF the page loaded is kept,
+// so that preloaders and ad banners do not replace the game. The request made by
+// the download itself carries the same URL, so it only refreshes the size.
 function recordSwf(details) {
-	if (!details || !details.url) return;
-	if (!/^(https?:|file:)/i.test(details.url)) return;
-	if (typeof details.webContentsId === 'number') {
-		swfByWebContents.set(details.webContentsId, details.url);
-	}
+    if (!details || typeof details.webContentsId !== 'number') return;
+    if (!/^(https?:|file:)/i.test(details.url || '')) return;
+    const id = details.webContentsId;
+    const isMainFrame = details.resourceType === 'mainFrame';
+    const size = getContentLength(details);
+    const current = swfByWebContents.get(id);
+    if (current && current.url === details.url) {
+        if (size >= 0) {
+            current.size = size;
+        }
+        return;
+    }
+    if (!current || outranksSwf({ url: details.url, isMainFrame, size }, current)) {
+        swfByWebContents.set(id, { url: details.url, isMainFrame, size });
+    }
 }
 const {download} = require('electron-dl');
 const contextMenuOptions = {
@@ -536,6 +574,12 @@ app.on('ready',   () => {
             window: contents
         });
         contents.on('before-input-event', handleBeforeInput);
+        // A new document in the tab means the SWFs of the previous page are gone.
+        contents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+            if (isMainFrame && !isInPlace) {
+                swfByWebContents.delete(contents.id);
+            }
+        });
         contents.once('destroyed', () => {
             disposeContextMenu();
             swfByWebContents.delete(contents.id);
@@ -771,8 +815,8 @@ app.on('ready',   () => {
 	ipcMain.on('download-button', async (event, info = {}) => {
 		const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
 		const activeUrl = info && typeof info.url === 'string' ? info.url : null;
-		const recordedUrl = webContentsId !== null ? swfByWebContents.get(webContentsId) : null;
-		const url = recordedUrl || (activeUrl && isSwfUrl(activeUrl) ? activeUrl : null);
+		const recorded = webContentsId !== null ? swfByWebContents.get(webContentsId) : null;
+		const url = (recorded && recorded.url) || (activeUrl && isSwfUrl(activeUrl) ? activeUrl : null);
 		if (!url || !/^(https?:|file:)/i.test(url)) {
 			console.warn('No SWF URL found for the current tab');
 			if (mainWindow && !mainWindow.isDestroyed()) {
