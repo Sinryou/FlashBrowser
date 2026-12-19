@@ -301,8 +301,14 @@ class Preferences extends EventEmitter {
     return this.store.get('windowBounds') || {};
   }
 
-  saveWindowBounds(bounds) {
-    this.store.set('windowBounds', bounds);
+  // Window bounds change continuously while the window is moved or resized, so
+  // those updates are deferred unless this is the final flush on close.
+  saveWindowBounds(bounds, immediate = false) {
+    if (immediate) {
+      this.store.set('windowBounds', bounds);
+    } else {
+      this.store.setDeferred('windowBounds', bounds);
+    }
   }
 
   // ---- Texts ----

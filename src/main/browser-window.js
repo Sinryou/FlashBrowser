@@ -223,9 +223,18 @@ function loadBrowserUi() {
 // The size, position and state of the window are stored for the next start. The
 // size and position are only taken while the window is normal: a maximized or
 // full screen window still remembers the bounds it had before.
+function sameBounds(a, b) {
+  return a.width === b.width &&
+    a.height === b.height &&
+    !!a.max === !!b.max &&
+    !!a.fullscreen === !!b.fullscreen &&
+    a.x === b.x &&
+    a.y === b.y;
+}
+
 function trackWindowBounds(window) {
   let saveTimer = null;
-  function saveWindowBounds() {
+  function saveWindowBounds(immediate) {
     if (window.isDestroyed()) return;
     const maximized = window.isMaximized();
     const fullscreen = window.isFullScreen();
@@ -249,13 +258,18 @@ function trackWindowBounds(window) {
       nextBounds.x = x;
       nextBounds.y = y;
     }
-    preferences.saveWindowBounds(nextBounds);
+    // Skip no-op events; on close always write synchronously so a pending
+    // deferred save can never be lost when the app exits.
+    if (!immediate && sameBounds(stored, nextBounds)) {
+      return;
+    }
+    preferences.saveWindowBounds(nextBounds, immediate);
   }
   function scheduleSaveWindowBounds() {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      saveWindowBounds();
+      saveWindowBounds(false);
     }, 250);
   }
   function flushSave() {
@@ -263,7 +277,7 @@ function trackWindowBounds(window) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    saveWindowBounds();
+    saveWindowBounds(true);
   }
   flushWindowBoundsFn = flushSave;
   window.on('resize', scheduleSaveWindowBounds);
