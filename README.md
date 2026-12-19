@@ -109,7 +109,7 @@ src/
 │   ├── lib/                     界面逻辑：index.js 是入口，其余模块各管一块功能
 │   ├── styles/                  theme.css 主题变量、browser.css 界面框架、settings.css 设置页
 │   └── assets/icons/            界面图标
-└── shared/                主进程与界面共用的本地化词典 locales.js
+└── shared/                共用模块：本地化词典 locales.js、URL 工具 url-utils.js
 flashver/                 随应用打包的 Flash Player 插件
 resources/                应用图标
 ```

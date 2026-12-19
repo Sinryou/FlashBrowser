@@ -143,7 +143,9 @@
     </label>
     <div class="engines"></div>
   </form>
+  <script src="../shared/url-utils.js"></script>
   <script>
+    const URL_UTILS = window.FlashBrowserUrlUtils;
     const MESSAGES = {
       en: {
         title: 'New Tab',
@@ -158,7 +160,7 @@
     };
     function resolveLocale() {
       const fromQuery = new URLSearchParams(location.search).get('lang');
-      if (fromQuery && MESSAGES[fromQuery]) return fromQuery;
+      if (fromQuery && Object.prototype.hasOwnProperty.call(MESSAGES, fromQuery)) return fromQuery;
       const system = String(navigator.language || '').toLowerCase();
       return system.startsWith('zh') ? 'zh-CN' : 'en';
     }
@@ -170,13 +172,12 @@
     const input = document.querySelector('input');
     input.placeholder = TEXT.placeholder;
 
-    // The first one is the default. Mirrors src/shared/url-utils.js because the
-    // start page runs in a guest <webview> without Node.js integration.
-    const ENGINES = [
-      { id: 'google', name: TEXT.engines.google, search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
-      { id: 'baidu', name: TEXT.engines.baidu, search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
-      { id: 'bing', name: TEXT.engines.bing, search: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q) }
-    ];
+    // Engine ids and search URLs come from the shared URL helpers, so the start
+    // page and the address bar cannot drift apart.
+    const ENGINES = URL_UTILS.SEARCH_ENGINE_IDS.map(id => ({
+      id,
+      name: TEXT.engines[id] || id
+    }));
     const STORAGE_KEY = 'searchEngine';
 
     let engine = ENGINES[0];
@@ -220,52 +221,20 @@
     }
     showSelection();
 
-    const COMMON_TLDS = new Set((
-      'com net org edu gov mil int info biz name pro aero coop museum travel jobs mobi cat tel asia post xxx ' +
-      'io ai co app dev tech online site xyz top club shop store games game cloud run life world space website live link fun icu vip work today news blog ' +
-      'cn uk us ca au de fr jp kr ru in br it es nl se no fi dk ch at be cz pl pt gr tr ua by kz ir mx ar cl za sg hk tw mo id th vn ph my nz ie il sa ae eg ng ke pk bd lk np ' +
-      'tv me cc ws su gg ly to im fm am'
-    ).split(/\s+/));
-    const FILE_EXTENSIONS = new Set((
-      'js json html htm css txt md py ts tsx jsx java c cpp h sh zip rar 7z png jpg jpeg gif svg pdf doc docx xls xlsx mp3 mp4 exe dmg iso apk'
-    ).split(/\s+/));
-
-    function isLikelyUrl(text) {
-      if (/\s/.test(text)) return false;
-      if (/^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/\S*)?$/i.test(text)) return true;
-      if (/^\[[0-9a-f:.]+\](:\d+)?(\/\S*)?$/i.test(text)) return true;
-      if (!text.includes('.')) return false;
-      let url;
-      try {
-        url = new URL('http://' + text);
-      } catch (error) {
-        return false;
-      }
-      if (!url.hostname || !url.hostname.includes('.')) return false;
-      const rawHost = text.split(/[/?#]/)[0].replace(/:\d+$/, '');
-      if (/[^\u0020-\u007E]/.test(rawHost)) return true;
-      const labels = url.hostname.toLowerCase().split('.');
-      const tld = labels[labels.length - 1];
-      if (!/^[a-z]{2,63}$/.test(tld) && !/^xn--[a-z0-9-]+$/i.test(tld)) return false;
-      if (FILE_EXTENSIONS.has(tld)) return false;
-      if (COMMON_TLDS.has(tld) || tld.startsWith('xn--')) return true;
-      // Treat unknown 3+ letter suffixes as domains, but ambiguous two-letter
-      // suffix pairs such as "node.js" should remain search terms.
-      return tld.length >= 3;
-    }
-
     // Opens a URL as typed, anything else goes to the search engine.
     // Bare host names get http:// because many Flash sites have no https.
     function toUrl(text) {
-      if (/^(https?|file):\/\//i.test(text)) return text;
-      if (isLikelyUrl(text)) return 'http://' + text;
-      return engine.search(text);
+      if (/^(https?|file):\/\//i.test(text)) return URL_UTILS.resolveAddress(text, engine.id);
+      if (URL_UTILS.isLikelyUrl(text)) return 'http://' + text;
+      return URL_UTILS.getSearchUrl(text, engine.id);
     }
 
     document.querySelector('form').onsubmit = event => {
       event.preventDefault();
       const text = input.value.trim();
-      if (text) location.href = toUrl(text);
+      if (!text) return;
+      const url = toUrl(text);
+      if (url) location.href = url;
     };
 
     input.focus();
