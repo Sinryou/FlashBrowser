@@ -5,7 +5,7 @@
   "homepage": "https://github.com/Sinryou/FlashBrowser",
   "author": "Sinryou",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
     "lint": "eslint .",
@@ -50,17 +50,9 @@
   "build": {
     "appId": "pm.flash.browser",
     "files": [
-      "index.js",
-      "browser.html",
-      "startpage.html",
-      "store.js",
-      "flashversion.js",
-      "preload.js",
-      "locales.js",
+      "src/**/*",
       "package.json",
       "LICENSE",
-      "themes/**/*",
-      "icons/**/*",
       "!node_modules/electron{,/**/*}",
       "!node_modules/@types{,/**/*}",
       "!node_modules/**/*.map",
@@ -97,7 +89,7 @@
       ],
       "category": "Network",
       "executableName": "FlashBrowser",
-      "icon": "icon.png",
+      "icon": "resources/icon.png",
       "extraResources": [
         {
           "from": "flashver",
@@ -109,6 +101,7 @@
       ]
     },
     "mac": {
+      "icon": "resources/icon.icns",
       "extraResources": [
         {
           "from": "flashver/PepperFlashPlayer.plugin",
@@ -127,6 +120,7 @@
       }
     ],
     "win": {
+      "icon": "resources/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -146,8 +140,8 @@
       ]
     },
     "nsis": {
-      "installerIcon": "icon.ico",
-      "uninstallerIcon": "icon.ico",
+      "installerIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico",
       "uninstallDisplayName": "Flash Browser",
       "oneClick": true,
       "perMachine": false,

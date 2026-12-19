@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <title>Flash Browser</title>
-  <link rel="stylesheet" href="themes/chrome-like.css">
+  <link rel="stylesheet" href="styles/chrome-like.css">
 </head>
 
 <body>
@@ -193,22 +193,22 @@
   <div id="window-controls">
     <div class="button" id="min-button" title="Minimize" data-i18n-title="window.minimize">
       <img class="icon"
-        srcset="icons/min-w-10.png 1x, icons/min-w-12.png 1.25x, icons/min-w-15.png 1.5x, icons/min-w-15.png 1.75x, icons/min-w-20.png 2x, icons/min-w-20.png 2.25x, icons/min-w-24.png 2.5x, icons/min-w-30.png 3x, icons/min-w-30.png 3.5x"
+        srcset="assets/icons/min-w-10.png 1x, assets/icons/min-w-12.png 1.25x, assets/icons/min-w-15.png 1.5x, assets/icons/min-w-15.png 1.75x, assets/icons/min-w-20.png 2x, assets/icons/min-w-20.png 2.25x, assets/icons/min-w-24.png 2.5x, assets/icons/min-w-30.png 3x, assets/icons/min-w-30.png 3.5x"
         draggable="false" />
     </div>
     <div class="button" id="max-button" title="Maximize" data-i18n-title="window.maximize">
       <img class="icon"
-        srcset="icons/max-w-10.png 1x, icons/max-w-12.png 1.25x, icons/max-w-15.png 1.5x, icons/max-w-15.png 1.75x, icons/max-w-20.png 2x, icons/max-w-20.png 2.25x, icons/max-w-24.png 2.5x, icons/max-w-30.png 3x, icons/max-w-30.png 3.5x"
+        srcset="assets/icons/max-w-10.png 1x, assets/icons/max-w-12.png 1.25x, assets/icons/max-w-15.png 1.5x, assets/icons/max-w-15.png 1.75x, assets/icons/max-w-20.png 2x, assets/icons/max-w-20.png 2.25x, assets/icons/max-w-24.png 2.5x, assets/icons/max-w-30.png 3x, assets/icons/max-w-30.png 3.5x"
         draggable="false" />
     </div>
     <div class="button" id="restore-button" title="Restore" data-i18n-title="window.restore">
       <img class="icon"
-        srcset="icons/restore-w-10.png 1x, icons/restore-w-12.png 1.25x, icons/restore-w-15.png 1.5x, icons/restore-w-15.png 1.75x, icons/restore-w-20.png 2x, icons/restore-w-20.png 2.25x, icons/restore-w-24.png 2.5x, icons/restore-w-30.png 3x, icons/restore-w-30.png 3.5x"
+        srcset="assets/icons/restore-w-10.png 1x, assets/icons/restore-w-12.png 1.25x, assets/icons/restore-w-15.png 1.5x, assets/icons/restore-w-15.png 1.75x, assets/icons/restore-w-20.png 2x, assets/icons/restore-w-20.png 2.25x, assets/icons/restore-w-24.png 2.5x, assets/icons/restore-w-30.png 3x, assets/icons/restore-w-30.png 3.5x"
         draggable="false" />
     </div>
     <div class="button" id="close-button" title="Close" data-i18n-title="window.close">
       <img class="icon"
-        srcset="icons/close-w-10.png 1x, icons/close-w-12.png 1.25x, icons/close-w-15.png 1.5x, icons/close-w-15.png 1.75x, icons/close-w-20.png 2x, icons/close-w-20.png 2.25x, icons/close-w-24.png 2.5x, icons/close-w-30.png 3x, icons/close-w-30.png 3.5x"
+        srcset="assets/icons/close-w-10.png 1x, assets/icons/close-w-12.png 1.25x, assets/icons/close-w-15.png 1.5x, assets/icons/close-w-15.png 1.75x, assets/icons/close-w-20.png 2x, assets/icons/close-w-20.png 2.25x, assets/icons/close-w-24.png 2.5x, assets/icons/close-w-30.png 3x, assets/icons/close-w-30.png 3.5x"
         draggable="false" />
     </div>
   </div>
@@ -224,7 +224,7 @@
 
   <script>
     const { ipcRenderer, remote } = require('electron');
-    const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('./locales.js');
+    const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('../shared/locales.js');
     // Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
     const START_PAGE_BASE = require('url').pathToFileURL(require('path').join(__dirname, 'startpage.html')).href;
     const isStartPage = url => typeof url === 'string' && (url === START_PAGE_BASE || url.startsWith(START_PAGE_BASE + '?') || url.startsWith(START_PAGE_BASE + '#'));

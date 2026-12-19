@@ -16,7 +16,7 @@ const {
   normalizeLanguagePreference,
   resolveLocale,
   createTranslator
-} = require('./locales.js');
+} = require('../shared/locales.js');
 const swfByWebContents = new Map();
 function isSwfUrl(url) {
   return typeof url === 'string' && /\.swf(?:[?#]|$)/i.test(url);
@@ -97,7 +97,7 @@ function toSwfUrl(input, cwd) {
 function findSwfArgument(argv, cwd) {
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
-    if (!arg || arg.startsWith('-') || arg === '.' || arg === __dirname) continue;
+    if (!arg || arg.startsWith('-') || arg === '.' || arg === path.join(__dirname, '..', '..')) continue;
     const swfUrl = toSwfUrl(arg, cwd);
     if (swfUrl) return swfUrl;
   }
@@ -158,8 +158,8 @@ if (!app.isPackaged) {
 // SECURITY NOTE: Load PPAPI Flash plugin with error handling
 if (pluginName) {
   try {
-    // 基础资源路径：开发环境用 __dirname，打包后用 process.resourcesPath
-    const baseResourcesPath = app.isPackaged ? process.resourcesPath : __dirname;
+    // 基础资源路径：开发环境用项目根目录，打包后用 process.resourcesPath
+    const baseResourcesPath = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..');
     const pluginPath = path.join(baseResourcesPath, pluginName);
     // 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
     // 各平台插件版本并不相同，所以从实际文件读取
@@ -671,7 +671,7 @@ app.on('ready', () => {
 
   // Inject the compatibility preload into every page loaded in this session
   // (including <webview> guests) before the page's own scripts run.
-  mainWindow.webContents.session.setPreloads([path.join(__dirname, 'preload.js')]);
+  mainWindow.webContents.session.setPreloads([path.join(__dirname, '..', 'preload', 'flash-compat.js')]);
 
   // Preferences are owned by the main process; the renderer reads them once at
   // startup and receives updates through the preferences-changed event.
@@ -736,7 +736,7 @@ app.on('ready', () => {
     moveFavorite(url, delta > 0 ? 1 : -1);
   });
 
-  mainWindow.loadURL(pathToFileURL(path.join(__dirname, 'browser.html')).href);
+  mainWindow.loadURL(pathToFileURL(path.join(__dirname, '..', 'renderer', 'browser.html')).href);
 
   // Request records for "Save SWF"; the sizes follow with the response headers.
   mainWindow.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['*://*/*'] }, (details, callback) => {
