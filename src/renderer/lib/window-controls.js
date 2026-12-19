@@ -37,18 +37,9 @@ function init() {
     appendWindowIcon('max-button', 'max');
     appendWindowIcon('restore-button', 'restore');
     appendWindowIcon('close-button', 'close');
-    const win = remote.getCurrentWindow();
-    document.getElementById('min-button').addEventListener('click', () => win.minimize());
-    document.getElementById('max-button').addEventListener('click', () => win.maximize());
-    document.getElementById('restore-button').addEventListener('click', () => win.unmaximize());
-    document.getElementById('close-button').addEventListener('click', () => win.close());
-    // The maximize button turns into a restore button while the window is maximized.
-    const syncMaximized = () => {
-      document.body.classList.toggle('maximized', win.isMaximized());
-    };
-    win.on('maximize', syncMaximized);
-    win.on('unmaximize', syncMaximized);
-    syncMaximized();
+    // electron-navigation already attaches click handlers for #window-controls
+    // and syncs body.maximized via win's maximize/unmaximize events, so do not
+    // bind duplicate listeners here.
   } else if (process.platform === 'darwin') {
     // Only macOS renders traffic-light window controls inside the tab strip area.
     document.body.classList.add('mac-platform');
