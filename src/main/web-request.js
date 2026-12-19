@@ -5,6 +5,9 @@ const MAX_SWFS_PER_TAB = 50;
 // Below this threshold a known-size SWF is likely a tiny tracker or shim rather
 // than the main game when another SWF on the page arrived without content-length.
 const MIN_LIKELY_MAIN_SWF_BYTES = 1024;
+// The request hooks only need web and local file URLs. Other schemes (devtools,
+// chrome-extension, blob, data) have no headers the app cares about.
+const REQUEST_URL_FILTERS = ['*://*/*', 'file:///*'];
 const swfByWebContents = new Map();
 let swfOrderCounter = 0;
 
@@ -162,7 +165,7 @@ function handleResponseHeaders(details, callback) {
 // whenever it changes what filters the session. getBlocker returns the blocker that
 // is currently filtering, or null.
 function installResponseHeadersHandler(session, getBlocker) {
-  session.webRequest.onHeadersReceived((details, callback) => {
+  session.webRequest.onHeadersReceived({ urls: REQUEST_URL_FILTERS }, (details, callback) => {
     const blocker = getBlocker();
     if (!blocker) {
       handleResponseHeaders(details, callback);
@@ -177,8 +180,10 @@ function installResponseHeadersHandler(session, getBlocker) {
 }
 
 // Request records for "Save SWF"; the sizes follow with the response headers.
+// Local file requests are included so a local HTML page embedding local SWFs
+// can still be saved.
 function trackSwfRequests(session) {
-  session.webRequest.onBeforeSendHeaders({ urls: ['*://*/*'] }, (details, callback) => {
+  session.webRequest.onBeforeSendHeaders({ urls: REQUEST_URL_FILTERS }, (details, callback) => {
     if (isSwfUrl(details.url || '')) {
       recordSwf(details, false);
     }
