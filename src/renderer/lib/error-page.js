@@ -1,4 +1,5 @@
 const { t, state } = require('./state.js');
+const { getSearchUrl } = require('../../shared/url-utils.js');
 
 // Shows the built-in error page in a webview whose main frame failed to load.
 function showLoadError(webview, event) {
@@ -16,7 +17,7 @@ function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
   const url = String(validatedURL || '');
   const payload = JSON.stringify({
     lang: state.currentLocale,
-    searchHref: 'https://www.google.com/search?q=' + encodeURIComponent(url),
+    searchHref: getSearchUrl(url, state.searchEngine),
     labels: {
       title: t('errorPage.title'),
       detail: t('errorPage.detail', { code, description }),

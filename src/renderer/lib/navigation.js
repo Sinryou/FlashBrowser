@@ -1,28 +1,12 @@
+const { ipcRenderer } = require('electron');
 const { state, t, getStartPageUrl, isStartPage } = require('./state.js');
+const { SEARCH_ENGINE_IDS, resolveAddress: resolveSharedAddress } = require('../../shared/url-utils.js');
 
 // electron-navigation inserts the address into its own <webview> markup without
 // escaping it, so every address is resolved here first: the result is always a
 // serialized http(s)/file URL, or null when the address must not be opened.
-const HOST_LIKE_ADDRESS = /^(?:localhost|\[[0-9a-f:.]+\]|(?:[a-z0-9-]+\.)+[a-z0-9-]+|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?:[/?#]\S*)?$/i;
-
 function resolveAddress(input) {
-  const text = typeof input === 'string' ? input.trim() : '';
-  if (!text) return null;
-  let candidate = text;
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) {
-    // Without a scheme a bare host gets http://, because many Flash sites have
-    // no https; anything else is a search term, encoded so that characters
-    // such as +, & or quotes survive the query string.
-    candidate = HOST_LIKE_ADDRESS.test(text) ? `http://${text}` : `https://www.google.com/search?q=${encodeURIComponent(text)}`;
-  }
-  if (!/^(?:https?|file):/i.test(candidate)) return null;
-  try {
-    const url = new URL(candidate).href;
-    // A double quote would end the src attribute in the generated markup.
-    return /["\s<>]/.test(url) ? null : url;
-  } catch (error) {
-    return null;
-  }
+  return resolveSharedAddress(input, state.searchEngine);
 }
 
 let tabView = null;
@@ -71,7 +55,12 @@ function init(nextHooks) {
         // moment the mute state of a new tab can be read.
         webview.addEventListener('dom-ready', () => hooks.webviewReady());
         webview.addEventListener('did-navigate', () => hooks.pageNavigated());
-        webview.addEventListener('did-navigate-in-page', () => hooks.pageNavigated());
+        webview.addEventListener('did-navigate-in-page', event => {
+          hooks.pageNavigated();
+          if (event && isStartPage(event.url)) {
+            syncSearchEngineFromStartPage(event.url);
+          }
+        });
         webview.addEventListener('did-fail-load', () => hooks.pageNavigated());
         webview.addEventListener('did-finish-load', () => hooks.pageNavigated());
         // Runs after electron-navigation's own handler for this event.
@@ -147,12 +136,38 @@ function openFileInNewTab(url) {
   tabView.newTab(url, /^file:\/\//i.test(url) ? { title: t('tabs.localFile') } : {});
 }
 
-// The start page gets its language and theme through the URL, so it has to be reloaded.
+function syncSearchEngineFromStartPage(url) {
+  try {
+    const parsed = new URL(url);
+    const engine = new URLSearchParams(parsed.hash.slice(1)).get('engine');
+    if (engine && SEARCH_ENGINE_IDS.includes(engine) && engine !== state.searchEngine) {
+      ipcRenderer.send('set-search-engine', engine);
+    }
+  } catch (error) {
+    // Ignore malformed start page URLs.
+  }
+}
+
+function startPageMatchesPreferences(url) {
+  try {
+    const parsed = new URL(url);
+    const effectiveEngine = new URLSearchParams(parsed.hash.slice(1)).get('engine') ||
+      parsed.searchParams.get('engine') ||
+      'google';
+    return parsed.searchParams.get('lang') === state.currentLocale &&
+      parsed.searchParams.get('theme') === state.themePreference &&
+      effectiveEngine === state.searchEngine;
+  } catch (error) {
+    return false;
+  }
+}
+
+// The start page gets its language, theme, and search engine through the URL.
 function reloadStartPages() {
   document.querySelectorAll('#nav-body-views .nav-views-view').forEach(webview => {
     try {
       const url = webview.getURL ? webview.getURL() : webview.src;
-      if (!isStartPage(url)) return;
+      if (!isStartPage(url) || startPageMatchesPreferences(url)) return;
       const nextUrl = getStartPageUrl(state.currentLocale);
       if (webview.loadURL) {
         const result = webview.loadURL(nextUrl);

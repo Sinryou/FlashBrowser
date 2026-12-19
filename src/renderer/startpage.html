@@ -170,7 +170,8 @@
     const input = document.querySelector('input');
     input.placeholder = TEXT.placeholder;
 
-    // The first one is the default. The choice is remembered in localStorage.
+    // The first one is the default. Mirrors src/shared/url-utils.js because the
+    // start page runs in a guest <webview> without Node.js integration.
     const ENGINES = [
       { id: 'google', name: TEXT.engines.google, search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
       { id: 'baidu', name: TEXT.engines.baidu, search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
@@ -179,10 +180,15 @@
     const STORAGE_KEY = 'searchEngine';
 
     let engine = ENGINES[0];
-    try {
-      engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
-    } catch (error) {
-      // storage not available: keep the default
+    const engineFromQuery = new URLSearchParams(location.search).get('engine');
+    if (engineFromQuery) {
+      engine = ENGINES.find(e => e.id === engineFromQuery) || engine;
+    } else {
+      try {
+        engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
+      } catch (error) {
+        // storage not available: keep the default
+      }
     }
 
     function showSelection() {
@@ -199,6 +205,13 @@
           localStorage.setItem(STORAGE_KEY, e.id);
         } catch (error) {
           // not remembered, works for this page only
+        }
+        try {
+          // Use the URL fragment so it works on file:// opaque origins and lets
+          // the host sync the choice back to preferences via did-navigate-in-page.
+          history.replaceState(null, '', '#engine=' + encodeURIComponent(e.id));
+        } catch (error) {
+          // Ignore if history API is unavailable.
         }
         showSelection();
         input.focus();

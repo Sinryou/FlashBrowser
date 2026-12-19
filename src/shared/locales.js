@@ -37,6 +37,11 @@ const MESSAGES = {
       themeDesc: 'Choose a light or dark appearance for the browser interface.',
       themeLight: 'Light',
       themeDark: 'Dark',
+      searchEngine: 'Search engine',
+      searchEngineDesc: 'Choose the default search engine for the start page, address bar, and error page.',
+      searchEngineGoogle: 'Google',
+      searchEngineBaidu: 'Baidu',
+      searchEngineBing: 'Bing',
       remove: 'Remove',
       noFavorites: 'No favorites saved yet'
     },
@@ -188,6 +193,11 @@ const MESSAGES = {
       themeDesc: '选择浏览器界面的亮色或暗色外观。',
       themeLight: '亮色',
       themeDark: '暗色',
+      searchEngine: '搜索引擎',
+      searchEngineDesc: '选择起始页、地址栏和错误页默认使用的搜索引擎。',
+      searchEngineGoogle: 'Google',
+      searchEngineBaidu: '百度',
+      searchEngineBing: '必应',
       remove: '移除',
       noFavorites: '暂无收藏'
     },
