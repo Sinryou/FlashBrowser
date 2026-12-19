@@ -50,6 +50,11 @@ export default [
       'no-unused-vars': ['error', {
         argsIgnorePattern: '^_',
         caughtErrors: 'none'
+      }],
+      'no-var': 'error',
+      'prefer-const': ['error', {
+        destructuring: 'all',
+        ignoreReadBeforeAssign: false
       }]
     }
   }

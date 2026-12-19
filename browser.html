@@ -8,8 +8,7 @@
 </head>
 
 <body>
-  <p id='topspacer'
-    style="color:grey;font-size:1px; height:28px; min-height:28px !important; -webkit-app-region: drag;"></p>
+  <p id="titlebar-spacer"></p>
   <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true">
     <div class="settings-shell">
       <header class="settings-header">
@@ -154,7 +153,7 @@
                   data-i18n="overlay.clearFavoritesAction">Clear all</button>
               </div>
               <div class="settings-divider"></div>
-              <div id="favoritesDiv"></div>
+              <div id="favorites-list"></div>
             </div>
           </section>
         </main>
@@ -224,25 +223,81 @@
   <div id="nav-body-views"></div>
 
   <script>
-    const { ipcRenderer } = require('electron');
+    const { ipcRenderer, remote } = require('electron');
     const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('./locales.js');
     // Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
     const START_PAGE_BASE = require('url').pathToFileURL(require('path').join(__dirname, 'startpage.html')).href;
     const isStartPage = url => typeof url === 'string' && (url === START_PAGE_BASE || url.startsWith(START_PAGE_BASE + '?') || url.startsWith(START_PAGE_BASE + '#'));
-    // The main process is the single source of truth for persisted preferences.
+    // A homepage or favorite may only point at a web page or a local file. The main
+    // process applies the same rule to what it stores.
+    const ADDRESS_PROTOCOL = /^(?:https?:\/\/|file:\/\/\/)/i;
+    const isAllowedAddress = value => typeof value === 'string' && ADDRESS_PROTOCOL.test(value.trim());
+
+    // Inline SVG icons keep the UI visible even when the system only has
+    // COLRv1 color emoji fonts, which Chromium 87 cannot render.
+    const ICONS = {
+      favorite: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
+      favoriteOutline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>',
+      globe: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>',
+      home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>',
+      zoomIn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>',
+      zoomOut: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg>',
+      saveSwf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>',
+      fullscreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>',
+      volumeOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
+      volumeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>',
+      settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>'
+    };
+
+    // Every icon string holds a single root <svg> element.
+    function createIcon(name, className) {
+      const container = document.createElement('div');
+      container.innerHTML = ICONS[name];
+      const svg = container.firstElementChild;
+      if (className) svg.setAttribute('class', className);
+      return svg;
+    }
+
+    // ---- Preferences and translations ----
+
+    // The main process is the single source of truth for persisted preferences:
+    // it sends a snapshot at startup and a new one after every change.
     const initialPreferences = ipcRenderer.sendSync('get-preferences') || {};
-    let favorites = Array.isArray(initialPreferences.favorites) ? initialPreferences.favorites : [];
-    let favoriteAliases = initialPreferences.favoriteAliases && typeof initialPreferences.favoriteAliases === 'object' && !Array.isArray(initialPreferences.favoriteAliases)
-      ? initialPreferences.favoriteAliases
-      : {};
-    let showBookmarksBar = initialPreferences.showBookmarksBar !== false;
+    let favorites = [];
+    let favoriteAliases = {};
+    let showBookmarksBar = true;
+    let languagePreference = 'auto';
+    let currentLocale = 'en';
+    let themePreference = 'dark';
     // Read once: the homepage only decides which page the first tab opens.
     const home = typeof initialPreferences.homepage === 'string' ? initialPreferences.homepage : null;
-    let languagePreference = LANGUAGE_PREFERENCES.includes(initialPreferences.language) ? initialPreferences.language : 'auto';
-    let currentLocale = typeof initialPreferences.locale === 'string'
-      ? initialPreferences.locale
-      : resolveLocale(languagePreference, navigator.language || '');
-    let themePreference = initialPreferences.theme === 'light' ? 'light' : 'dark';
+
+    function normalizePreferences(preferences) {
+      const language = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
+      const aliases = preferences.favoriteAliases;
+      return {
+        favorites: Array.isArray(preferences.favorites) ? preferences.favorites : [],
+        favoriteAliases: aliases && typeof aliases === 'object' && !Array.isArray(aliases) ? aliases : {},
+        showBookmarksBar: preferences.showBookmarksBar !== false,
+        language,
+        locale: typeof preferences.locale === 'string' ? preferences.locale : resolveLocale(language, navigator.language || ''),
+        theme: preferences.theme === 'light' ? 'light' : 'dark'
+      };
+    }
+
+    // Stores a preference snapshot and returns it in normalized form.
+    function applyPreferences(preferences) {
+      const normalized = normalizePreferences(preferences);
+      favorites = normalized.favorites;
+      favoriteAliases = normalized.favoriteAliases;
+      showBookmarksBar = normalized.showBookmarksBar;
+      return normalized;
+    }
+
+    const initial = applyPreferences(initialPreferences);
+    languagePreference = initial.language;
+    currentLocale = initial.locale;
+    themePreference = initial.theme;
     applyTheme();
     let translator = createTranslator(currentLocale);
     function t(key, vars) {
@@ -251,6 +306,22 @@
     function getStartPageUrl(locale) {
       return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || currentLocale)}&theme=${encodeURIComponent(themePreference)}`;
     }
+
+    // ---- Static elements ----
+
+    const settingsOverlay = document.getElementById('overlay');
+    const favoritesList = document.getElementById('favorites-list');
+    const bookmarksBar = document.getElementById('bookmarks-bar');
+    const bookmarkContextMenu = document.getElementById('bookmark-context-menu');
+    const languageSelect = document.getElementById('language-select');
+    const toastElement = document.getElementById('toast');
+
+    // ---- Tabs and address bar (electron-navigation) ----
+
+    const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
+    let findInPage = null;
+    let findInPageWebContentsId = null;
+
     // electron-navigation inserts the address into its own <webview> markup without
     // escaping it, so every address is resolved here first: the result is always a
     // serialized http(s)/file URL, or null when the address must not be opened.
@@ -274,13 +345,13 @@
         return null;
       }
     }
-    const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
-    let findInPage = null;
-    let findInPageWebContentsId = null;
-    const enav = new (require('electron-navigation'))({
+
+    // electron-navigation draws the tab strip and the webviews. The patches that
+    // follow its creation are needed because its last release predates Electron 11.
+    const tabView = new (require('electron-navigation'))({
       defaultFavicons: true,
       // The "+" button opens the start page instead of google.com
-      newTabParams: () => [getStartPageUrl(currentLocale), { icon: "clean" }],
+      newTabParams: () => [getStartPageUrl(currentLocale), { icon: 'clean' }],
       changeTabCallback: () => {
         syncFavoriteButton();
         if (findInPage) {
@@ -314,21 +385,21 @@
             if (!event || event.errorCode === -3 || event.isMainFrame === false) return;
             showLoadErrorInWebview(webview, event);
           });
-        }
+        };
         return { url: address, options };
       }
     });
     // The address bar hands the typed text to changeTab(), so it gets the same
     // address resolution; text that does not resolve leaves the tab untouched.
-    const changeTab = enav.changeTab.bind(enav);
-    enav.changeTab = (input, id) => {
+    const changeTab = tabView.changeTab.bind(tabView);
+    tabView.changeTab = (input, id) => {
       const address = resolveAddress(input);
       if (address) changeTab(address, id);
     };
     // electron-navigation's did-fail-load handler calls this method, which
     // does not exist on the Navigation instance. Suppress it and render a
     // safe error page from our own listener in postTabOpenCallback.
-    enav.executeJavaScript = () => { };
+    tabView.executeJavaScript = () => { };
 
     // Failed webview loads also reject Electron's internal guest-view
     // promise. The did-fail-load handler above already shows the error page.
@@ -341,6 +412,7 @@
         event.preventDefault();
       }
     });
+
     // electron-navigation writes the address of the current page into the address bar.
     // The start page is a local file, so show an empty address bar there.
     const addressBar = document.getElementById('nav-ctrls-url');
@@ -352,28 +424,57 @@
       }
     });
 
+    // A wrapper around the address bar gives the favorite button a place inside it.
     const addressBarWrapper = document.createElement('div');
     addressBarWrapper.className = 'address-bar';
     addressBar.parentNode.insertBefore(addressBarWrapper, addressBar);
     addressBarWrapper.appendChild(addressBar);
 
-    const FAVORITE_ICONS = {
-      filled: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
-      outline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>'
-    };
+    // ---- Browser chrome ----
+
+    const tabs = document.getElementById('nav-body-tabs');
+    const controlsBar = document.getElementById('nav-body-ctrls');
+    const windowControls = document.getElementById('window-controls');
+    const dragSpacer = document.getElementById('titlebar-spacer');
+
+    if (process.platform === 'win32') {
+      // The main process removes the native frame on Windows, so the window
+      // is controlled by the buttons in the page.
+      document.body.classList.add('win-platform');
+      const win = remote.getCurrentWindow();
+      document.getElementById('min-button').addEventListener('click', () => win.minimize());
+      document.getElementById('max-button').addEventListener('click', () => win.maximize());
+      document.getElementById('restore-button').addEventListener('click', () => win.unmaximize());
+      document.getElementById('close-button').addEventListener('click', () => win.close());
+      const syncMaximized = () => {
+        document.body.classList.toggle('maximized', win.isMaximized());
+      };
+      win.on('maximize', syncMaximized);
+      win.on('unmaximize', syncMaximized);
+      syncMaximized();
+    } else {
+      tabs.style.paddingLeft = '5rem';
+    }
+    dragSpacer.addEventListener('dblclick', handleDoubleClick);
+
+    // These are hidden while the window is in full screen. The display value is
+    // the one each element has when it is shown; it is read only now because
+    // electron-navigation's stylesheet sets it for the tab strip and the toolbar.
+    const fullscreenHiddenElements = [windowControls, tabs, controlsBar, dragSpacer]
+      .map(element => ({ element, display: getComputedStyle(element).display }));
+
+    // ---- Favorite button ----
 
     const favoriteButton = document.createElement('button');
     favoriteButton.type = 'button';
     favoriteButton.id = 'favorite-button';
     favoriteButton.className = 'address-favorite';
     favoriteButton.disabled = true;
-    favoriteButton.innerHTML = FAVORITE_ICONS.outline;
+    favoriteButton.innerHTML = ICONS.favoriteOutline;
     addressBarWrapper.appendChild(favoriteButton);
 
     function getCurrentFavoriteUrl() {
-      const isValidUrl = value => typeof value === 'string' &&
-        /^(https?:\/\/|file:\/\/\/)/i.test(value.trim()) &&
-        !isStartPage(value.trim());
+      const isFavoriteAddress = value => isAllowedAddress(value) && !isStartPage(value.trim());
       const webview = getActiveWebview();
       let url = '';
       if (webview) {
@@ -383,10 +484,10 @@
           url = '';
         }
       }
-      if (!isValidUrl(url)) {
+      if (!isFavoriteAddress(url)) {
         url = addressBar.value || '';
       }
-      return isValidUrl(url) ? url.trim() : null;
+      return isFavoriteAddress(url) ? url.trim() : null;
     }
 
     function syncFavoriteButton() {
@@ -395,7 +496,7 @@
       favoriteButton.disabled = !url;
       favoriteButton.classList.toggle('active', isFavorite);
       favoriteButton.setAttribute('aria-pressed', String(isFavorite));
-      favoriteButton.innerHTML = isFavorite ? FAVORITE_ICONS.filled : FAVORITE_ICONS.outline;
+      favoriteButton.innerHTML = isFavorite ? ICONS.favorite : ICONS.favoriteOutline;
       const title = url
         ? t(isFavorite ? 'toolbar.unfavorite' : 'toolbar.favorite')
         : t('toolbar.favorite');
@@ -435,12 +536,19 @@
       attributeFilter: ['class']
     });
 
+    // ---- Bookmarks bar, bookmark menu and the favorite dialog ----
+
     function getFavoriteAlias(url) {
       return favoriteAliases && typeof favoriteAliases[url] === 'string' ? favoriteAliases[url].trim() : '';
     }
 
+    // The scheme and a leading "www." are left out of what is typed and shown for a favorite.
+    function stripScheme(url) {
+      return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^www\./i, '');
+    }
+
     function getFavoriteUrlLabel(url) {
-      return url.replace(/^(https?:\/\/|file:\/\/\/)/i, '').replace(/^www\./i, '').replace(/\/$/, '');
+      return stripScheme(url).replace(/\/$/, '');
     }
 
     function getFavoriteDisplayName(url) {
@@ -448,15 +556,13 @@
     }
 
     function renderBookmarksBar() {
-      const bar = document.getElementById('bookmarks-bar');
       const toggle = document.getElementById('bookmarks-bar-toggle');
       if (toggle) toggle.checked = showBookmarksBar;
-      if (!bar) return;
       const items = Array.isArray(favorites) ? favorites.filter(item => typeof item === 'string') : [];
       const visible = showBookmarksBar && items.length > 0;
-      bar.hidden = !visible;
+      bookmarksBar.hidden = !visible;
       document.body.classList.toggle('bookmarks-bar-visible', visible);
-      bar.textContent = '';
+      bookmarksBar.textContent = '';
       if (!visible) return;
       items.forEach(url => {
         const item = document.createElement('button');
@@ -465,30 +571,26 @@
         item.dataset.url = url;
         item.title = url;
         item.setAttribute('aria-label', url);
-        item.innerHTML = '<svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+        item.appendChild(createIcon('globe', 'bookmark-icon'));
         const label = document.createElement('span');
         label.className = 'bookmark-title';
         label.textContent = getFavoriteDisplayName(url);
         item.appendChild(label);
         item.addEventListener('click', event => {
           event.preventDefault();
-          const overlay = document.getElementById('overlay');
-          if (overlay && window.getComputedStyle(overlay).display !== 'none') {
-            showHideSettings();
-          }
+          closeSettingsIfOpen();
           if (event.ctrlKey || event.metaKey) {
-            enav.newTab(url);
+            tabView.newTab(url);
           } else {
-            enav.changeTab(url);
+            tabView.changeTab(url);
           }
         });
-        bar.appendChild(item);
+        bookmarksBar.appendChild(item);
       });
     }
 
     function hideBookmarkContextMenu() {
-      const menu = document.getElementById('bookmark-context-menu');
-      if (menu) menu.hidden = true;
+      bookmarkContextMenu.hidden = true;
     }
 
     function appendContextMenuItem(menu, label, action, options = {}) {
@@ -515,33 +617,32 @@
       menu.appendChild(separator);
     }
 
+    // Without a url the menu belongs to the bar itself, with one it belongs to that bookmark.
     function showBookmarkContextMenu(x, y, url) {
-      const menu = document.getElementById('bookmark-context-menu');
-      if (!menu) return;
-      menu.textContent = '';
+      bookmarkContextMenu.textContent = '';
       if (url) {
         const index = favorites.indexOf(url);
-        appendContextMenuItem(menu, t('bookmarks.editAlias'), () => openFavoriteAliasDialog(url));
-        appendContextMenuItem(menu, t('bookmarks.moveEarlier'), () => ipcRenderer.send('move-favorite', url, -1), { disabled: index <= 0 });
-        appendContextMenuItem(menu, t('bookmarks.moveLater'), () => ipcRenderer.send('move-favorite', url, 1), { disabled: index < 0 || index >= favorites.length - 1 });
-        appendContextMenuSeparator(menu);
-        appendContextMenuItem(menu, t('bookmarks.delete'), () => ipcRenderer.send('remove-favorite-url', url), { danger: true });
+        appendContextMenuItem(bookmarkContextMenu, t('bookmarks.editAlias'), () => openFavoriteAliasDialog(url));
+        appendContextMenuItem(bookmarkContextMenu, t('bookmarks.moveEarlier'), () => ipcRenderer.send('move-favorite', url, -1), { disabled: index <= 0 });
+        appendContextMenuItem(bookmarkContextMenu, t('bookmarks.moveLater'), () => ipcRenderer.send('move-favorite', url, 1), { disabled: index < 0 || index >= favorites.length - 1 });
+        appendContextMenuSeparator(bookmarkContextMenu);
+        appendContextMenuItem(bookmarkContextMenu, t('bookmarks.delete'), () => ipcRenderer.send('remove-favorite-url', url), { danger: true });
       } else {
-        appendContextMenuItem(menu, t('bookmarks.hideBar'), () => {
+        appendContextMenuItem(bookmarkContextMenu, t('bookmarks.hideBar'), () => {
           showBookmarksBar = false;
           renderBookmarksBar();
           ipcRenderer.send('set-show-bookmarks-bar', false);
         });
-        appendContextMenuItem(menu, t('bookmarks.addFavorite'), () => openAddFavoriteDialog());
+        appendContextMenuItem(bookmarkContextMenu, t('bookmarks.addFavorite'), () => openAddFavoriteDialog());
       }
-      menu.hidden = false;
-      menu.style.left = '0px';
-      menu.style.top = '0px';
-      const rect = menu.getBoundingClientRect();
+      bookmarkContextMenu.hidden = false;
+      bookmarkContextMenu.style.left = '0px';
+      bookmarkContextMenu.style.top = '0px';
+      const rect = bookmarkContextMenu.getBoundingClientRect();
       const left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 4));
       const top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 4));
-      menu.style.left = left + 'px';
-      menu.style.top = top + 'px';
+      bookmarkContextMenu.style.left = left + 'px';
+      bookmarkContextMenu.style.top = top + 'px';
     }
 
     const favoriteDialog = document.getElementById('favorite-dialog');
@@ -554,13 +655,11 @@
     let favoriteDialogMode = 'add';
 
     function setFavoriteDialogError(message) {
-      if (!favoriteDialogError) return;
       favoriteDialogError.textContent = message || '';
       favoriteDialogError.hidden = !message;
     }
 
     function openAddFavoriteDialog() {
-      if (!favoriteDialog) return;
       favoriteDialogMode = 'add';
       favoriteDialogTitle.textContent = t('bookmarks.addTitle');
       favoriteDialogUrl.readOnly = false;
@@ -576,7 +675,6 @@
     }
 
     function openFavoriteAliasDialog(url) {
-      if (!favoriteDialog) return;
       favoriteDialogMode = 'edit';
       favoriteDialogTitle.textContent = t('bookmarks.editAliasTitle');
       favoriteDialogUrl.readOnly = true;
@@ -589,55 +687,60 @@
     }
 
     function closeFavoriteDialog() {
-      if (!favoriteDialog) return;
       favoriteDialog.hidden = true;
       setFavoriteDialogError('');
     }
 
-    if (favoriteDialogForm) {
-      favoriteDialogForm.addEventListener('submit', event => {
-        event.preventDefault();
-        if (favoriteDialogMode === 'add') {
-          const url = favoriteDialogUrl.value.trim();
-          if (!/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
-            setFavoriteDialogError(t('bookmarks.invalidUrl'));
-            favoriteDialogUrl.focus();
-            return;
-          }
-          ipcRenderer.send('add-favorite', url, favoriteDialogAlias.value.trim());
-          showToast(t('toast.favoriteAdded'));
-        } else {
-          ipcRenderer.send('set-favorite-alias', favoriteDialogUrl.value, favoriteDialogAlias.value.trim());
+    favoriteDialogForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (favoriteDialogMode === 'add') {
+        const url = favoriteDialogUrl.value.trim();
+        if (!isAllowedAddress(url)) {
+          setFavoriteDialogError(t('bookmarks.invalidUrl'));
+          favoriteDialogUrl.focus();
+          return;
         }
-        closeFavoriteDialog();
-      });
-    }
-    if (favoriteDialogCancel) {
-      favoriteDialogCancel.addEventListener('click', closeFavoriteDialog);
-    }
-    if (favoriteDialog) {
-      favoriteDialog.addEventListener('click', event => {
-        if (event.target === favoriteDialog) closeFavoriteDialog();
-      });
-    }
+        ipcRenderer.send('add-favorite', url, favoriteDialogAlias.value.trim());
+        showToast(t('toast.favoriteAdded'));
+      } else {
+        ipcRenderer.send('set-favorite-alias', favoriteDialogUrl.value, favoriteDialogAlias.value.trim());
+      }
+      closeFavoriteDialog();
+    });
+    favoriteDialogCancel.addEventListener('click', closeFavoriteDialog);
+    favoriteDialog.addEventListener('click', event => {
+      if (event.target === favoriteDialog) closeFavoriteDialog();
+    });
+
+    bookmarksBar.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const target = event.target && event.target.closest ? event.target.closest('.bookmark-item') : null;
+      const url = target && target.dataset ? target.dataset.url : '';
+      showBookmarkContextMenu(event.clientX, event.clientY, url);
+    });
+    // The menu closes on anything that happens outside of it.
+    const hideBookmarkContextMenuIfOutside = event => {
+      if (bookmarkContextMenu.hidden || bookmarkContextMenu.contains(event.target)) return;
+      hideBookmarkContextMenu();
+    };
+    document.addEventListener('click', hideBookmarkContextMenuIfOutside);
+    document.addEventListener('contextmenu', hideBookmarkContextMenuIfOutside);
+    document.addEventListener('scroll', hideBookmarkContextMenu, true);
+    window.addEventListener('blur', hideBookmarkContextMenu);
+    window.addEventListener('resize', hideBookmarkContextMenu);
+
+    // ---- Full screen ----
 
     let isWindowFullScreen = false;
     function applyFullscreenUI(fullScreen) {
-      const isFullScreen = !!fullScreen;
-      isWindowFullScreen = isFullScreen;
-      header.style.display = isFullScreen ? "none" : oldStyle;
-      tabs.style.display = isFullScreen ? "none" : oldStyle1;
-      nav.style.display = isFullScreen ? "none" : oldStyle2;
-      topspacer.style.display = isFullScreen ? "none" : oldStyle3;
-      const settingsOverlay = document.getElementById('overlay');
-      if (settingsOverlay) {
-        settingsOverlay.style.top = isFullScreen ? '0' : '';
-        settingsOverlay.style.height = isFullScreen ? '100%' : '';
+      isWindowFullScreen = !!fullScreen;
+      for (const { element, display } of fullscreenHiddenElements) {
+        element.style.display = isWindowFullScreen ? 'none' : display;
       }
-      const bookmarksBar = document.getElementById('bookmarks-bar');
-      if (bookmarksBar) {
-        bookmarksBar.style.display = isFullScreen ? 'none' : '';
-      }
+      settingsOverlay.style.top = isWindowFullScreen ? '0' : '';
+      settingsOverlay.style.height = isWindowFullScreen ? '100%' : '';
+      bookmarksBar.style.display = isWindowFullScreen ? 'none' : '';
     }
 
     // electron-navigation hides the rest of the UI with jQuery while a page is in HTML
@@ -645,123 +748,87 @@
     // used by the window fullscreen state and forces stylesheet-hidden elements visible,
     // so the chrome is restored from the application state instead.
     function restoreChromeAfterHtmlFullscreen() {
-      const settingsOverlay = document.getElementById('overlay');
-      if (settingsOverlay) {
-        settingsOverlay.style.display = settingsOverlay.getAttribute('aria-hidden') === 'false' ? 'block' : 'none';
-      }
+      settingsOverlay.style.display = settingsOverlay.getAttribute('aria-hidden') === 'false' ? 'block' : 'none';
       // These are shown through their hidden attribute and must keep their stylesheet layout.
-      ['bookmark-context-menu', 'favorite-dialog'].forEach(id => {
-        const element = document.getElementById(id);
-        if (element) element.style.display = '';
+      [bookmarkContextMenu, favoriteDialog].forEach(element => {
+        element.style.display = '';
       });
       document.head.style.display = '';
       applyFullscreenUI(isWindowFullScreen);
     }
 
     function toggleFullscreen() {
-      ipcRenderer.send('fullScreen-click');
+      ipcRenderer.send('toggle-fullscreen');
     }
+
+    // ---- Messages ----
 
     let toastTimer = null;
     function showToast(message) {
       if (!message) return;
-      const toast = document.getElementById('toast');
-      if (!toast) return;
-      toast.textContent = message;
-      toast.classList.add('visible');
+      toastElement.textContent = message;
+      toastElement.classList.add('visible');
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
-        toast.classList.remove('visible');
+        toastElement.classList.remove('visible');
         toastTimer = null;
       }, 1000);
     }
 
-    let nav = document.getElementById('nav-body-ctrls');
-    let tabs = document.getElementById('nav-body-tabs');
-    let header = document.getElementById('window-controls');
-    let topspacer = document.getElementById('topspacer');
+    // ---- Initial tab ----
 
-    const isWin = window.process.platform === "win32";
-    if (isWin) {
-      document.body.classList.add('win-platform');
-      const { remote } = require('electron');
-      const win = remote.getCurrentWindow();
-      document.getElementById('min-button').addEventListener('click', () => win.minimize());
-      document.getElementById('max-button').addEventListener('click', () => win.maximize());
-      document.getElementById('restore-button').addEventListener('click', () => win.unmaximize());
-      document.getElementById('close-button').addEventListener('click', () => win.close());
-      const syncMaximized = () => {
-        document.body.classList.toggle('maximized', win.isMaximized());
-      };
-      win.on('maximize', syncMaximized);
-      win.on('unmaximize', syncMaximized);
-      syncMaximized();
-      topspacer.addEventListener('dblclick', handleDoubleClick);
-    } else {
-      tabs.style.paddingLeft = '5rem';
-      topspacer.addEventListener('dblclick', handleDoubleClick);
+    function openFileInNewTab(url) {
+      tabView.newTab(url, /^file:\/\//i.test(url) ? { title: t('tabs.localFile') } : {});
     }
-    let oldStyle = getComputedStyle(header).display;
-    let oldStyle1 = getComputedStyle(tabs).display;
-    let oldStyle2 = getComputedStyle(nav).display;
-    let oldStyle3 = getComputedStyle(topspacer).display;
 
-    // Inline SVG icons keep the toolbar visible even when the system only has
-    // COLRv1 color emoji fonts, which Chromium 87 cannot render.
-    const TOOLBAR_ICONS = {
-      home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>',
-      zoomIn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>',
-      zoomOut: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg>',
-      save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>',
-      fullscreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>',
-      volumeOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
-      volumeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>',
-      settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>'
-    };
-
-    const args = window.process.argv;
-    const lastArgument = args[args.length - 1];
-    const initialSwfUrl = typeof lastArgument === 'string' &&
-      (/^file:\/\//i.test(lastArgument) || /^https?:\/\//i.test(lastArgument))
-      ? lastArgument : null;
-    if (initialSwfUrl) {
-      enav.newTab(initialSwfUrl, /^file:\/\//i.test(initialSwfUrl) ? { title: t('tabs.localFile') } : {});
+    // A file from the command line reaches the UI as "--open=<url>" in its
+    // process.argv (see the main process).
+    const OPEN_ARGUMENT = '--open=';
+    const openArgument = process.argv.find(argument => typeof argument === 'string' && argument.startsWith(OPEN_ARGUMENT));
+    const openUrl = openArgument ? openArgument.slice(OPEN_ARGUMENT.length) : '';
+    if (/^(?:https?|file):\/\//i.test(openUrl)) {
+      openFileInNewTab(openUrl);
     } else if (home) {
-      enav.newTab(home, { icon: "icons/restore-w-24.png" });
+      tabView.newTab(home, { icon: 'clean' });
     } else {
-      enav.newTab(getStartPageUrl(currentLocale), { icon: "clean" });
+      tabView.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
     }
 
-    // Set Home
-    let setHomeButton = document.createElement("button");
-    setHomeButton.className = 'fs-button';
-    setHomeButton.innerHTML = TOOLBAR_ICONS.home;
-    setHomeButton.dataset.i18nTitle = 'toolbar.home';
-    setHomeButton.onclick = setHome;
-    nav.appendChild(setHomeButton);
-    function setHome() {
-      try {
-        // SECURITY: Sanitize URL input before setting as homepage
-        let homeURL = document.getElementById('nav-ctrls-url').value;
-        homeURL = typeof homeURL === 'string' ? homeURL.trim() : '';
+    ipcRenderer.on('open-file', (event, url) => {
+      if (typeof url !== 'string') return;
+      openFileInNewTab(url);
+    });
 
-        // An empty address restores the default start page.
-        if (homeURL && !homeURL.match(/^(https?:\/\/|file:\/\/\/)/i)) {
-          console.warn('Invalid URL protocol:', homeURL);
-          return;
-        }
+    // ---- Toolbar ----
 
-        ipcRenderer.send('set-homepage', homeURL);
-        showToast(t('toast.homepageSet'));
-      } catch (error) {
-        console.error('Error setting homepage:', error);
+    function appendToolbarButton(id, icon, titleKey, onClick) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = id;
+      button.className = 'fs-button';
+      button.innerHTML = ICONS[icon];
+      button.dataset.i18nTitle = titleKey;
+      button.onclick = onClick;
+      controlsBar.appendChild(button);
+      return button;
+    }
+
+    // An empty address restores the default start page.
+    function setHomepage() {
+      const homepage = addressBar.value.trim();
+      if (homepage && !isAllowedAddress(homepage)) {
+        console.warn('Invalid URL protocol:', homepage);
+        return;
       }
+      ipcRenderer.send('set-homepage', homepage);
+      showToast(t('toast.homepageSet'));
     }
-    //Zoom In out
+
     const MIN_ZOOM_FACTOR = 0.25;
     const MAX_ZOOM_FACTOR = 5;
     const ZOOM_STEP = 0.2;
-    function setActiveWebviewZoom(delta) {
+    // A delta of 0 resets the zoom of the page in the active tab.
+    function setZoom(delta) {
       const webview = getActiveWebview();
       if (!webview) return;
       let zoomFactor = delta === 0 ? 1 : webview.getZoomFactor() + delta;
@@ -770,35 +837,12 @@
       webview.zoomFactor = zoomFactor;
       showToast(t('toast.zoomLevel', { zoom: Math.round(zoomFactor * 100) }));
     }
-    let zoomInButton = document.createElement("button");
-    zoomInButton.className = 'fs-button';
-    zoomInButton.innerHTML = TOOLBAR_ICONS.zoomIn;
-    zoomInButton.dataset.i18nTitle = 'toolbar.zoomIn';
-    zoomInButton.onclick = zoomIn;
-    nav.appendChild(zoomInButton);
-    function zoomIn() {
-      setActiveWebviewZoom(ZOOM_STEP);
-    }
-    let zoomOutButton = document.createElement("button");
-    zoomOutButton.className = 'fs-button';
-    zoomOutButton.innerHTML = TOOLBAR_ICONS.zoomOut;
-    zoomOutButton.dataset.i18nTitle = 'toolbar.zoomOut';
-    zoomOutButton.onclick = zoomOut;
-    nav.appendChild(zoomOutButton);
-    function zoomOut() {
-      setActiveWebviewZoom(-ZOOM_STEP);
-    }
 
-    let savetButton = document.createElement("button");
-    savetButton.className = 'fs-button';
-    savetButton.innerHTML = TOOLBAR_ICONS.save;
-    savetButton.dataset.i18nTitle = 'toolbar.saveSwf';
-    savetButton.onclick = SaveSWFFunction;
-    nav.appendChild(savetButton);
-    function SaveSWFFunction() {
+    // The main process downloads the SWF of the active tab.
+    function saveSwf() {
       const webview = getActiveWebview();
       if (!webview) {
-        ipcRenderer.send('download-button', {});
+        ipcRenderer.send('save-swf', {});
         return;
       }
       let info = {};
@@ -810,29 +854,10 @@
       } catch (error) {
         console.error('Failed to get active tab info:', error);
       }
-      ipcRenderer.send('download-button', info);
+      ipcRenderer.send('save-swf', info);
     }
 
-    //FullScreen Buton
-
-    let fsButton = document.createElement("button");
-    fsButton.className = 'fs-button';
-    fsButton.dataset.i18nTitle = 'toolbar.fullscreen';
-    fsButton.innerHTML = TOOLBAR_ICONS.fullscreen;
-    fsButton.onclick = toggleFullscreen;
-    nav.appendChild(fsButton);
-
-    // Mute button
     // Muting is per tab, so the icon follows the active tab and is synced on every tab switch.
-
-    let muteButton = document.createElement("button");
-    muteButton.type = 'button';
-    muteButton.id = 'mute-button';
-    muteButton.className = 'fs-button';
-    muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
-    muteButton.dataset.i18nTitle = 'toolbar.mute';
-    muteButton.onclick = toggleMute;
-    nav.appendChild(muteButton);
     function toggleMute() {
       const webview = getActiveWebview();
       if (!webview) return;
@@ -841,6 +866,7 @@
       syncMuteButton();
       showToast(t(muted ? 'toast.muted' : 'toast.unmuted'));
     }
+
     function syncMuteButton() {
       // Looked up by id: this may run before the button has been created.
       const button = document.getElementById('mute-button');
@@ -852,40 +878,26 @@
       } catch (error) {
         // The webview of a tab that was just created is not attached yet.
       }
-      button.innerHTML = muted ? TOOLBAR_ICONS.volumeOff : TOOLBAR_ICONS.volumeOn;
+      button.innerHTML = muted ? ICONS.volumeOff : ICONS.volumeOn;
       button.setAttribute('aria-pressed', String(muted));
     }
 
-    ///// Clear Cache Button ////
+    appendToolbarButton('home-button', 'home', 'toolbar.home', setHomepage);
+    appendToolbarButton('zoom-in-button', 'zoomIn', 'toolbar.zoomIn', () => setZoom(ZOOM_STEP));
+    appendToolbarButton('zoom-out-button', 'zoomOut', 'toolbar.zoomOut', () => setZoom(-ZOOM_STEP));
+    appendToolbarButton('save-swf-button', 'saveSwf', 'toolbar.saveSwf', saveSwf);
+    appendToolbarButton('fullscreen-button', 'fullscreen', 'toolbar.fullscreen', toggleFullscreen);
+    appendToolbarButton('mute-button', 'volumeOn', 'toolbar.mute', toggleMute);
+    appendToolbarButton('settings-button', 'settings', 'toolbar.settings', toggleSettings);
 
-    function dispachClearCache() {
-      ipcRenderer.send('clearChache-click');
-    }
+    document.getElementById('overlay-close').addEventListener('click', toggleSettings);
+    document.getElementById('clear-cache-button').addEventListener('click', () => ipcRenderer.send('clear-cache'));
+    document.getElementById('clear-favorites-button').addEventListener('click', () => ipcRenderer.send('remove-all-favorites'));
 
-    ///// Clear Favorites Button ////
-    function clearAllFavorites() {
-      ipcRenderer.send('remove-all-favorites');
-    }
-
-    /////Settings Button /////
-
-    let settingsButton = document.createElement("button");
-    settingsButton.className = 'fs-button';
-    settingsButton.innerHTML = TOOLBAR_ICONS.settings;
-    settingsButton.dataset.i18nTitle = 'toolbar.settings';
-    settingsButton.onclick = showSettings;
-    nav.appendChild(settingsButton);
-    function showSettings() {
-      showHideSettings();
-    }
-
-    document.getElementById('overlay-close').addEventListener('click', () => showHideSettings());
-    document.getElementById('clear-cache-button').addEventListener('click', dispachClearCache);
-    document.getElementById('clear-favorites-button').addEventListener('click', clearAllFavorites);
-
+    // A double click on the drag region follows the system preference on macOS and
+    // toggles maximization everywhere else.
     function handleDoubleClick() {
       try {
-        const { remote } = require('electron');
         const win = remote.getCurrentWindow();
         if (process.platform === 'darwin') {
           const doubleClickAction = remote.systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string');
@@ -904,38 +916,22 @@
       }
     }
 
-    function jsfunction(e) {
-      e.preventDefault();
-      enav.newTab(e.currentTarget.href);
-      const overlay = document.getElementById('overlay');
-      if (overlay && window.getComputedStyle(overlay).display !== 'none') {
-        showHideSettings();
-      }
-    }
+    // ---- Messages from the main process ----
 
     ipcRenderer.on('preferences-changed', (event, preferences) => {
       if (!preferences) return;
-      favorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
-      favoriteAliases = preferences.favoriteAliases && typeof preferences.favoriteAliases === 'object' && !Array.isArray(preferences.favoriteAliases)
-        ? preferences.favoriteAliases
-        : {};
-      showBookmarksBar = preferences.showBookmarksBar !== false;
+      const next = applyPreferences(preferences);
       syncFavoriteButton();
       renderBookmarksBar();
-      const nextLanguagePreference = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
-      const nextLocale = typeof preferences.locale === 'string'
-        ? preferences.locale
-        : resolveLocale(nextLanguagePreference, navigator.language || '');
-      const nextTheme = preferences.theme === 'light' ? 'light' : 'dark';
-      const localeChanged = nextLocale !== currentLocale;
-      const themeChanged = nextTheme !== themePreference;
-      languagePreference = nextLanguagePreference;
-      currentLocale = nextLocale;
-      themePreference = nextTheme;
+      const localeChanged = next.locale !== currentLocale;
+      const themeChanged = next.theme !== themePreference;
+      languagePreference = next.language;
+      currentLocale = next.locale;
+      themePreference = next.theme;
       if (localeChanged) {
         translator = createTranslator(currentLocale);
         applyTranslations();
-      } else if (languageSelect) {
+      } else {
         languageSelect.value = languagePreference;
       }
       if (themeChanged) {
@@ -953,27 +949,136 @@
         showToast(t(fullScreen ? 'toast.fullscreenEntered' : 'toast.fullscreenExited'));
       }
     });
-    ipcRenderer.on('open-file', (event, url) => {
-      if (typeof url !== 'string') return;
-      enav.newTab(url, /^file:\/\//i.test(url) ? { title: t('tabs.localFile') } : {});
-    });
     ipcRenderer.on('app-command', (event, command) => {
       runAppCommand(command);
     });
 
-    const languageSelect = document.getElementById('language-select');
-    languageSelect.value = languagePreference;
+    // ---- Settings page ----
+
+    function isSettingsOpen() {
+      return getComputedStyle(settingsOverlay).display !== 'none';
+    }
+
+    // The favorites list is rebuilt whenever the settings page shows it.
+    function renderFavoritesList() {
+      favoritesList.textContent = '';
+      favoritesList.appendChild(createFavoritesList());
+    }
+
+    function refreshSettingsIfOpen() {
+      if (isSettingsOpen()) renderFavoritesList();
+    }
+
+    // Shows the settings page, or hides it when it is open.
+    function toggleSettings() {
+      if (isSettingsOpen()) {
+        settingsOverlay.style.display = 'none';
+        settingsOverlay.setAttribute('aria-hidden', 'true');
+      } else {
+        renderFavoritesList();
+        settingsOverlay.style.display = 'block';
+        settingsOverlay.setAttribute('aria-hidden', 'false');
+      }
+    }
+
+    function closeSettingsIfOpen() {
+      if (isSettingsOpen()) toggleSettings();
+    }
+
+    function openFavoriteLink(event) {
+      event.preventDefault();
+      tabView.newTab(event.currentTarget.href);
+      closeSettingsIfOpen();
+    }
+
+    function createFavoritesList() {
+      const list = document.createElement('ul');
+      list.className = 'favorites-list';
+      if (favorites.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'favorites-empty';
+        empty.textContent = t('overlay.noFavorites');
+        list.appendChild(empty);
+        return list;
+      }
+      favorites.forEach(url => {
+        if (typeof url !== 'string') return;
+        const item = document.createElement('li');
+        item.className = 'favorite-item';
+
+        const icon = document.createElement('span');
+        icon.className = 'favorite-icon';
+        icon.innerHTML = ICONS.globe;
+
+        const info = document.createElement('div');
+        info.className = 'favorite-info';
+
+        const link = document.createElement('a');
+        link.className = 'favorite-link';
+        link.href = url;
+        link.title = url;
+        link.textContent = getFavoriteDisplayName(url);
+        link.onclick = openFavoriteLink;
+        info.appendChild(link);
+
+        if (getFavoriteAlias(url)) {
+          const urlLabel = document.createElement('span');
+          urlLabel.className = 'favorite-url';
+          urlLabel.textContent = getFavoriteUrlLabel(url);
+          info.appendChild(urlLabel);
+        }
+
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'favorite-edit-alias';
+        edit.textContent = t('bookmarks.editAlias');
+        edit.addEventListener('click', () => openFavoriteAliasDialog(url));
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'favorite-remove';
+        remove.textContent = t('overlay.remove');
+        remove.addEventListener('click', () => ipcRenderer.send('remove-favorite-url', url));
+
+        item.appendChild(icon);
+        item.appendChild(info);
+        item.appendChild(edit);
+        item.appendChild(remove);
+        list.appendChild(item);
+      });
+      return list;
+    }
+
+    const settingsNavItems = Array.from(document.querySelectorAll('.settings-nav-item'));
+    settingsNavItems.forEach(item => {
+      item.addEventListener('click', event => {
+        event.preventDefault();
+        const target = document.querySelector(item.getAttribute('href'));
+        if (!target) return;
+        settingsNavItems.forEach(other => other.classList.toggle('active', other === item));
+        target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    });
+
+    // Escape closes whatever is on top: the dialog, the bookmark menu, the settings page.
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (!favoriteDialog.hidden) {
+        closeFavoriteDialog();
+        return;
+      }
+      if (!bookmarkContextMenu.hidden) {
+        hideBookmarkContextMenu();
+        return;
+      }
+      closeSettingsIfOpen();
+    });
+
     languageSelect.addEventListener('change', () => {
       ipcRenderer.send('set-language', languageSelect.value);
     });
 
     const themeInputs = Array.from(document.querySelectorAll('input[name="theme"]'));
-    function syncThemeControl() {
-      themeInputs.forEach(input => {
-        input.checked = input.value === themePreference;
-      });
-    }
-    syncThemeControl();
     themeInputs.forEach(input => {
       input.addEventListener('change', () => {
         if (!input.checked) return;
@@ -985,40 +1090,13 @@
       });
     });
 
-    const bookmarksBarToggle = document.getElementById('bookmarks-bar-toggle');
-    if (bookmarksBarToggle) {
-      bookmarksBarToggle.addEventListener('change', () => {
-        showBookmarksBar = !!bookmarksBarToggle.checked;
-        renderBookmarksBar();
-        ipcRenderer.send('set-show-bookmarks-bar', showBookmarksBar);
-      });
-    }
+    document.getElementById('bookmarks-bar-toggle').addEventListener('change', event => {
+      showBookmarksBar = !!event.target.checked;
+      renderBookmarksBar();
+      ipcRenderer.send('set-show-bookmarks-bar', showBookmarksBar);
+    });
 
-    const bookmarksBarElement = document.getElementById('bookmarks-bar');
-    if (bookmarksBarElement) {
-      bookmarksBarElement.addEventListener('contextmenu', event => {
-        event.preventDefault();
-        event.stopPropagation();
-        const target = event.target && event.target.closest ? event.target.closest('.bookmark-item') : null;
-        const url = target && target.dataset ? target.dataset.url : '';
-        showBookmarkContextMenu(event.clientX, event.clientY, url);
-      });
-    }
-    document.addEventListener('click', event => {
-      const menu = document.getElementById('bookmark-context-menu');
-      if (!menu || menu.hidden) return;
-      if (menu.contains(event.target)) return;
-      hideBookmarkContextMenu();
-    });
-    document.addEventListener('contextmenu', event => {
-      const menu = document.getElementById('bookmark-context-menu');
-      if (!menu || menu.hidden) return;
-      if (menu.contains(event.target)) return;
-      hideBookmarkContextMenu();
-    });
-    window.addEventListener('blur', hideBookmarkContextMenu);
-    window.addEventListener('resize', hideBookmarkContextMenu);
-    document.addEventListener('scroll', hideBookmarkContextMenu, true);
+    // ---- Ad blocker switch ----
 
     const adblockToggle = document.getElementById('adblock-toggle');
     const adblockStatus = document.getElementById('adblock-status');
@@ -1054,61 +1132,9 @@
     });
     ipcRenderer.send('get-adblock-state');
 
-    function refreshSettingsIfOpen() {
-      var div = document.getElementById('overlay');
-      if (window.getComputedStyle(div).display === 'none') return;
-      var list = document.getElementById('favoritesDiv');
-      list.innerHTML = "";
-      list.appendChild(makeUL(favorites));
-    }
+    // ---- Translations and theme ----
 
-    // Shows the settings page with the current favorites, or hides it when it is open.
-    // The list is always read from the current preferences: passing it in let a call
-    // without an argument open the page with "No favorites saved yet".
-    function showHideSettings() {
-      var div = document.getElementById('overlay');
-      var list = document.getElementById('favoritesDiv');
-      var isHidden = window.getComputedStyle(div).display === 'none';
-      if (isHidden) {
-        list.innerHTML = "";
-        list.appendChild(makeUL(favorites));
-        div.style.display = 'block';
-        div.setAttribute('aria-hidden', 'false');
-      } else {
-        div.style.display = 'none';
-        div.setAttribute('aria-hidden', 'true');
-      }
-    }
-
-    const settingsNavItems = Array.from(document.querySelectorAll('.settings-nav-item'));
-    settingsNavItems.forEach(item => {
-      item.addEventListener('click', event => {
-        event.preventDefault();
-        const target = document.querySelector(item.getAttribute('href'));
-        if (!target) return;
-        settingsNavItems.forEach(other => other.classList.toggle('active', other === item));
-        target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      });
-    });
-
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
-      const dialog = document.getElementById('favorite-dialog');
-      if (dialog && !dialog.hidden) {
-        closeFavoriteDialog();
-        return;
-      }
-      const menu = document.getElementById('bookmark-context-menu');
-      if (menu && !menu.hidden) {
-        hideBookmarkContextMenu();
-        return;
-      }
-      const div = document.getElementById('overlay');
-      if (div && window.getComputedStyle(div).display !== 'none') {
-        showHideSettings();
-      }
-    });
-
+    // Tooltips of the controls that electron-navigation creates itself.
     function applyDependencyLabels() {
       const labels = {
         '#nav-ctrls-back': 'nav.back',
@@ -1141,7 +1167,7 @@
       document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
         element.setAttribute('placeholder', t(element.dataset.i18nPlaceholder));
       });
-      if (languageSelect) languageSelect.value = languagePreference;
+      languageSelect.value = languagePreference;
       syncThemeControl();
       syncFavoriteButton();
       renderBookmarksBar();
@@ -1150,6 +1176,7 @@
       refreshSettingsIfOpen();
     }
 
+    // The start page gets its language and theme through the URL, so it has to be reloaded.
     function reloadStartPages() {
       document.querySelectorAll('#nav-body-views .nav-views-view').forEach(webview => {
         try {
@@ -1170,102 +1197,44 @@
       });
     }
 
-    function makeUL(array) {
-      const list = document.createElement('ul');
-      list.className = 'favorites-list';
-      const items = Array.isArray(array) ? array : [];
-      if (items.length === 0) {
-        const empty = document.createElement('li');
-        empty.className = 'favorites-empty';
-        empty.textContent = t('overlay.noFavorites');
-        list.appendChild(empty);
-        return list;
-      }
-      items.forEach(url => {
-        if (typeof url !== 'string') return;
-        const item = document.createElement('li');
-        item.className = 'favorite-item';
-
-        const icon = document.createElement('span');
-        icon.className = 'favorite-icon';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
-
-        const info = document.createElement('div');
-        info.className = 'favorite-info';
-
-        const link = document.createElement('a');
-        link.className = 'favorite-link';
-        link.href = url;
-        link.title = url;
-        link.textContent = getFavoriteDisplayName(url);
-        link.onclick = jsfunction;
-        info.appendChild(link);
-
-        if (getFavoriteAlias(url)) {
-          const urlLabel = document.createElement('span');
-          urlLabel.className = 'favorite-url';
-          urlLabel.textContent = getFavoriteUrlLabel(url);
-          info.appendChild(urlLabel);
-        }
-
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.className = 'favorite-edit-alias';
-        edit.textContent = t('bookmarks.editAlias');
-        edit.addEventListener('click', () => openFavoriteAliasDialog(url));
-
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'favorite-remove';
-        remove.textContent = t('overlay.remove');
-        remove.addEventListener('click', () => {
-          ipcRenderer.send('remove-favorite-url', url);
-        });
-
-        item.appendChild(icon);
-        item.appendChild(info);
-        item.appendChild(edit);
-        item.appendChild(remove);
-        list.appendChild(item);
+    function syncThemeControl() {
+      themeInputs.forEach(input => {
+        input.checked = input.value === themePreference;
       });
-      return list;
     }
+    syncThemeControl();
+    languageSelect.value = languagePreference;
 
-    /// Suggest nav bar
+    // ---- Address bar completion ----
+
     // Completes what was typed in the address bar from the favorites list, with the
     // completed part selected so that the next keystroke replaces it.
-    const navBar = document.getElementById('nav-ctrls-url');
-
-    // What is typed for a favorite: the scheme and a leading "www." are left out.
-    function getFavoriteAddress(url) {
-      return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^www\./i, '');
-    }
-
     function completeFavorite(event) {
       // Only typed text is completed: not while an IME is composing, not on paste, and
       // not on deletions, so Backspace right after a completion undoes it instead of
       // deleting a character of the completion.
       if (event.isComposing || event.inputType !== 'insertText') return;
-      const typed = navBar.value;
+      const typed = addressBar.value;
       if (!typed || !Array.isArray(favorites)) return;
       const favorite = favorites.find(url => {
         if (typeof url !== 'string') return false;
-        const address = getFavoriteAddress(url);
+        const address = stripScheme(url);
         return address.length > typed.length && address.startsWith(typed);
       });
       if (!favorite) return;
-      navBar.value = getFavoriteAddress(favorite);
-      navBar.setSelectionRange(typed.length, navBar.value.length);
+      addressBar.value = stripScheme(favorite);
+      addressBar.setSelectionRange(typed.length, addressBar.value.length);
     }
+    addressBar.addEventListener('input', completeFavorite);
 
-    navBar.addEventListener('input', completeFavorite);
+    // ---- Commands (shortcuts) ----
 
-    //Find on Page
+    // Find in page (Ctrl+F). The find bar is attached to the webview of the active tab
+    // and follows tab switches.
     function createFindInPageForActiveWebview() {
       const webview = getActiveWebview();
       if (!webview) return null;
       try {
-        const { remote } = require('electron');
         const webContentsId = webview.getWebContentsId();
         if (!webContentsId) return null;
         if (findInPage && findInPageWebContentsId === webContentsId) {
@@ -1284,7 +1253,7 @@
         if (!guestContents) return null;
         const FindInPage = require('electron-find').FindInPage;
         findInPage = new FindInPage(guestContents, {
-          parentElement: document.querySelector('#nav-body-views'), offsetTop: 70, boxBgColor: '#000000', boxShadowColor: '#111111'
+          parentElement: document.getElementById('nav-body-views'), offsetTop: 70, boxBgColor: '#000000', boxShadowColor: '#111111'
         });
         findInPageWebContentsId = webContentsId;
         return findInPage;
@@ -1315,10 +1284,11 @@
       }
     }
 
+    // Sent by the main process for the keyboard shortcuts (see its handleBeforeInput).
     function runAppCommand(command) {
       switch (command) {
         case 'new-tab':
-          enav.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
+          tabView.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
           break;
         case 'close-tab': {
           const closeButton = document.querySelector('.nav-tabs-tab.active .nav-tabs-close');
@@ -1333,10 +1303,10 @@
           addressBar.select();
           break;
         case 'next-tab':
-          enav.nextTab();
+          tabView.nextTab();
           break;
         case 'prev-tab':
-          enav.prevTab();
+          tabView.prevTab();
           break;
         case 'back':
           withActiveWebview(webview => webview.goBack());
@@ -1348,13 +1318,13 @@
           openFindInPage();
           break;
         case 'zoom-in':
-          setActiveWebviewZoom(ZOOM_STEP);
+          setZoom(ZOOM_STEP);
           break;
         case 'zoom-out':
-          setActiveWebviewZoom(-ZOOM_STEP);
+          setZoom(-ZOOM_STEP);
           break;
         case 'zoom-reset':
-          setActiveWebviewZoom(0);
+          setZoom(0);
           break;
         case 'toggle-devtools':
           withActiveWebview(webview => webview.openDevTools());
@@ -1364,6 +1334,10 @@
       }
     }
 
+    // ---- Load error page ----
+
+    // The script replaces the body of the page that failed to load. Everything
+    // textual goes in as JSON, so nothing from the failed address can be executed.
     function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
       const code = Number.isFinite(errorCode) ? errorCode : 0;
       const description = String(errorDescription || '');
@@ -1381,54 +1355,54 @@
         }
       });
       return `(() => {
-		const info = ${payload};
-		document.documentElement.lang = info.lang;
-		const root = document.body || document.documentElement;
-		if (!root) return;
-		root.textContent = '';
-		const box = document.createElement('div');
-		box.style.cssText = 'box-sizing:border-box;min-height:100vh;padding:40px;background:#f5f5f5;color:#202124;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;';
-		const title = document.createElement('h2');
-		title.textContent = info.labels.title;
-		title.style.cssText = 'margin:0 0 16px;text-align:center;';
-		const detail = document.createElement('p');
-		detail.textContent = info.labels.detail;
-		detail.style.cssText = 'margin:0 0 24px;text-align:center;color:#5f6368;';
-		const list = document.createElement('ul');
-		list.style.cssText = 'max-width:720px;margin:0 auto 24px;line-height:1.8;';
-		const urlItem = document.createElement('li');
-		urlItem.textContent = info.labels.checkAddress;
-		const retryItem = document.createElement('li');
-		const retry = document.createElement('a');
-		retry.href = '#';
-		retry.textContent = info.labels.reloadLink;
-		retry.addEventListener('click', event => {
-			event.preventDefault();
-			location.reload();
-		});
-		retryItem.appendChild(retry);
-		const searchItem = document.createElement('li');
-		const search = document.createElement('a');
-		search.href = info.searchHref;
-		search.textContent = info.labels.search;
-		searchItem.appendChild(search);
-		list.appendChild(urlItem);
-		list.appendChild(retryItem);
-		list.appendChild(searchItem);
-		const actions = document.createElement('p');
-		actions.style.cssText = 'text-align:center;';
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.textContent = info.labels.reloadButton;
-		button.style.cssText = 'padding:8px 20px;cursor:pointer;';
-		button.addEventListener('click', () => location.reload());
-		actions.appendChild(button);
-		box.appendChild(title);
-		box.appendChild(detail);
-		box.appendChild(list);
-		box.appendChild(actions);
-		root.appendChild(box);
-	})()`;
+        const info = ${payload};
+        document.documentElement.lang = info.lang;
+        const root = document.body || document.documentElement;
+        if (!root) return;
+        root.textContent = '';
+        const box = document.createElement('div');
+        box.style.cssText = 'box-sizing:border-box;min-height:100vh;padding:40px;background:#f5f5f5;color:#202124;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;';
+        const title = document.createElement('h2');
+        title.textContent = info.labels.title;
+        title.style.cssText = 'margin:0 0 16px;text-align:center;';
+        const detail = document.createElement('p');
+        detail.textContent = info.labels.detail;
+        detail.style.cssText = 'margin:0 0 24px;text-align:center;color:#5f6368;';
+        const list = document.createElement('ul');
+        list.style.cssText = 'max-width:720px;margin:0 auto 24px;line-height:1.8;';
+        const urlItem = document.createElement('li');
+        urlItem.textContent = info.labels.checkAddress;
+        const retryItem = document.createElement('li');
+        const retry = document.createElement('a');
+        retry.href = '#';
+        retry.textContent = info.labels.reloadLink;
+        retry.addEventListener('click', event => {
+          event.preventDefault();
+          location.reload();
+        });
+        retryItem.appendChild(retry);
+        const searchItem = document.createElement('li');
+        const search = document.createElement('a');
+        search.href = info.searchHref;
+        search.textContent = info.labels.search;
+        searchItem.appendChild(search);
+        list.appendChild(urlItem);
+        list.appendChild(retryItem);
+        list.appendChild(searchItem);
+        const actions = document.createElement('p');
+        actions.style.cssText = 'text-align:center;';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = info.labels.reloadButton;
+        button.style.cssText = 'padding:8px 20px;cursor:pointer;';
+        button.addEventListener('click', () => location.reload());
+        actions.appendChild(button);
+        box.appendChild(title);
+        box.appendChild(detail);
+        box.appendChild(list);
+        box.appendChild(actions);
+        root.appendChild(box);
+      })()`;
     }
 
     function showLoadErrorInWebview(webview, event) {
@@ -1438,13 +1412,14 @@
       });
     }
 
-    // Keep at least one tab open when the last tab is closed.
-    const tabsContainer = document.getElementById('nav-body-tabs');
-    tabsContainer.addEventListener('click', (event) => {
+    // Keep at least one tab open when the last tab is closed. This runs after
+    // electron-navigation's own click handler has removed the tab, so an empty
+    // tab strip means that the last one was just closed.
+    tabs.addEventListener('click', event => {
       const closeButton = event.target && event.target.closest ? event.target.closest('.nav-tabs-close') : null;
       if (!closeButton) return;
       if (document.querySelectorAll('.nav-tabs-tab').length === 0) {
-        enav.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
+        tabView.newTab(getStartPageUrl(currentLocale), { icon: 'clean' });
       }
     });
 

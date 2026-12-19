@@ -126,7 +126,7 @@
   </style>
   <script>
     (function () {
-      var theme = new URLSearchParams(location.search).get('theme');
+      const theme = new URLSearchParams(location.search).get('theme');
       if (theme === 'light') document.documentElement.classList.add('theme-light');
     })();
   </script>
@@ -164,9 +164,8 @@
     }
     const LOCALE = resolveLocale();
     const TEXT = MESSAGES[LOCALE];
-    const THEME = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
+    // The theme class was already set by the script in the head, before the first paint.
     document.documentElement.lang = LOCALE;
-    document.documentElement.classList.toggle('theme-light', THEME === 'light');
     document.title = TEXT.title;
     const input = document.querySelector('input');
     input.placeholder = TEXT.placeholder;

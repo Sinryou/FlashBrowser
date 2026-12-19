@@ -88,6 +88,15 @@ html.theme-light {
   --toast-border: rgba(255, 255, 255, 0.08);
 }
 
+/* Empty drag region above the tabs. It is a paragraph on purpose: the default
+   margin of 1em is 1px at this font size and is part of the title bar layout. */
+#titlebar-spacer {
+  height: 28px;
+  min-height: 28px;
+  font-size: 1px;
+  -webkit-app-region: drag;
+}
+
 #window-controls {
   display: none;
   grid-template-columns: repeat(3, 46px);
@@ -912,7 +921,7 @@ body.bookmarks-bar-visible {
   cursor: default;
 }
 
-#favoritesDiv {
+#favorites-list {
   padding: 4px 0 8px;
 }
 

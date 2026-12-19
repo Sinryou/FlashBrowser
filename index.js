@@ -146,9 +146,9 @@ switch (process.platform) {
     pluginName = 'flashver/PepperFlashPlayer.plugin';
     break;
 }
-app.commandLine.appendSwitch("disable-renderer-backgrounding");
-if (process.platform !== "darwin") {
-  app.commandLine.appendSwitch('high-dpi-support', "1");
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+if (process.platform !== 'darwin') {
+  app.commandLine.appendSwitch('high-dpi-support', '1');
 }
 if (!app.isPackaged) {
   app.commandLine.appendSwitch('enable-logging');
@@ -188,7 +188,7 @@ app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('ignore-certificate-errors', 'true');
 app.commandLine.appendSwitch('allow-insecure-localhost', 'true');
 
-let sendWindow = (identifier, ...args) => {
+const sendWindow = (identifier, ...args) => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(identifier, ...args);
   }
@@ -595,6 +595,7 @@ app.on('ready', () => {
 
   const windowBounds = store.get('windowBounds') || {};
   let { width, height } = windowBounds;
+  // "isMax" is the field name of versions before 1.0.
   const isMax = !!(windowBounds.max || windowBounds.isMax);
   const isFullscreen = !!windowBounds.fullscreen;
   const savedX = windowBounds.x;
@@ -603,6 +604,9 @@ app.on('ready', () => {
     width = 1280;
     height = 720;
   }
+  // A file from the command line, or one handed over before the window was
+  // ready, reaches the UI as "--open=<url>" at the end of its process.argv.
+  const initialOpenUrl = pendingOpenUrl || findSwfArgument(process.argv, process.cwd());
   const windowOptions = {
     width: width,
     height: height,
@@ -620,7 +624,7 @@ app.on('ready', () => {
       plugins: true,
       contextIsolation: false,
       enableRemoteModule: true,
-      additionalArguments: [pendingOpenUrl || findSwfArgument(process.argv, process.cwd()) || 'filePath']
+      additionalArguments: initialOpenUrl ? [`--open=${initialOpenUrl}`] : []
     }
   };
   if (Number.isFinite(savedX) && Number.isFinite(savedY)) {
@@ -691,10 +695,10 @@ app.on('ready', () => {
     broadcastPreferences();
   });
   ipcMain.on('set-homepage', (_event, homepage) => {
-    homeSetter(homepage);
+    setHomepage(homepage);
   });
   ipcMain.on('add-favorite', (_event, url, alias) => {
-    favoriteSetter(url, alias);
+    addFavorite(url, alias);
   });
   ipcMain.on('toggle-favorite', (_event, url) => {
     if (!isAllowedAddress(url)) {
@@ -712,10 +716,10 @@ app.on('ready', () => {
     broadcastPreferences();
   });
   ipcMain.on('remove-all-favorites', () => {
-    removeAllFav();
+    removeAllFavorites();
   });
   ipcMain.on('remove-favorite-url', (_event, url) => {
-    removeFavoriteByUrl(url);
+    removeFavorite(url);
   });
   ipcMain.on('set-favorite-alias', (_event, url, alias) => {
     if (typeof url !== 'string' || !getFavorites().includes(url)) {
@@ -729,7 +733,7 @@ app.on('ready', () => {
     if (!Number.isFinite(delta) || delta === 0) {
       return;
     }
-    moveFavoriteByUrl(url, delta > 0 ? 1 : -1);
+    moveFavorite(url, delta > 0 ? 1 : -1);
   });
 
   mainWindow.loadURL(pathToFileURL(path.join(__dirname, 'browser.html')).href);
@@ -829,7 +833,7 @@ app.on('ready', () => {
     saveWindowBounds();
   });
 
-  ipcMain.on('download-button', async (event, info = {}) => {
+  ipcMain.on('save-swf', async (event, info = {}) => {
     const webContentsId = info && typeof info.webContentsId === 'number' ? info.webContentsId : null;
     const activeUrl = info && typeof info.url === 'string' ? info.url : null;
     const recorded = webContentsId !== null ? swfByWebContents.get(webContentsId) : null;
@@ -845,18 +849,18 @@ app.on('ready', () => {
       }
       return;
     }
-    const winX = BrowserWindow.getFocusedWindow() || mainWindow;
-    if (!winX) return;
+    const targetWindow = BrowserWindow.getFocusedWindow() || mainWindow;
+    if (!targetWindow) return;
     try {
-      await download(winX, url);
+      await download(targetWindow, url);
     } catch (error) {
       console.error('Failed to download SWF:', error);
     }
   });
 
-  ipcMain.on('fullScreen-click', toggleWindowFullScreen);
+  ipcMain.on('toggle-fullscreen', toggleWindowFullScreen);
   ipcMain.on('exit-fullscreen', exitFullScreen);
-  ipcMain.on('clearChache-click', clearCacheFunction);
+  ipcMain.on('clear-cache', clearCacheAndRestart);
 
   function sendFullscreenState(fullScreen, notify) {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -880,7 +884,7 @@ app.on('ready', () => {
     }
   }
 
-  async function clearCacheFunction() {
+  async function clearCacheAndRestart() {
     if (!mainWindow || mainWindow.isDestroyed()) {
       return;
     }
@@ -969,7 +973,7 @@ app.on('ready', () => {
       command = 'new-tab';
     } else if (shift && lowerKey === 'f10') {
       event.preventDefault();
-      clearCacheFunction();
+      clearCacheAndRestart();
       return;
     } else if (!shift && lowerKey === 't') {
       command = 'new-tab';
@@ -993,6 +997,7 @@ app.on('ready', () => {
     sendWindow('app-command', command);
   }
 
+  // The zoom shortcuts only act on pages, so the browser UI itself always starts at 100%.
   mainWindow.webContents.zoomFactor = 1;
 
   ipcMain.on('get-adblock-state', (event) => {
@@ -1085,7 +1090,7 @@ function broadcastPreferences() {
   sendWindow('preferences-changed', getPreferencesSnapshot());
 }
 
-function homeSetter(homepage) {
+function setHomepage(homepage) {
   const value = typeof homepage === 'string' ? homepage.trim() : '';
   // The UI only offers web pages and local files; anything else is ignored here too.
   if (value && !isAllowedAddress(value)) {
@@ -1099,7 +1104,7 @@ function homeSetter(homepage) {
   broadcastPreferences();
 }
 
-function favoriteSetter(url, alias) {
+function addFavorite(url, alias) {
   if (!isAllowedAddress(url)) {
     return;
   }
@@ -1129,13 +1134,13 @@ function favoriteSetter(url, alias) {
   }
 }
 
-function removeAllFav() {
+function removeAllFavorites() {
   store.set('favorites', []);
   store.set('favoriteAliases', {});
   broadcastPreferences();
 }
 
-function removeFavoriteByUrl(url) {
+function removeFavorite(url) {
   if (typeof url !== 'string') return;
   const favorites = getFavorites();
   const nextFavorites = favorites.filter(item => item !== url);
@@ -1145,7 +1150,7 @@ function removeFavoriteByUrl(url) {
   broadcastPreferences();
 }
 
-function moveFavoriteByUrl(url, offset) {
+function moveFavorite(url, offset) {
   if (typeof url !== 'string') return;
   const favorites = getFavorites();
   const index = favorites.indexOf(url);
