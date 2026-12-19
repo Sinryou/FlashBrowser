@@ -5,62 +5,100 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-14 (Linux GitHub Actions build pipeline)
+## [Unreleased]
 
 ### Added
+
+- Light and dark theme switch in the settings; the choice is persisted and applied to the browser UI and the start page.
+- Bookmarks bar below the toolbar that shows the favorites and can be hidden.
+- Favorites can have an alias, which is shown instead of the address.
+- Favorite button inside the address bar that shows and toggles the favorite state of the current page.
+- Right-click menu on the bookmarks bar: add a favorite, hide the bar, change the alias of a bookmark, move it or delete it.
+- Tooltips for the favorite, homepage, full screen and mute buttons; notifications are shown at the top of the page and report the zoom percentage.
+- Windows Flash plugin `flashver/pepflashplayer.dll` (34.0.0.330) added to the repository.
+
+### Changed
+
+- The settings page was rebuilt in the style of Chrome and is always rendered from the current favorites; it closes when a favorite link in it is clicked.
+- Search terms typed into the address bar are URL-encoded before they are searched.
+- Clearing the cache asks for confirmation before the browser restarts.
+- Ad blocking: filter lists that were refreshed in the background take effect immediately, and the app's own response header handling is kept while blocking is on.
+- The Linux build uses the application icon.
+- Repository metadata (homepage, author) now belongs to this fork instead of upstream; the funding link to upstream was removed.
+- The user agent override for DarkOrbit and WhatsApp, inherited from upstream, was removed, as was the lookup of 32-bit plugins for which the repository ships no file.
+
+### Fixed
+
+- **Security:** a remote page could inject script into the browser UI through the address of a popup.
+- Windows: duplicated title bar buttons, and inverted values of the full screen state.
+- Leaving the full screen of a page opened the settings panel and left the toolbar in a wrong state.
+- The mute button icon now follows the active tab.
+- "Save SWF" downloads the main SWF of the page, and the SWFs recorded for a tab are dropped when it navigates.
+- The homepage is validated in the main process.
+- Completion of favorites in the address bar.
+- The comment on the injected Content Security Policy now describes what the policy really does.
+- README, SECURITY.md and this file were brought back in line with the code: the bundled Flash plugins and their versions, the state of the ad blocker, the download links and the scripts.
+
+## [1.0.0] - 2026-12-14
+
+First release of this fork, published as the Linux AppImage `v1.0.0-linux`. The sections below are its changes relative to upstream, newest first.
+
+### 2026-12-14 (Linux GitHub Actions build pipeline)
+
+#### Added
 
 - Added `.github/workflows/build-linux.yml` to install dependencies, run lint, build the Linux AppImage with electron-builder, and upload the AppImage and update metadata as workflow artifacts. Pushing a `v*` tag also publishes them to a GitHub Release. Windows and macOS builds are intentionally not included yet.
 - `workflow_dispatch` now accepts an optional existing `tag` input so a release can be built and published from the Actions UI even if the tag was pushed while the workflow was first being registered.
 
-## [Unreleased] - 2026-12-14 (Linux Flash plugin update)
+### 2026-12-14 (Linux Flash plugin update)
 
-### Changed
+#### Changed
 
 - Replaced the bundled Linux x64 Pepper Flash plugin `flashver/libpepflashplayer.so` with Adobe Flash Player `32.0.0.465` patched using the Linux 64-bit Chrome PPAPI patch set from [FlashPatch](https://github.com/darktohka/FlashPatch) to bypass its post-EOL killswitch. Updated the Linux fallback version in `flashversion.js` to `32.0.0.465`.
 
-### Testing
+#### Testing
 
 - [x] `flashversion.js` reports `32.0.0.465` for the bundled plugin (SHA-256 `98d458d7feece05baa6bfa9b5e3ec12ca594588bf284aef13468e85c35ed82a1`)
 - [x] `npm run lint` passes
 - [x] Electron 11.5.0: test-flash-player, mole.61.com, seer2 play page, and both direct `Client.swf` URLs render normally with the patched plugin
 
-## [Unreleased] - 2026-12-14 (English and Chinese localization)
+### 2026-12-14 (English and Chinese localization)
 
-### Added
+#### Added
 
 - Added shared localization dictionaries in `locales.js` for English and Simplified Chinese (`zh-CN`), with `auto` language preference resolving from the system locale (Chinese locales map to `zh-CN`, everything else to `en`).
 - Added a language selector (`System default` / `简体中文` / `English`) to the settings overlay. The preference is stored in `user-preferences.json` and broadcast to the renderer.
 - Localized the browser toolbar tooltips, settings overlay, window controls, navigation dependency tooltips, favorite removal labels, ad blocker statuses, load error page, application/dialog strings, native menu labels, and context menu labels.
 - Localized `startpage.html` (title, search placeholder, and search engine names) through a `?lang=` parameter supplied by the browser UI; existing start page tabs reload when the language changes.
 
-### Testing
+#### Testing
 
 - [x] `npm run lint` passes
 - [x] `locales.js` resolves `auto` to `zh-CN` for Chinese system locales and `en` for other locales; explicit preferences take precedence
 - [x] Electron smoke test: switching between `zh-CN` and `en` updates the browser UI, toolbar/nav tooltips, menu labels, start page title/placeholder/engine names, and error page text; the preference persists across restarts
 
-## [Unreleased] - 2026-12-14 (Sinryou fork repository and MIT license)
+### 2026-12-14 (Sinryou fork repository and MIT license)
 
-### Changed
+#### Changed
 
 - Repository metadata, GitHub publish configuration, and README download/screenshot/statistics links now point to `Sinryou/FlashBrowser`.
 - Relicensed the project under the MIT License and restored the root `LICENSE` file preserving the upstream attribution: `Copyright (c) 2021 DarkAlias`, `Copyright (c) 2021-2026 radubirsan`, and `Copyright (c) 2026 Sinryou`. Updated `package.json`/`package-lock.json` license metadata and included `LICENSE` in packaged files.
 
-### Testing
+#### Testing
 
 - [x] `npm run lint` passes
 - [x] `package.json` repository/publish metadata and lockfile root license are consistent (`Sinryou/FlashBrowser`, MIT)
 
-## [Unreleased] - 2026-12-14 (single-source preferences, ad blocker cache and build cleanup)
+### 2026-12-14 (single-source preferences, ad blocker cache and build cleanup)
 
-### Changed
+#### Changed
 
 - Preferences are now owned only by the main process. `browser.html` no longer instantiates its own `Store` or reads `user-preferences.json`; it loads the initial snapshot through a synchronous `get-preferences` IPC and is updated through `preferences-changed`. Favorite, homepage and settings actions now use IPC instead of `remote.require('./index')`, and `store.js` only uses `electron.app`.
 - The ad blocker engine is cached in `userData/adblock-engine.bin` (serialized `ElectronBlocker`) using atomic temp-file + rename writes. Cached engines load immediately without network access; caches older than 24 hours trigger a non-blocking background refresh, and unreadable or outdated caches are removed and rebuilt.
 - Removed the legacy `electron-packager` scripts (`build1`-`build4`, `buildWin32`, `buildWin64`) and the `@electron/packager` devDependency, and pruned the corresponding `package-lock.json` entries. Added `buildMac` and made `publish` platform-independent (`electron-builder --publish always`).
 - Aligned the GitHub publish configuration with the `repository` field (`Sinryou/FlashBrowser`), replacing the mismatched `comunity/FlashBrowser` owner.
 
-### Testing
+#### Testing
 
 - [x] `npm run lint` passes
 - [x] Fresh-profile Electron smoke test: favorites added/removed/cleared, autocomplete, settings overlay refresh, and homepage set/clear all persist and sync through IPC with no renderer exceptions
@@ -68,9 +106,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [x] `npm ci --dry-run --offline` reports the lockfile is up to date; `npm ls --depth=0` shows no `@electron/packager`
 - [x] `electron-builder --linux --dir --publish never` succeeds and generated `app-update.yml` points to `Sinryou/FlashBrowser`
 
-## [Unreleased] - 2026-12-14 (error page, window state and shortcut fixes)
+### 2026-12-14 (error page, window state and shortcut fixes)
 
-### Fixed
+#### Fixed
 
 - Failed page loads now render a safe built-in error page instead of throwing `TypeError: this.executeJavaScript is not a function` inside `electron-navigation`; the internal guest-view rejection produced by failed navigations is also suppressed.
 - Save SWF no longer accepts arbitrary `file://` URLs (which saved local pages such as `startpage.html`) and no longer falls back to a global last SWF from another tab; per-tab SWF records are removed when the guest is destroyed.
@@ -80,26 +118,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replaced the minimal application menu with role-based menus (restoring standard Edit/Quit roles on macOS) and replaced `globalShortcut` with local `before-input-event` handling on the main window and guest pages. Added common shortcuts for new/close tab, reload, address bar, tab switching, back/forward, find, zoom, DevTools for the active page, and fullscreen.
 - `Store` writes preferences atomically through a temp file and rename, logs write failures instead of crashing, and `uncaughtException` no longer force-exits the application.
 
-### Testing
+#### Testing
 
 - [x] `npm run lint` passes
 - [x] Failed navigation shows the custom error page with no renderer exception
 - [x] Ctrl+T/Ctrl+W/Ctrl+L/Ctrl+F/zoom shortcuts and F11/Esc work with focus in both the browser UI and a guest page
 - [x] Fullscreen state is saved separately from maximized state, restored on restart, and `windowBounds` writes leave no temp files
 
-## [Unreleased] - 2026-12-14 (reset custom homepage)
+### 2026-12-14 (reset custom homepage)
 
-### Added
+#### Added
 
 - Clicking "Set as homepage" with an empty address bar now clears the saved `homepage` preference and restores the default local start page. `Store` gained a `delete(key)` method and `sethome('')` removes the key instead of saving an empty value.
 
-### Testing
+#### Testing
 
 - [x] With a custom `homepage` in `user-preferences.json`, opening a new default start page tab (empty address bar) and clicking "Set as homepage" removes the `homepage` key from the config file
 
-## [Unreleased] - 2026-12-14 (dependency cleanup and linting)
+### 2026-12-14 (dependency cleanup and linting)
 
-### Changed
+#### Changed
 
 - Removed the unused runtime dependencies `electron-version` and `resolve-dependencies` and regenerated `package-lock.json`. Removed the corresponding obsolete `electron-builder` file exclusions (including their transitive packages and dev-only `lodash`) from `package.json`.
 - Removed leftover legacy code:
@@ -110,26 +148,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed the large commented-out address bar CSS rule from `themes/chrome-like.css`.
   - Updated the non-ASCII hostname check in `startpage.html` to avoid a control-character regex.
 
-### Added
+#### Added
 
 - Added ESLint 9 with a flat config (`eslint.config.mjs`, `@eslint/js`, `globals`, `eslint-plugin-html`) covering Node/CommonJS scripts, preload code, and inline scripts in `browser.html` and `startpage.html`.
 - Added `npm run lint`.
 
-### Testing
+#### Testing
 
 - [x] `npm run lint` passes with no errors or warnings
 - [x] `package-lock.json` only removes the two unused dependencies/their exclusive transitive modules and adds the lint dev dependencies; no existing dependency versions changed
 - [x] Fresh-profile Electron smoke test: browser UI loads, 8 toolbar buttons render, settings overlay opens/closes via the new listeners, and no renderer exceptions are logged
 
-## [Unreleased] - 2026-12-14 (Flash site compatibility and direct SWF display)
+### 2026-12-14 (Flash site compatibility and direct SWF display)
 
-### Fixed
+#### Fixed
 
 - Added `preload.js`, injected into web pages before their own scripts through the default session, to work around customized Flash detection scripts that reject a working Flash Player 32 or a Linux `.so` plugin: `navigator.plugins["Shockwave Flash"]` now reports a legacy-compatible 31.x description and a `.dll` filename when needed. This fixes pages such as `http://mole.61.com/` and `http://43.138.190.6/seer2/play.html` showing a "Flash not supported" fallback instead of the game.
 - Directly opened SWF documents (`Client.swf`, local SWF files) now get full-viewport CSS for the plugin document. Chromium 87 leaves `html`/`body` without a height in its built-in SWF viewer, so the `<embed>` collapsed to its 150px intrinsic height and only a flat strip of the SWF was visible. The stage now fills the viewport while preserving its aspect ratio.
 - `preload.js` is included in packaged builds.
 
-### Testing
+#### Testing
 
 Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
 
@@ -137,9 +175,9 @@ Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
 - [x] `http://mole.61.com/Client.swf` and `http://seer2.61.com/Client.swf` fill the viewport with the complete stage (aspect ratio preserved)
 - [x] `https://webbrowsertools.com/test-flash-player/` still plays Flash content normally
 
-## [Unreleased] - 2026-12-14 (experience and stability fixes)
+### 2026-12-14 (experience and stability fixes)
 
-### Fixed
+#### Fixed
 
 - Favorites added or removed in the main process are pushed to the renderer so address bar autocomplete updates without restarting.
 - Find in page (`Ctrl+F`) targets the active `<webview>` guest `WebContents` instead of the browser chrome and switches targets when tabs change.
@@ -160,7 +198,7 @@ Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
 - Start page URL detection handles IPv6 and IDN hosts and treats ambiguous terms such as `node.js` as search queries.
 - electron-builder now packages only runtime app files and required production modules (excluding docs, source maps, previews, unused images/dependencies, `flashver` duplicates and build output), and `extraResources` copies only the Flash plugin for the target platform. On Linux the test build's `app.asar` shrank from 32 MB to 4.1 MB and `resources/flashver` from 46 MB to 20 MB.
 
-### Testing
+#### Testing
 
 Verified on Linux x64 with Electron 11.5.0:
 
@@ -173,9 +211,9 @@ Verified on Linux x64 with Electron 11.5.0:
 - [x] Second-instance launch with a `.swf` path opens that file in the existing window; initial CLI `.swf` launch opens it directly
 - [x] Start page URL detection: `node.js` searches, IPv4/IPv6/IDN/`.xyz` open as URLs
 
-## [Unreleased] - 2026-12-14 (bug fixes)
+### 2026-12-14 (bug fixes)
 
-### Fixed
+#### Fixed
 
 - Window focus/blur cycles no longer register additional `fullScreen-click` and `clearChache-click` IPC listeners; the fullscreen button now toggles once per click. The listeners are registered once when the window is created (`index.js`).
 - Toolbar buttons use inline SVG instead of emoji: Chromium 87 cannot render COLRv1 color emoji such as Noto Color Emoji, which left all 8 buttons blank. The swapped Zoom In / Zoom Out tooltips were also corrected (`browser.html`, `themes/chrome-like.css`).
@@ -185,7 +223,7 @@ Verified on Linux x64 with Electron 11.5.0:
 - The commented-out ad-blocker code in `index.js` imports `ElectronBlocker` from `@cliqz/adblocker-electron` instead of `@cliqz/adblocker`.
 - The `CTRL+SHIFT+Q` shortcut handler sends an IPC message to the renderer and opens a new start page tab, instead of referencing the renderer-only `enav`/`NAV` in the main process.
 
-### Testing
+#### Testing
 
 Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
 
@@ -196,15 +234,15 @@ Verified on Linux x64 with Electron 11.5.0 and a fresh profile:
 - [x] A context-menu listener is attached to the tab's guest `WebContents` (baseline 1 -> 2) and right-click input triggers it without errors
 - [x] No renderer exceptions or error-level logs during the checks
 
-## [Unreleased] - 2026-12-14 (later the same day)
+### 2026-12-14 (later the same day)
 
-### Summary
+#### Summary
 
 The default page is now a local start page with a search box, and the Flash Player version that the browser reports is read from the installed plugin instead of being hard-coded.
 
-### Changed
+#### Changed
 
-#### Start page
+##### Start page
 
 `https://search.flash.pm/` (and every other `flash.pm` address, including `https://www.flash.pm/browser/preview`) now serves a "domain for sale" parking page. They are replaced by the new `startpage.html`:
 
@@ -215,13 +253,13 @@ The default page is now a local start page with a search box, and the Flash Play
 - The address bar is empty while the start page is shown.
 - Tab icon: `{icon: "clear"}` was never a valid value of `electron-navigation` (valid: `clean`, `default` or an image path). It fell through to the image path, which produced a broken image and a failed request for `file://…/FlashBrowser/clear`. The start page tabs use `clean`.
 
-#### Flash Player version
+##### Flash Player version
 
 - `index.js` passed `ppapi-flash-version=32.0.0.465`. That is not the version of any plugin that ships with Flash Browser: the Windows DLLs in the v0.81 installers are 32.0.0.363, the Linux plugin in this repository is 32.0.0.371 and the macOS plugin is 32.0.0.303.
 - The switch only sets the version and description that Chromium reports for the plugin (`navigator.plugins`). Electron 11 does not read the plugin file for it (`shell/app/electron_content_client.cc`); without the switch the plugin is reported as 11.2.999.999. Loading the plugin does not depend on the value.
 - New `flashversion.js` reads the version from the plugin file at startup: `Contents/Info.plist` for the macOS bundle, the `FileVersion` / `ProductVersion` string of the version resource for Windows DLLs (stored as UTF-16 and comma-separated, e.g. `32,0,0,363`), and the embedded `32.0.0.371 (64-bit)` text of the Linux, macOS and Windows x64 binaries. If none is found it falls back to the shipped versions above.
 
-### Testing
+#### Testing
 
 Verified on Linux x64 (Fedora 45, Electron 11.5.0). No `npm install` was needed; the app was started with Node.js 26.12.1.
 
@@ -230,17 +268,17 @@ Verified on Linux x64 (Fedora 45, Electron 11.5.0). No `npm install` was needed;
 - [x] Flash: a Pepper plugin process named "Shockwave Flash" maps `flashver/libpepflashplayer.so` and paints a test SWF
 - [ ] Windows and macOS: not run (no host available). The Windows version lookup was only tested with the DLLs extracted from the v0.81 installers.
 
-## [Unreleased] - 2026-12-14
+### 2026-12-14
 
-### Summary
+#### Summary
 
 Migration from Electron 9.4.4 to **Electron 11.5.0**, the newest Electron that can still load the PPAPI Flash Player plugin, plus updates of the remaining dependencies to the newest versions that work on Electron 11.
 
 **Note:** Electron 11 reached end-of-support in August 2021. This application should only be used in isolated/sandboxed environments.
 
-### Changed
+#### Changed
 
-#### Dependencies
+##### Dependencies
 
 | Package | Before | After | Notes |
 | --- | --- | --- | --- |
@@ -253,7 +291,7 @@ Migration from Electron 9.4.4 to **Electron 11.5.0**, the newest Electron that c
 | `electron-dl` | 3.5.2 | 3.5.2 | Unchanged. 4.x+ is ESM-only and needs Node.js 18+. |
 | `electron-find`, `electron-navigation`, `electron-version`, `resolve-dependencies` | | | Already at their latest published versions. |
 
-#### Package Configuration
+##### Package Configuration
 
 - `engines.node`: `>=12.14.0 <16.0.0` → `>=22.12.0 <26.1.0` (lower bound required by `@electron/packager`, upper bound see "Known issues").
 - Added `.nvmrc` with Node.js 24.24.0 (LTS).
@@ -264,15 +302,15 @@ Migration from Electron 9.4.4 to **Electron 11.5.0**, the newest Electron that c
 - Packager scripts (`build1`, `build2`, `build3`, `build4`, `buildWin32`, `buildWin64`) pass `--no-asar`. `@electron/packager` defaults to `asar: true` (the old `electron-packager` defaulted to `false`), and `index.js` looks for the Flash plugin under `resources/flashver` when it runs from an asar archive - a path the packager does not create, so Flash would stop working.
 - `npm install` without flags now works, and `node_modules` shrinks from 471 MB to 333 MB.
 
-### Security
+#### Security
 
 `npm audit` before → after: 44 vulnerabilities (5 critical, 24 high, 14 moderate, 1 low) → 20 (0 critical, 5 high, 15 moderate, 0 low).
 
 The remaining findings are Electron 11.5.0 itself (dozens of advisories, none of which will ever be patched on this major), the abandoned `electron-navigation` / `url-regex`, and the install/build tooling.
 
-### Known Issues
+#### Known Issues
 
-#### Node.js 26.1.0 and newer cannot install Electron 11
+##### Node.js 26.1.0 and newer cannot install Electron 11
 
 The `electron` package downloads the runtime with its own install script (`extract-zip@1.7.0` / `yauzl@2.10.0`). On Node.js 26.1.0 and newer that script stops after the first two files of the archive, still exits with code 0 and leaves no `path.txt`, so `npm start` fails with "Electron failed to install correctly".
 
@@ -285,7 +323,7 @@ Checked with the same archive and the same install script:
 
 pnpm 12.29.0 and yarn 1.22.22 run the same script and fail the same way on Node.js 26.12.1, so switching the package manager does not help. Use Node.js 24 LTS (`.nvmrc`).
 
-### Testing
+#### Testing
 
 Verified on Linux x64 (Fedora 45, Node.js 24.24.0, npm 11.21.3):
 
@@ -296,22 +334,22 @@ Verified on Linux x64 (Fedora 45, Node.js 24.24.0, npm 11.21.3):
 - [x] `npm run buildLinux` (AppImage) and `electron-packager` with the scripts' flags on the linux target
 - [ ] Windows and macOS: builds (`npm run build`, `build1`, `build2`, `buildWin32`, `buildWin64`) and the Flash plugins `pepflashplayer64.dll`, `pepflashplayer32.dll`, `PepperFlashPlayer.plugin` - not run, no Windows/macOS host available
 
-### Migration Notes
+#### Migration Notes
 
 1. Switch to Node.js 24 LTS (`nvm use` picks it up from `.nvmrc`). Node.js 26.1+ will not work.
 2. Delete `node_modules` and run `npm install`. `--legacy-peer-deps` is no longer needed.
 
-## [Unreleased] - 2026-01-09
+### 2026-01-09
 
-### Summary
+#### Summary
 
 This update focuses on dependency updates and security hardening while maintaining PPAPI Flash Player plugin support on Electron 9.4.4 (the latest and final version supporting PPAPI plugins).
 
 **Note:** Electron 9.4.4 reached end-of-life in March 2021. This application should only be used in isolated/sandboxed environments.
 
-### Changed
+#### Changed
 
-#### Dependencies Updated
+##### Dependencies Updated
 
 **Build Tools:**
 - `electron-builder`: 22.9.1 → 22.14.13 (latest Electron 9 compatible)
@@ -329,14 +367,14 @@ This update focuses on dependency updates and security hardening while maintaini
 - `@cliqz/adblocker-electron`: 1.23.0 (peer dependency constraints)
 - `electron-find`: 1.0.7 (stable and working)
 
-#### Package Configuration
+##### Package Configuration
 
 - Added `engines` field specifying Node.js version constraints: `>=12.14.0 <16.0.0`
 - Updated installation to use `--legacy-peer-deps` flag for @cliqz/adblocker-electron peer dependency mismatch
 
-### Added
+#### Added
 
-#### Security Improvements
+##### Security Improvements
 
 **index.js:**
 - Added try-catch block around Flash plugin path resolution
@@ -364,7 +402,7 @@ This update focuses on dependency updates and security hardening while maintaini
 - Added error handling for IPC communication (on-find event)
 - Added security-focused console logging for debugging
 
-#### Documentation
+##### Documentation
 
 **SECURITY.md** (new file):
 - Comprehensive security policy and vulnerability disclosure guidelines
@@ -380,9 +418,9 @@ This update focuses on dependency updates and security hardening while maintaini
 - Semantic versioning adoption
 - Detailed dependency version changes
 
-### Security
+#### Security
 
-#### Known Vulnerabilities
+##### Known Vulnerabilities
 
 **Total: 29 vulnerabilities** (1 low, 9 moderate, 15 high, 4 critical)
 
@@ -391,7 +429,7 @@ These vulnerabilities are primarily due to:
 - electron-navigation package (abandoned, 44 known issues)
 - Transitive dependencies with no Electron 9 compatible fixes
 
-#### Required Security Trade-offs
+##### Required Security Trade-offs
 
 The following security-reducing flags are **required** for PPAPI Flash Player support and cannot be removed:
 
@@ -405,9 +443,9 @@ The following security-reducing flags are **required** for PPAPI Flash Player su
 
 See SECURITY.md for detailed explanations and mitigations.
 
-### Technical Notes
+#### Technical Notes
 
-#### Installation
+##### Installation
 
 Due to peer dependency conflicts with @cliqz/adblocker-electron (requires Electron >11), installation now requires:
 
@@ -417,15 +455,15 @@ npm install --legacy-peer-deps
 
 This is safe as version 1.23.0 works correctly with Electron 9.4.4 despite the peer dependency mismatch.
 
-#### Deprecation Warnings
+##### Deprecation Warnings
 
 `electron-packager` is now deprecated in favor of `@electron/packager`. The package continues to work but shows a deprecation warning. No migration is planned to maintain Electron 9 compatibility.
 
-#### Engine Compatibility
+##### Engine Compatibility
 
 Node.js version 22.18.0 is being used for development, which exceeds the specified engine range (12.14.0 to <16.0.0). This is acceptable for development but production builds should use Node.js 12-15.
 
-### Testing
+#### Testing
 
 The following test areas should be validated after this update:
 
@@ -444,16 +482,16 @@ The following test areas should be validated after this update:
 - [ ] Keyboard shortcuts
 - [ ] Build process (npm run build, build1, build2)
 
-### Migration Notes
+#### Migration Notes
 
-#### From Previous Versions
+##### From Previous Versions
 
 1. Delete `node_modules` directory
 2. Delete `package-lock.json`
 3. Run `npm install --legacy-peer-deps`
 4. Test Flash plugin loading with a known-good SWF file
 
-#### Future Considerations
+##### Future Considerations
 
 When Flash support is no longer required, consider:
 - Migrating to Electron LTS (latest supported version)
@@ -462,19 +500,17 @@ When Flash support is no longer required, consider:
 - Implementing Ruffle (WebAssembly Flash emulator) for legacy content
 - Removing PPAPI-specific security trade-offs
 
-### Acknowledgments
+#### Acknowledgments
 
 This update maintains compatibility with PPAPI Flash Player while applying maximum possible security improvements within the constraints of Electron 9 EOL status.
 
 **Contributors:**
 - Security audit and recommendations: Claude Sonnet 4.5
-- Implementation and testing: [Your Name/Team]
+- Implementation and testing: not recorded
 
----
+## Before this fork
 
-## Version History
-
-### [1.0.0] - Original Release
+### Original release (upstream)
 
 Initial release of Flash Browser with Electron 9.4.4 and PPAPI Flash Player support.
 
@@ -487,7 +523,3 @@ Initial release of Flash Browser with Electron 9.4.4 and PPAPI Flash Player supp
 - Download SWF files
 - Context menus
 - Keyboard shortcuts
-
----
-
-**Note on Versioning:** This changelog documents changes made during the January 2026 update. If you choose to release this as a new version, increment the version number in package.json accordingly (e.g., 1.1.0 or 1.0.1).
