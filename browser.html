@@ -252,6 +252,9 @@
                     options.contextMenu = false;
                     options.postTabOpenCallback = webview => {
                         webview.setAttribute('plugins', '');
+                        // Guest methods only work from dom-ready on, so this is the first
+                        // moment the mute state of a new tab can be read.
+                        webview.addEventListener('dom-ready', syncMuteButton);
                         webview.addEventListener('did-navigate', syncFavoriteButton);
                         webview.addEventListener('did-navigate-in-page', syncFavoriteButton);
                         webview.addEventListener('did-fail-load', syncFavoriteButton);
@@ -369,8 +372,14 @@
 			favoriteButton.addEventListener('click', toggleFavorite);
 			syncFavoriteButton();
 
-			const favoriteTabObserver = new MutationObserver(() => syncFavoriteButton());
-			favoriteTabObserver.observe(document.getElementById('nav-body-views'), {
+			// Runs after the tabs have actually changed. electron-navigation invokes
+			// changeTabCallback before it removes a closed tab, so reading the active
+			// tab there would still return the closed one.
+			const activeTabObserver = new MutationObserver(() => {
+				syncFavoriteButton();
+				syncMuteButton();
+			});
+			activeTabObserver.observe(document.getElementById('nav-body-views'), {
 				subtree: true,
 				childList: true,
 				attributes: true,
@@ -777,30 +786,39 @@ function SaveSWFFunction() {
             nav.appendChild(fsButton);
 
 // Mute button
+// Muting is per tab, so the icon follows the active tab and is synced on every tab switch.
 
 let muteButton = document.createElement("button");
-			 muteButton.className = 'fs-button';
-			 muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
-			 muteButton.dataset.i18nTitle = 'toolbar.mute';
-			 muteButton.onclick = onMute;
-			 nav.appendChild(muteButton);
-			 function onMute() {
+			muteButton.type = 'button';
+			muteButton.id = 'mute-button';
+			muteButton.className = 'fs-button';
+			muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
+			muteButton.dataset.i18nTitle = 'toolbar.mute';
+			muteButton.onclick = toggleMute;
+			nav.appendChild(muteButton);
+			function toggleMute() {
+				const webview = getActiveWebview();
+				if (!webview) return;
+				const muted = !webview.isAudioMuted();
+				webview.setAudioMuted(muted);
+				syncMuteButton();
+				showToast(t(muted ? 'toast.muted' : 'toast.unmuted'));
+			}
+			function syncMuteButton() {
+				// Looked up by id: this may run before the button has been created.
+				const button = document.getElementById('mute-button');
+				if (!button) return;
+				let muted = false;
+				try {
 					const webview = getActiveWebview();
-					 if (webview) {
-							 if(webview.isAudioMuted()) {
-								webview.setAudioMuted(false);
-								muteButton.innerHTML = TOOLBAR_ICONS.volumeOn;
-								showToast(t('toast.unmuted'));
-							 }
-							 else{
-								  webview.setAudioMuted(true);
-								  muteButton.innerHTML = TOOLBAR_ICONS.volumeOff;
-								  showToast(t('toast.muted'));
-							 }
-							
-							
-						 }		
-			 }	
+					muted = !!(webview && webview.isAudioMuted());
+				} catch (error) {
+					// The webview of a tab that was just created is not attached yet.
+				}
+				button.innerHTML = muted ? TOOLBAR_ICONS.volumeOff : TOOLBAR_ICONS.volumeOn;
+				button.setAttribute('aria-pressed', String(muted));
+			}
+
 
 			 
 			 
