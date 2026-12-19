@@ -1,6 +1,8 @@
 const { app } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const getFlashVersion = require('./flashversion.js');
+const Store = require('./store.js');
 
 // Only 64-bit plugins are shipped for Windows and Linux.
 function getPluginName() {
@@ -16,6 +18,41 @@ function getPluginName() {
   }
 }
 
+function getCachedOrReadFlashVersion(pluginPath) {
+  let stat;
+  try {
+    stat = fs.statSync(pluginPath);
+  } catch (error) {
+    return null;
+  }
+  let fingerprintStat = stat;
+  if (stat.isDirectory()) {
+    try {
+      fingerprintStat = fs.statSync(path.join(pluginPath, 'Contents', 'Info.plist'));
+    } catch (error) {
+      return getFlashVersion(pluginPath);
+    }
+  }
+  const cache = new Store({ configName: 'flash-version-cache' });
+  const entry = cache.get(pluginPath);
+  if (entry &&
+    entry.size === fingerprintStat.size &&
+    entry.mtimeMs === fingerprintStat.mtimeMs &&
+    typeof entry.version === 'string' &&
+    entry.version) {
+    return entry.version;
+  }
+  const version = getFlashVersion(pluginPath);
+  if (version) {
+    cache.set(pluginPath, {
+      size: fingerprintStat.size,
+      mtimeMs: fingerprintStat.mtimeMs,
+      version
+    });
+  }
+  return version;
+}
+
 // Registers the Flash plugin with Chromium. Has to run before the app is ready.
 function configureFlashPlugin() {
   const pluginName = getPluginName();
@@ -27,7 +64,7 @@ function configureFlashPlugin() {
       const pluginPath = path.join(baseResourcesPath, pluginName);
       // 版本号只决定浏览器向网页报告的 Flash 版本（Electron 11 不会自己读插件文件，不传则报告 11.2.999.999）。
       // 各平台插件版本并不相同，所以从实际文件读取
-      const flashVersion = getFlashVersion(pluginPath);
+      const flashVersion = getCachedOrReadFlashVersion(pluginPath);
       if (flashVersion) {
         app.commandLine.appendSwitch('ppapi-flash-path', pluginPath);
         app.commandLine.appendSwitch('ppapi-flash-version', flashVersion);

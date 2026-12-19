@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { app } = require('electron');
+const { app, ipcMain } = require('electron');
 const { preferences } = require('./preferences.js');
 const { getMainWindow, getSession, sendToWindow } = require('./browser-window.js');
 const { installResponseHeadersHandler } = require('./web-request.js');
@@ -153,7 +153,19 @@ function setSessionBlocker(blocker) {
   const session = getSession();
   if (!session) return;
   if (sessionBlocker && sessionBlocker.isBlockingEnabled(session)) {
+    const context = sessionBlocker.contexts && typeof sessionBlocker.contexts.get === 'function'
+      ? sessionBlocker.contexts.get(session)
+      : null;
     sessionBlocker.disableBlockingInSession(session);
+    // @cliqz/adblocker-electron@1.27.3 leaves these two ipcMain listeners behind in disable().
+    if (context) {
+      if (context.onGetCosmeticFiltersFirst) {
+        ipcMain.removeListener('get-cosmetic-filters-first', context.onGetCosmeticFiltersFirst);
+      }
+      if (context.onIsMutationObserverEnabled) {
+        ipcMain.removeListener('is-mutation-observer-enabled', context.onIsMutationObserverEnabled);
+      }
+    }
   }
   sessionBlocker = blocker;
   if (blocker && !blocker.isBlockingEnabled(session)) {

@@ -75,12 +75,13 @@ if (!app.isPackaged) {
   app.commandLine.appendSwitch('enable-logging');
   app.commandLine.appendSwitch('log-level', '4');
 }
-configureFlashPlugin();
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
+  // Only the primary instance needs to inspect and configure the Flash plugin.
+  configureFlashPlugin();
   // Another launch hands its file to this instance instead.
   app.on('second-instance', (event, commandLine, workingDirectory) => {
     const window = getMainWindow();

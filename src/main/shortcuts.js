@@ -4,6 +4,7 @@ const {
   getMainWindow,
   toggleFullScreen,
   exitFullScreen,
+  flushWindowBounds,
   sendToWindow
 } = require('./browser-window.js');
 
@@ -123,6 +124,7 @@ async function clearCacheAndRestart() {
     console.error('Failed to clear cache:', error);
     return;
   }
+  flushWindowBounds();
   app.relaunch();
   app.exit();
 }
