@@ -212,8 +212,9 @@
 			let candidate = text;
 			if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) {
 				// Without a scheme a bare host gets http://, because many Flash sites have
-				// no https; anything else is a search term.
-				candidate = HOST_LIKE_ADDRESS.test(text) ? `http://${text}` : `https://www.google.com/search?q=${text}`;
+				// no https; anything else is a search term, encoded so that characters
+				// such as +, & or quotes survive the query string.
+				candidate = HOST_LIKE_ADDRESS.test(text) ? `http://${text}` : `https://www.google.com/search?q=${encodeURIComponent(text)}`;
 			}
 			if (!/^(?:https?|file):/i.test(candidate)) return null;
 			try {
