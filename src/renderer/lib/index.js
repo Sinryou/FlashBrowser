@@ -21,6 +21,7 @@ const commands = require('./commands.js');
 const errorPage = require('./error-page.js');
 
 initState();
+i18n.applyTheme();
 navigation.init({
   // Runs before electron-navigation has removed a closed tab.
   tabChanged: () => {
