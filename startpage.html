@@ -1,230 +1,263 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <title>New Tab</title>
-        <style>
-            :root {
-                color-scheme: dark;
-                --bg: #202124;
-                --text: #e8eaed;
-                --search-bg: #303134;
-                --search-bg-hover: #3c4043;
-                --icon: #9aa0a6;
-                --placeholder: #9aa0a6;
-                --engine-text: #bdc1c6;
-                --engine-hover: rgba(255, 255, 255, 0.08);
-                --engine-active: rgba(255, 255, 255, 0.12);
-                --engine-selected-bg: #8ab4f8;
-                --engine-selected-text: #202124;
-            }
-            html.theme-light {
-                color-scheme: light;
-                --bg: #ffffff;
-                --text: #202124;
-                --search-bg: #f1f3f4;
-                --search-bg-hover: #e8eaed;
-                --icon: #5f6368;
-                --placeholder: #5f6368;
-                --engine-text: #5f6368;
-                --engine-hover: rgba(0, 0, 0, 0.06);
-                --engine-active: rgba(0, 0, 0, 0.1);
-                --engine-selected-bg: #1a73e8;
-                --engine-selected-text: #ffffff;
-            }
-            html, body { height: 100%; }
-            body {
-                box-sizing: border-box;
-                height: 100%;
-                margin: 0;
-                padding-top: 26vh;
-                background: var(--bg);
-                color: var(--text);
-                font: 15px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-            }
-            form {
-                width: 600px;
-                max-width: 84vw;
-                margin: 0 auto;
-            }
-            .search-box {
-                display: flex;
-                align-items: center;
-                height: 46px;
-                padding: 0 16px 0 18px;
-                border-radius: 23px;
-                background: var(--search-bg);
-            }
-            .search-box:hover, .search-box:focus-within { background: var(--search-bg-hover); }
-            .search-box svg {
-                flex: none;
-                width: 20px;
-                height: 20px;
-                margin-right: 12px;
-                fill: var(--icon);
-            }
-            input {
-                flex: 1;
-                min-width: 0;
-                height: 100%;
-                border: 0;
-                outline: none;
-                background: transparent;
-                color: inherit;
-                font: inherit;
-            }
-            input::placeholder { color: var(--placeholder); }
-            .engines {
-                display: flex;
-                justify-content: center;
-                margin-top: 22px;
-            }
-            .engines button {
-                margin: 0 2px;
-                padding: 6px 16px;
-                border: 0;
-                border-radius: 16px;
-                background: transparent;
-                color: var(--engine-text);
-                font: inherit;
-                cursor: pointer;
-            }
-            .engines button:hover { background: var(--engine-hover); }
-            .engines button:active { background: var(--engine-active); }
-            .engines button[aria-pressed="true"], .engines button[aria-pressed="true"]:hover {
-                background: var(--engine-selected-bg);
-                color: var(--engine-selected-text);
-            }
-        </style>
-        <script>
-            (function () {
-                var theme = new URLSearchParams(location.search).get('theme');
-                if (theme === 'light') document.documentElement.classList.add('theme-light');
-            })();
-        </script>
-    </head>
-    <body>
-        <form>
-            <label class="search-box">
-                <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                <input type="text" placeholder="Search or enter address" autocomplete="off" spellcheck="false" autofocus>
-            </label>
-            <div class="engines"></div>
-        </form>
-        <script>
-            const MESSAGES = {
-                en: {
-                    title: 'New Tab',
-                    placeholder: 'Search or enter address',
-                    engines: { google: 'Google', baidu: 'Baidu', bing: 'Bing' }
-                },
-                'zh-CN': {
-                    title: '新标签页',
-                    placeholder: '搜索或输入网址',
-                    engines: { google: 'Google', baidu: '百度', bing: '必应' }
-                }
-            };
-            function resolveLocale() {
-                const fromQuery = new URLSearchParams(location.search).get('lang');
-                if (fromQuery && MESSAGES[fromQuery]) return fromQuery;
-                const system = String(navigator.language || '').toLowerCase();
-                return system.startsWith('zh') ? 'zh-CN' : 'en';
-            }
-            const LOCALE = resolveLocale();
-            const TEXT = MESSAGES[LOCALE];
-            const THEME = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
-            document.documentElement.lang = LOCALE;
-            document.documentElement.classList.toggle('theme-light', THEME === 'light');
-            document.title = TEXT.title;
-            const input = document.querySelector('input');
-            input.placeholder = TEXT.placeholder;
 
-            // The first one is the default. The choice is remembered in localStorage.
-            const ENGINES = [
-                { id: 'google', name: TEXT.engines.google, search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
-                { id: 'baidu', name: TEXT.engines.baidu, search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
-                { id: 'bing', name: TEXT.engines.bing, search: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q) }
-            ];
-            const STORAGE_KEY = 'searchEngine';
+<head>
+  <meta charset="utf-8">
+  <title>New Tab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #202124;
+      --text: #e8eaed;
+      --search-bg: #303134;
+      --search-bg-hover: #3c4043;
+      --icon: #9aa0a6;
+      --placeholder: #9aa0a6;
+      --engine-text: #bdc1c6;
+      --engine-hover: rgba(255, 255, 255, 0.08);
+      --engine-active: rgba(255, 255, 255, 0.12);
+      --engine-selected-bg: #8ab4f8;
+      --engine-selected-text: #202124;
+    }
 
-            let engine = ENGINES[0];
-            try {
-                engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
-            } catch (error) {
-                // storage not available: keep the default
-            }
+    html.theme-light {
+      color-scheme: light;
+      --bg: #ffffff;
+      --text: #202124;
+      --search-bg: #f1f3f4;
+      --search-bg-hover: #e8eaed;
+      --icon: #5f6368;
+      --placeholder: #5f6368;
+      --engine-text: #5f6368;
+      --engine-hover: rgba(0, 0, 0, 0.06);
+      --engine-active: rgba(0, 0, 0, 0.1);
+      --engine-selected-bg: #1a73e8;
+      --engine-selected-text: #ffffff;
+    }
 
-            function showSelection() {
-                for (const other of ENGINES) other.button.setAttribute('aria-pressed', String(other === engine));
-            }
+    html,
+    body {
+      height: 100%;
+    }
 
-            for (const e of ENGINES) {
-                e.button = document.createElement('button');
-                e.button.type = 'button';
-                e.button.textContent = e.name;
-                e.button.onclick = () => {
-                    engine = e;
-                    try {
-                        localStorage.setItem(STORAGE_KEY, e.id);
-                    } catch (error) {
-                        // not remembered, works for this page only
-                    }
-                    showSelection();
-                    input.focus();
-                };
-                document.querySelector('.engines').appendChild(e.button);
-            }
-            showSelection();
+    body {
+      box-sizing: border-box;
+      height: 100%;
+      margin: 0;
+      padding-top: 26vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
 
-            const COMMON_TLDS = new Set((
-                'com net org edu gov mil int info biz name pro aero coop museum travel jobs mobi cat tel asia post xxx ' +
-                'io ai co app dev tech online site xyz top club shop store games game cloud run life world space website live link fun icu vip work today news blog ' +
-                'cn uk us ca au de fr jp kr ru in br it es nl se no fi dk ch at be cz pl pt gr tr ua by kz ir mx ar cl za sg hk tw mo id th vn ph my nz ie il sa ae eg ng ke pk bd lk np ' +
-                'tv me cc ws su gg ly to im fm am'
-            ).split(/\s+/));
-            const FILE_EXTENSIONS = new Set((
-                'js json html htm css txt md py ts tsx jsx java c cpp h sh zip rar 7z png jpg jpeg gif svg pdf doc docx xls xlsx mp3 mp4 exe dmg iso apk'
-            ).split(/\s+/));
+    form {
+      width: 600px;
+      max-width: 84vw;
+      margin: 0 auto;
+    }
 
-            function isLikelyUrl(text) {
-                if (/\s/.test(text)) return false;
-                if (/^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/\S*)?$/i.test(text)) return true;
-                if (/^\[[0-9a-f:.]+\](:\d+)?(\/\S*)?$/i.test(text)) return true;
-                if (!text.includes('.')) return false;
-                let url;
-                try {
-                    url = new URL('http://' + text);
-                } catch (error) {
-                    return false;
-                }
-                if (!url.hostname || !url.hostname.includes('.')) return false;
-                const rawHost = text.split(/[/?#]/)[0].replace(/:\d+$/, '');
-                if (/[^\u0020-\u007E]/.test(rawHost)) return true;
-                const labels = url.hostname.toLowerCase().split('.');
-                const tld = labels[labels.length - 1];
-                if (!/^[a-z]{2,63}$/.test(tld) && !/^xn--[a-z0-9-]+$/i.test(tld)) return false;
-                if (FILE_EXTENSIONS.has(tld)) return false;
-                if (COMMON_TLDS.has(tld) || tld.startsWith('xn--')) return true;
-                // Treat unknown 3+ letter suffixes as domains, but ambiguous two-letter
-                // suffix pairs such as "node.js" should remain search terms.
-                return tld.length >= 3;
-            }
+    .search-box {
+      display: flex;
+      align-items: center;
+      height: 46px;
+      padding: 0 16px 0 18px;
+      border-radius: 23px;
+      background: var(--search-bg);
+    }
 
-            // Opens a URL as typed, anything else goes to the search engine.
-            // Bare host names get http:// because many Flash sites have no https.
-            function toUrl(text) {
-                if (/^(https?|file):\/\//i.test(text)) return text;
-                if (isLikelyUrl(text)) return 'http://' + text;
-                return engine.search(text);
-            }
+    .search-box:hover,
+    .search-box:focus-within {
+      background: var(--search-bg-hover);
+    }
 
-            document.querySelector('form').onsubmit = event => {
-                event.preventDefault();
-                const text = input.value.trim();
-                if (text) location.href = toUrl(text);
-            };
+    .search-box svg {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      margin-right: 12px;
+      fill: var(--icon);
+    }
 
-            input.focus();
-        </script>
-    </body>
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+    }
+
+    input::placeholder {
+      color: var(--placeholder);
+    }
+
+    .engines {
+      display: flex;
+      justify-content: center;
+      margin-top: 22px;
+    }
+
+    .engines button {
+      margin: 0 2px;
+      padding: 6px 16px;
+      border: 0;
+      border-radius: 16px;
+      background: transparent;
+      color: var(--engine-text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .engines button:hover {
+      background: var(--engine-hover);
+    }
+
+    .engines button:active {
+      background: var(--engine-active);
+    }
+
+    .engines button[aria-pressed="true"],
+    .engines button[aria-pressed="true"]:hover {
+      background: var(--engine-selected-bg);
+      color: var(--engine-selected-text);
+    }
+  </style>
+  <script>
+    (function () {
+      var theme = new URLSearchParams(location.search).get('theme');
+      if (theme === 'light') document.documentElement.classList.add('theme-light');
+    })();
+  </script>
+</head>
+
+<body>
+  <form>
+    <label class="search-box">
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+      </svg>
+      <input type="text" placeholder="Search or enter address" autocomplete="off" spellcheck="false" autofocus>
+    </label>
+    <div class="engines"></div>
+  </form>
+  <script>
+    const MESSAGES = {
+      en: {
+        title: 'New Tab',
+        placeholder: 'Search or enter address',
+        engines: { google: 'Google', baidu: 'Baidu', bing: 'Bing' }
+      },
+      'zh-CN': {
+        title: '新标签页',
+        placeholder: '搜索或输入网址',
+        engines: { google: 'Google', baidu: '百度', bing: '必应' }
+      }
+    };
+    function resolveLocale() {
+      const fromQuery = new URLSearchParams(location.search).get('lang');
+      if (fromQuery && MESSAGES[fromQuery]) return fromQuery;
+      const system = String(navigator.language || '').toLowerCase();
+      return system.startsWith('zh') ? 'zh-CN' : 'en';
+    }
+    const LOCALE = resolveLocale();
+    const TEXT = MESSAGES[LOCALE];
+    const THEME = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
+    document.documentElement.lang = LOCALE;
+    document.documentElement.classList.toggle('theme-light', THEME === 'light');
+    document.title = TEXT.title;
+    const input = document.querySelector('input');
+    input.placeholder = TEXT.placeholder;
+
+    // The first one is the default. The choice is remembered in localStorage.
+    const ENGINES = [
+      { id: 'google', name: TEXT.engines.google, search: q => 'https://www.google.com/search?q=' + encodeURIComponent(q) },
+      { id: 'baidu', name: TEXT.engines.baidu, search: q => 'https://www.baidu.com/s?wd=' + encodeURIComponent(q) },
+      { id: 'bing', name: TEXT.engines.bing, search: q => 'https://www.bing.com/search?q=' + encodeURIComponent(q) }
+    ];
+    const STORAGE_KEY = 'searchEngine';
+
+    let engine = ENGINES[0];
+    try {
+      engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
+    } catch (error) {
+      // storage not available: keep the default
+    }
+
+    function showSelection() {
+      for (const other of ENGINES) other.button.setAttribute('aria-pressed', String(other === engine));
+    }
+
+    for (const e of ENGINES) {
+      e.button = document.createElement('button');
+      e.button.type = 'button';
+      e.button.textContent = e.name;
+      e.button.onclick = () => {
+        engine = e;
+        try {
+          localStorage.setItem(STORAGE_KEY, e.id);
+        } catch (error) {
+          // not remembered, works for this page only
+        }
+        showSelection();
+        input.focus();
+      };
+      document.querySelector('.engines').appendChild(e.button);
+    }
+    showSelection();
+
+    const COMMON_TLDS = new Set((
+      'com net org edu gov mil int info biz name pro aero coop museum travel jobs mobi cat tel asia post xxx ' +
+      'io ai co app dev tech online site xyz top club shop store games game cloud run life world space website live link fun icu vip work today news blog ' +
+      'cn uk us ca au de fr jp kr ru in br it es nl se no fi dk ch at be cz pl pt gr tr ua by kz ir mx ar cl za sg hk tw mo id th vn ph my nz ie il sa ae eg ng ke pk bd lk np ' +
+      'tv me cc ws su gg ly to im fm am'
+    ).split(/\s+/));
+    const FILE_EXTENSIONS = new Set((
+      'js json html htm css txt md py ts tsx jsx java c cpp h sh zip rar 7z png jpg jpeg gif svg pdf doc docx xls xlsx mp3 mp4 exe dmg iso apk'
+    ).split(/\s+/));
+
+    function isLikelyUrl(text) {
+      if (/\s/.test(text)) return false;
+      if (/^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/\S*)?$/i.test(text)) return true;
+      if (/^\[[0-9a-f:.]+\](:\d+)?(\/\S*)?$/i.test(text)) return true;
+      if (!text.includes('.')) return false;
+      let url;
+      try {
+        url = new URL('http://' + text);
+      } catch (error) {
+        return false;
+      }
+      if (!url.hostname || !url.hostname.includes('.')) return false;
+      const rawHost = text.split(/[/?#]/)[0].replace(/:\d+$/, '');
+      if (/[^\u0020-\u007E]/.test(rawHost)) return true;
+      const labels = url.hostname.toLowerCase().split('.');
+      const tld = labels[labels.length - 1];
+      if (!/^[a-z]{2,63}$/.test(tld) && !/^xn--[a-z0-9-]+$/i.test(tld)) return false;
+      if (FILE_EXTENSIONS.has(tld)) return false;
+      if (COMMON_TLDS.has(tld) || tld.startsWith('xn--')) return true;
+      // Treat unknown 3+ letter suffixes as domains, but ambiguous two-letter
+      // suffix pairs such as "node.js" should remain search terms.
+      return tld.length >= 3;
+    }
+
+    // Opens a URL as typed, anything else goes to the search engine.
+    // Bare host names get http:// because many Flash sites have no https.
+    function toUrl(text) {
+      if (/^(https?|file):\/\//i.test(text)) return text;
+      if (isLikelyUrl(text)) return 'http://' + text;
+      return engine.search(text);
+    }
+
+    document.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (text) location.href = toUrl(text);
+    };
+
+    input.focus();
+  </script>
+</body>
+
 </html>

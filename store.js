@@ -9,7 +9,7 @@ class Store {
     this.defaults = (opts.defaults && typeof opts.defaults === 'object') ? opts.defaults : {};
     this.data = parseDataFile(this.path, this.defaults);
   }
-  
+
   get(key, defaultValue) {
     if (Object.prototype.hasOwnProperty.call(this.data, key)) {
       return this.data[key];
@@ -19,7 +19,7 @@ class Store {
     }
     return defaultValue;
   }
-  
+
   set(key, val) {
     this.data[key] = val;
     this._persist();
@@ -57,7 +57,7 @@ function parseDataFile(filePath, defaults) {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       return Object.assign(data, parsed);
     }
-  } catch(error) {
+  } catch (error) {
     // Missing or invalid config file: fall back to defaults.
   }
   return data;
