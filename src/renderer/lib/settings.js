@@ -1,5 +1,6 @@
 const { ipcRenderer } = require('electron');
 const { state, t } = require('./state.js');
+const { createFocusTrap } = require('./focus-trap.js');
 const {
   renderBookmarksBar,
   createFavoritesList,
@@ -10,6 +11,7 @@ const {
 } = require('./bookmarks.js');
 
 let settingsOverlay = null;
+let settingsFocusTrap = null;
 let favoritesList = null;
 let languageSelect = null;
 let searchEngineSelect = null;
@@ -22,6 +24,7 @@ let lastAdblockState = null;
 
 function init() {
   settingsOverlay = document.getElementById('overlay');
+  settingsFocusTrap = createFocusTrap(settingsOverlay);
   favoritesList = document.getElementById('favorites-list');
   languageSelect = document.getElementById('language-select');
   searchEngineSelect = document.getElementById('search-engine-select');
@@ -111,12 +114,14 @@ function toggle() {
   renderFavoritesList();
   settingsOverlay.style.display = 'block';
   settingsOverlay.setAttribute('aria-hidden', 'false');
+  settingsFocusTrap.activate();
 }
 
 function close() {
   if (!isOpen()) return;
   settingsOverlay.style.display = 'none';
   settingsOverlay.setAttribute('aria-hidden', 'true');
+  settingsFocusTrap.deactivate();
 }
 
 function closeTopmost() {

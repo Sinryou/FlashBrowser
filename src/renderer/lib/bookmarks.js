@@ -1,5 +1,6 @@
 const { ipcRenderer } = require('electron');
 const { state, t, isAllowedAddress, isStartPage } = require('./state.js');
+const { createFocusTrap } = require('./focus-trap.js');
 const { getTabView, getActiveWebview, getAddressBar, getAddressBarWrapper } = require('./navigation.js');
 const { createIcon, ICONS } = require('./icons.js');
 const { showToast } = require('./toast.js');
@@ -8,6 +9,7 @@ let favoriteButton = null;
 let bookmarksBar = null;
 let bookmarkContextMenu = null;
 let favoriteDialog = null;
+let favoriteDialogFocusTrap = null;
 let favoriteDialogTitle = null;
 let favoriteDialogForm = null;
 let favoriteDialogUrl = null;
@@ -24,6 +26,7 @@ function init() {
   bookmarksBar = document.getElementById('bookmarks-bar');
   bookmarkContextMenu = document.getElementById('bookmark-context-menu');
   favoriteDialog = document.getElementById('favorite-dialog');
+  favoriteDialogFocusTrap = createFocusTrap(favoriteDialog);
   favoriteDialogTitle = document.getElementById('favorite-dialog-title');
   favoriteDialogForm = document.getElementById('favorite-dialog-form');
   favoriteDialogUrl = document.getElementById('favorite-dialog-url');
@@ -292,6 +295,7 @@ function openAddFavoriteDialog() {
   favoriteDialogAlias.value = '';
   setFavoriteDialogError('');
   favoriteDialog.hidden = false;
+  favoriteDialogFocusTrap.activate();
   if (favoriteDialogUrl.value) {
     favoriteDialogAlias.focus();
   } else {
@@ -307,6 +311,7 @@ function openFavoriteAliasDialog(url) {
   favoriteDialogAlias.value = getFavoriteAlias(url);
   setFavoriteDialogError('');
   favoriteDialog.hidden = false;
+  favoriteDialogFocusTrap.activate();
   favoriteDialogAlias.focus();
   favoriteDialogAlias.select();
 }
@@ -314,6 +319,7 @@ function openFavoriteAliasDialog(url) {
 function closeFavoriteDialog() {
   favoriteDialog.hidden = true;
   setFavoriteDialogError('');
+  favoriteDialogFocusTrap.deactivate();
 }
 
 function isFavoriteDialogOpen() {
