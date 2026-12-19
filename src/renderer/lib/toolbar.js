@@ -11,6 +11,7 @@ const MAX_ZOOM_FACTOR = 5;
 const ZOOM_STEP = 0.2;
 
 let muteButton = null;
+let muteButtonMuted = null;
 
 function init() {
   const controlsBar = document.getElementById('nav-body-ctrls');
@@ -108,6 +109,8 @@ function syncMuteButton() {
   } catch (error) {
     // The webview of a tab that was just created is not attached yet.
   }
+  if (muteButtonMuted === muted) return;
+  muteButtonMuted = muted;
   muteButton.innerHTML = muted ? ICONS.volumeOff : ICONS.volumeOn;
   muteButton.setAttribute('aria-pressed', String(muted));
 }
