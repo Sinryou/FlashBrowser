@@ -684,7 +684,11 @@ app.on('ready',   () => {
 		callback({ requestHeaders: details.requestHeaders });
 	});
 
-	// SECURITY: Add Content Security Policy headers for HTML documents without one.
+	// Pages that send no Content Security Policy of their own get a fallback one. It
+	// keeps them to web sources (http, https, data, blob) but does not restrict
+	// scripts: legacy Flash portals need inline scripts and eval. Treat it as defense
+	// in depth only; Chromium itself already refuses, for example, local file loads
+	// from web pages, so in practice this policy blocks nothing on its own.
 	mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
 		const responseHeaders = details.responseHeaders || {};
 		const headerNames = Object.keys(responseHeaders);

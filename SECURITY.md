@@ -60,9 +60,9 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
    - Path traversal detection and warnings
 
 2. **Content Security Policy**
-   - CSP headers added for non-Flash content
-   - Object source restrictions where possible
-   - Script source validation
+   - Pages that send no CSP of their own get a fallback policy that keeps them to web sources (`http:`, `https:`, `data:`, `blob:`); pages that send their own CSP are left untouched
+   - Scripts are **not** restricted: legacy Flash portals depend on inline scripts and `eval`, so the fallback policy allows both from any http(s) origin
+   - This is defense in depth only. Chromium already refuses non-web sources such as local files from web pages, so in practice the fallback policy blocks nothing on its own. Do not rely on it to contain a malicious site
 
 3. **Error Handling**
    - Try-catch blocks around all remote module calls
