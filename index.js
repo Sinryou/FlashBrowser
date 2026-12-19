@@ -618,7 +618,7 @@ app.on('ready',   () => {
         favoriteSetter(url, alias);
     });
     ipcMain.on('toggle-favorite', (_event, url) => {
-        if (typeof url !== 'string' || !/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
+        if (!isAllowedAddress(url)) {
             return;
         }
         const favorites = getFavorites();
@@ -974,6 +974,13 @@ app.on('open-file', (event, filePath) => {
 });
 
 
+// A homepage or favorite may only point at a web page or a local file.
+const ADDRESS_PROTOCOL = /^(?:https?:\/\/|file:\/\/\/)/i;
+
+function isAllowedAddress(value) {
+	return typeof value === 'string' && ADDRESS_PROTOCOL.test(value);
+}
+
 function getFavorites() {
 	const favorites = store.get('favorites');
 	return Array.isArray(favorites) ? favorites.filter(item => typeof item === 'string') : [];
@@ -981,7 +988,7 @@ function getFavorites() {
 
 function getHomepage() {
 	const homepage = store.get('homepage');
-	return typeof homepage === 'string' && homepage.trim() ? homepage : null;
+	return isAllowedAddress(homepage) ? homepage : null;
 }
 
 function sanitizeFavoriteAlias(alias) {
@@ -1043,8 +1050,13 @@ function broadcastPreferences() {
 }
 
 function homeSetter(homepage) {
-	if (typeof homepage === 'string' && homepage.trim()) {
-		store.set('homepage', homepage.trim());
+	const value = typeof homepage === 'string' ? homepage.trim() : '';
+	// The UI only offers web pages and local files; anything else is ignored here too.
+	if (value && !isAllowedAddress(value)) {
+		return;
+	}
+	if (value) {
+		store.set('homepage', value);
 	} else {
 		store.delete('homepage');
 	}
@@ -1052,7 +1064,7 @@ function homeSetter(homepage) {
 }
 
 function favoriteSetter(url, alias) {
-	if (typeof url !== 'string' || !/^(https?:\/\/|file:\/\/\/)/i.test(url)) {
+	if (!isAllowedAddress(url)) {
 		return false;
 	}
 	const favorites = getFavorites();
