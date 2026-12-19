@@ -9,7 +9,6 @@
   "scripts": {
     "start": "electron .",
     "lint": "eslint .",
-    "publish": "electron-builder --publish always",
     "build": "electron-builder",
     "buildLinux": "electron-builder --linux",
     "buildMac": "electron-builder --mac",
@@ -100,6 +99,9 @@
       ]
     },
     "mac": {
+      "target": [
+        "dmg"
+      ],
       "icon": "resources/icon.icns",
       "extraResources": [
         {
@@ -111,13 +113,7 @@
         }
       ]
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "Sinryou",
-        "repo": "FlashBrowser"
-      }
-    ],
+    "publish": null,
     "win": {
       "icon": "resources/icon.ico",
       "target": [

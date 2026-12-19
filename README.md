@@ -34,7 +34,8 @@
 在 [Releases](https://github.com/Sinryou/FlashBrowser/releases) 页面下载。
 
 - **Linux（x64）**：AppImage，已在 Ubuntu 和 Fedora 上测试。
-- **Windows、macOS**：目前没有发布的安装包，可以按[开发](#开发)一节的说明自行构建。
+- **Windows（x64）**：NSIS 安装包。
+- **macOS（x64）**：DMG 安装包。
 
 ## 使用
 
@@ -131,6 +132,6 @@ resources/                应用图标
 - `npm run lint`：运行 ESLint，CI 也会执行。
 - `npm run buildLinux`：构建 Linux AppImage，输出在 `release/`。
 - `npm run build`：为当前系统构建。
-- `npm run buildWin` / `npm run buildMac`：构建 Windows（NSIS，x64）/ macOS 安装包。
+- `npm run buildWin` / `npm run buildMac`：构建 Windows（NSIS）/ macOS（DMG）安装包。
 
-CI 工作流 `.github/workflows/build-linux.yml` 在推送到 `main`、提交 Pull Request 和推送 `v*` 标签时构建 Linux AppImage，其中标签构建会发布为 GitHub Release。Windows 和 macOS 目前没有 CI 构建。
+CI 工作流 `.github/workflows/build.yml` 在推送到 `main`、提交 Pull Request 和推送 `v*` 标签时构建 Linux（AppImage，x64）、Windows（NSIS，x64）和 macOS（DMG，x64）安装包，其中标签构建会发布为 GitHub Release。
