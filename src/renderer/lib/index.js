@@ -29,6 +29,9 @@ navigation.init({
     bookmarks.syncFavoriteButton();
     find.close();
   },
+  // A new tab or an address-bar navigation replaces what the settings page was covering.
+  newTabOpened: () => settings.close(),
+  addressNavigated: () => settings.close(),
   // Guest methods only work from dom-ready on.
   webviewReady: () => toolbar.syncMuteButton(),
   pageNavigated: () => bookmarks.syncFavoriteButton(),
