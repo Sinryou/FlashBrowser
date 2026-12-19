@@ -89,6 +89,9 @@
       "category": "Network",
       "executableName": "FlashBrowser",
       "icon": "resources/icon.png",
+      "files": [
+        "!src/renderer/assets/icons{,/**/*}"
+      ],
       "extraResources": [
         {
           "from": "flashver",
@@ -101,6 +104,9 @@
     },
     "mac": {
       "icon": "resources/icon.icns",
+      "files": [
+        "!src/renderer/assets/icons{,/**/*}"
+      ],
       "extraResources": [
         {
           "from": "flashver/PepperFlashPlayer.plugin",
