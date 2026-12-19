@@ -59,7 +59,10 @@ const MESSAGES = {
       fullscreenExited: 'Exited full screen',
       muted: 'Muted',
       unmuted: 'Unmuted',
-      zoomLevel: 'Zoom: {zoom}%'
+      zoomLevel: 'Zoom: {zoom}%',
+      swfSaving: 'Saving {filename}...',
+      swfSaved: 'Saved {filename}',
+      swfSaveFailed: 'Failed to save SWF'
     },
     bookmarks: {
       hideBar: 'Hide bookmarks bar',
@@ -207,7 +210,10 @@ const MESSAGES = {
       fullscreenExited: '已退出全屏',
       muted: '已静音',
       unmuted: '退出静音',
-      zoomLevel: '缩放：{zoom}%'
+      zoomLevel: '缩放：{zoom}%',
+      swfSaving: '正在保存 {filename}...',
+      swfSaved: '已保存 {filename}',
+      swfSaveFailed: '保存 SWF 失败'
     },
     bookmarks: {
       hideBar: '隐藏书签栏',

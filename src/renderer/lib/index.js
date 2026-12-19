@@ -19,6 +19,7 @@ const toolbar = require('./toolbar.js');
 const find = require('./find.js');
 const commands = require('./commands.js');
 const errorPage = require('./error-page.js');
+const { showToast } = require('./toast.js');
 
 initState();
 i18n.applyTheme();
@@ -74,6 +75,9 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
 });
 
 ipcRenderer.on('app-command', (event, command) => commands.run(command));
+ipcRenderer.on('toast', (_event, message) => {
+  if (typeof message === 'string') showToast(message);
+});
 ipcRenderer.on('open-file', (event, url) => {
   if (typeof url !== 'string') return;
   navigation.openFileInNewTab(url);
