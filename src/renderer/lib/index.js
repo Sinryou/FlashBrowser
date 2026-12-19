@@ -38,6 +38,7 @@ navigation.init({
 windowControls.init();
 fullscreen.init();
 bookmarks.init();
+navigation.setAddressOverrideResolver(bookmarks.consumeCompletedFavorite);
 settings.init();
 toolbar.init();
 
