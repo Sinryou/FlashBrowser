@@ -142,7 +142,9 @@ class Preferences extends EventEmitter {
 
   getFavorites() {
     const favorites = this.store.get('favorites');
-    return Array.isArray(favorites) ? favorites.filter(item => typeof item === 'string') : [];
+    // Validate stored entries again so a hand-edited config cannot put
+    // non-http(s)/file addresses into the UI.
+    return Array.isArray(favorites) ? favorites.filter(isAllowedAddress) : [];
   }
 
   // The aliases of the favorites, without the ones of favorites that are gone.
