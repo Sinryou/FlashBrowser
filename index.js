@@ -436,8 +436,66 @@ function setSessionBlocker(blocker) {
 	if (blocker && !blocker.isBlockingEnabled(session)) {
 		blocker.enableBlockingInSession(session);
 	}
+	// Enabling the blocker puts its own onHeadersReceived listener in the place of
+	// the app's, and disabling it clears the listener altogether.
+	registerHeadersReceivedHandler();
 }
 
+// Electron keeps a single onHeadersReceived listener per session, and the ad blocker
+// needs the event as well. The app's listener is always the registered one: the
+// blocker handles the response headers first, then the app does.
+function registerHeadersReceivedHandler() {
+	mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
+		if (!sessionBlocker) {
+			handleResponseHeaders(details, callback);
+			return;
+		}
+		// The blocker returns the headers with its own policy directives added, or
+		// nothing at all when it leaves them alone.
+		sessionBlocker.onHeadersReceived(details, (result) => {
+			handleResponseHeaders(result.responseHeaders ? { ...details, responseHeaders: result.responseHeaders } : details, callback);
+		});
+	});
+}
+
+// Pages that send no Content Security Policy of their own get a fallback one. It
+// keeps them to web sources (http, https, data, blob) but does not restrict
+// scripts: legacy Flash portals need inline scripts and eval. Treat it as defense
+// in depth only; Chromium itself already refuses, for example, local file loads
+// from web pages, so in practice this policy blocks nothing on its own.
+function handleResponseHeaders(details, callback) {
+	const responseHeaders = details.responseHeaders || {};
+	const headerNames = Object.keys(responseHeaders);
+	let contentType = '';
+	for (const name of headerNames) {
+		if (name.toLowerCase() === 'content-type') {
+			contentType = (responseHeaders[name] || []).join(';').toLowerCase();
+			break;
+		}
+	}
+	if (isSwfUrl(details.url) || contentType.includes('application/x-shockwave-flash') || contentType.includes('application/futuresplash')) {
+		recordSwf(details);
+	}
+	const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
+	const hasCsp = headerNames.some(name => name.toLowerCase() === 'content-security-policy');
+	if (isDocument && !hasCsp && !isSwfUrl(details.url) && /^https?:\/\//i.test(details.url || '')) {
+		const csp = [
+			"default-src 'self' data: blob: http: https:;",
+			"script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: http: https:;",
+			"style-src 'self' 'unsafe-inline' data: blob: http: https:;",
+			"img-src 'self' data: blob: http: https:;",
+			"media-src 'self' data: blob: http: https:;",
+			"object-src 'self' data: blob: http: https:;",
+			"connect-src 'self' data: blob: http: https: ws: wss:;",
+			"frame-src 'self' data: blob: http: https:;"
+		].join(' ');
+		const nextHeaders = { ...responseHeaders };
+		nextHeaders['Content-Security-Policy'] = [csp];
+		callback({ responseHeaders: nextHeaders });
+	} else {
+		callback({ responseHeaders });
+	}
+}
 
 // Log unhandled errors instead of terminating the app immediately, so a
 // recoverable main-process error does not discard the current session.
@@ -704,44 +762,9 @@ app.on('ready',   () => {
 		callback({ requestHeaders: details.requestHeaders });
 	});
 
-	// Pages that send no Content Security Policy of their own get a fallback one. It
-	// keeps them to web sources (http, https, data, blob) but does not restrict
-	// scripts: legacy Flash portals need inline scripts and eval. Treat it as defense
-	// in depth only; Chromium itself already refuses, for example, local file loads
-	// from web pages, so in practice this policy blocks nothing on its own.
-	mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
-		const responseHeaders = details.responseHeaders || {};
-		const headerNames = Object.keys(responseHeaders);
-		let contentType = '';
-		for (const name of headerNames) {
-			if (name.toLowerCase() === 'content-type') {
-				contentType = (responseHeaders[name] || []).join(';').toLowerCase();
-				break;
-			}
-		}
-		if (isSwfUrl(details.url) || contentType.includes('application/x-shockwave-flash') || contentType.includes('application/futuresplash')) {
-			recordSwf(details);
-		}
-		const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
-		const hasCsp = headerNames.some(name => name.toLowerCase() === 'content-security-policy');
-		if (isDocument && !hasCsp && !isSwfUrl(details.url) && /^https?:\/\//i.test(details.url || '')) {
-			const csp = [
-				"default-src 'self' data: blob: http: https:;",
-				"script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: http: https:;",
-				"style-src 'self' 'unsafe-inline' data: blob: http: https:;",
-				"img-src 'self' data: blob: http: https:;",
-				"media-src 'self' data: blob: http: https:;",
-				"object-src 'self' data: blob: http: https:;",
-				"connect-src 'self' data: blob: http: https: ws: wss:;",
-				"frame-src 'self' data: blob: http: https:;"
-			].join(' ');
-			const nextHeaders = { ...responseHeaders };
-			nextHeaders['Content-Security-Policy'] = [csp];
-			callback({ responseHeaders: nextHeaders });
-		} else {
-			callback({ responseHeaders });
-		}
-	});
+    // Response headers: the fallback Content Security Policy and the SWF sizes.
+    registerHeadersReceivedHandler();
+
     
     mainWindow.on('closed', () => {
         rendererReady = false;
