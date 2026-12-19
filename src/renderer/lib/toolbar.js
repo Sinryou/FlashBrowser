@@ -37,6 +37,7 @@ function createButton(id, icon, titleKey, onClick) {
   button.className = 'fs-button';
   button.innerHTML = ICONS[icon];
   button.dataset.i18nTitle = titleKey;
+  button.dataset.i18nAriaLabel = titleKey;
   button.onclick = onClick;
   return button;
 }
