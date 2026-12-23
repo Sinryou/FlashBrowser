@@ -21,6 +21,7 @@ const {
 const adblock = require('./adblock.js');
 const { handleBeforeInput } = require('./shortcuts.js');
 const { registerIpc } = require('./ipc.js');
+const { setupLinuxAppImageDesktopIntegration } = require('./desktop-integration.js');
 
 // Log unhandled errors instead of terminating the app immediately, so a
 // recoverable main-process error does not discard the current session.
@@ -119,6 +120,7 @@ function configureSessionPermissions(session) {
 
 function onReady() {
   applyLocaleChrome();
+  setupLinuxAppImageDesktopIntegration();
 
   // A file from the command line, or one handed over before the window was
   // ready, is opened by the UI in its first tab.

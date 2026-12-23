@@ -71,6 +71,8 @@
 
 **命令行**：把 SWF 文件的路径或指向 SWF 的网址作为参数传入，会在新标签页中打开它，例如 `FlashBrowser.exe D:\Achilles.swf`。应用已经在运行时，文件会交给现有的窗口。
 
+**Linux 桌面快捷方式**：首次运行打包的 AppImage 时，会在 `~/.local/share/applications/` 创建 `FlashBrowser.desktop`，并在 `~/.local/share/icons/hicolor/512x512/apps/` 安装应用图标，同时刷新图标缓存与桌面数据库。已经存在的文件不会被修改或覆盖。
+
 ## 开发
 
 ### 前置条件
@@ -102,6 +104,7 @@ src/
 │   ├── shortcuts.js             键盘快捷键
 │   ├── flash-plugin.js          Flash 插件的路径与运行参数
 │   ├── flashversion.js          从插件文件读取版本号
+│   ├── desktop-integration.js   Linux AppImage 首次运行的桌面快捷方式与图标安装
 │   └── store.js                 用户数据目录里 JSON 文件的读写
 ├── preload/               注入到每个网页的兼容脚本 flash-compat.js
 ├── renderer/              浏览器界面
