@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Right-click menu on the bookmarks bar: add a favorite, hide the bar, change the alias of a bookmark, move it or delete it.
 - Tooltips for the favorite, homepage, full screen and mute buttons; notifications are shown at the top of the page and report the zoom percentage.
 - Windows Flash plugin `flashver/pepflashplayer.dll` (34.0.0.330) added to the repository.
+- Linux AppImage: on first launch, a `FlashBrowser.desktop` shortcut is created in `~/.local/share/applications/` and the application icon is installed in `~/.local/share/icons/hicolor/512x512/apps/`, then the icon cache and desktop database are refreshed; existing files are left untouched, even if their contents differ.
 
 ### Changed
 

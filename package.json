@@ -95,6 +95,10 @@
           "filter": [
             "libpepflashplayer.so"
           ]
+        },
+        {
+          "from": "resources/icon.png",
+          "to": "icon.png"
         }
       ]
     },
