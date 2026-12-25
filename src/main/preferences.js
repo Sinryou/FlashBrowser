@@ -5,7 +5,7 @@ const {
   resolveLocale,
   createTranslator
 } = require('../shared/locales.js');
-const { isAllowedAddress, normalizeSearchEngine } = require('../shared/url-utils.js');
+const { isAllowedAddress, normalizeAllowedAddress, normalizeSearchEngine } = require('../shared/url-utils.js');
 const Store = require('./store.js');
 
 function normalizeThemePreference(value) {
@@ -116,9 +116,10 @@ class Preferences extends EventEmitter {
 
   // An empty homepage restores the default start page.
   setHomepage(homepage) {
-    const value = typeof homepage === 'string' ? homepage.trim() : '';
+    const raw = typeof homepage === 'string' ? homepage.trim() : '';
+    const value = raw ? normalizeAllowedAddress(raw) : '';
     // The UI only offers web pages and local files; anything else is ignored here too.
-    if (value && !isAllowedAddress(value)) {
+    if (raw && !value) {
       return;
     }
     const previous = this.getHomepage() || '';
@@ -134,17 +135,26 @@ class Preferences extends EventEmitter {
   }
 
   getHomepage() {
-    const homepage = this.store.get('homepage');
-    return isAllowedAddress(homepage) ? homepage : null;
+    return normalizeAllowedAddress(this.store.get('homepage'));
   }
 
   // ---- Favorites ----
 
   getFavorites() {
     const favorites = this.store.get('favorites');
-    // Validate stored entries again so a hand-edited config cannot put
-    // non-http(s)/file addresses into the UI.
-    return Array.isArray(favorites) ? favorites.filter(isAllowedAddress) : [];
+    if (!Array.isArray(favorites)) return [];
+    // Validate and normalize stored entries so a hand-edited config cannot put
+    // non-http(s)/file addresses into the UI and URL matching remains canonical.
+    const seen = new Set();
+    const normalized = [];
+    for (const item of favorites) {
+      const url = normalizeAllowedAddress(item);
+      if (url && !seen.has(url)) {
+        seen.add(url);
+        normalized.push(url);
+      }
+    }
+    return normalized;
   }
 
   // The aliases of the favorites, without the ones of favorites that are gone.
@@ -152,10 +162,13 @@ class Preferences extends EventEmitter {
     const stored = this.getStoredFavoriteAliases();
     const favorites = this.getFavorites();
     const aliases = {};
-    for (const [url, alias] of Object.entries(stored)) {
+    for (const [rawUrl, alias] of Object.entries(stored)) {
+      const url = normalizeAllowedAddress(rawUrl);
       const value = this.sanitizeAlias(alias);
-      if (favorites.includes(url) && value) {
-        aliases[url] = value;
+      if (url && favorites.includes(url) && value) {
+        if (!Object.prototype.hasOwnProperty.call(aliases, url) || rawUrl === url) {
+          aliases[url] = value;
+        }
       }
     }
     return aliases;
@@ -163,58 +176,67 @@ class Preferences extends EventEmitter {
 
   // Adds the page to the favorites and optionally names it.
   addFavorite(url, alias) {
-    if (!isAllowedAddress(url)) {
+    const normalizedUrl = normalizeAllowedAddress(url);
+    if (!normalizedUrl) {
       return;
     }
     const favorites = this.getFavorites();
+    const aliases = this.getFavoriteAliases();
+    const alreadyFavorite = favorites.includes(normalizedUrl);
     let changed = false;
-    if (favorites.indexOf(url) === -1) {
-      favorites.push(url);
-      this.store.set('favorites', favorites);
+    if (!alreadyFavorite) {
+      favorites.push(normalizedUrl);
       changed = true;
     }
     if (alias !== undefined) {
-      const aliases = this.getStoredFavoriteAliases();
       const value = this.sanitizeAlias(alias);
-      const previous = typeof aliases[url] === 'string' ? aliases[url] : '';
-      if (value && value !== previous) {
-        aliases[url] = value;
-        this.store.set('favoriteAliases', aliases);
-        changed = true;
-      } else if (!value && Object.prototype.hasOwnProperty.call(aliases, url)) {
-        delete aliases[url];
-        this.store.set('favoriteAliases', aliases);
+      const previous = typeof aliases[normalizedUrl] === 'string' ? aliases[normalizedUrl] : '';
+      if (value) {
+        if (value !== previous) {
+          aliases[normalizedUrl] = value;
+          changed = true;
+        }
+      } else if (!alreadyFavorite && Object.prototype.hasOwnProperty.call(aliases, normalizedUrl)) {
+        delete aliases[normalizedUrl];
         changed = true;
       }
     }
     if (changed) {
+      this.store.set('favorites', favorites);
+      this.store.set('favoriteAliases', aliases);
       this.emitChange();
     }
   }
 
   toggleFavorite(url) {
-    if (!isAllowedAddress(url)) {
+    const normalizedUrl = normalizeAllowedAddress(url);
+    if (!normalizedUrl) {
       return;
     }
     const favorites = this.getFavorites();
-    const index = favorites.indexOf(url);
+    const aliases = this.getFavoriteAliases();
+    const index = favorites.indexOf(normalizedUrl);
     if (index === -1) {
-      favorites.push(url);
+      favorites.push(normalizedUrl);
     } else {
       favorites.splice(index, 1);
-      this.deleteStoredAlias(url);
+      delete aliases[normalizedUrl];
     }
     this.store.set('favorites', favorites);
+    this.store.set('favoriteAliases', aliases);
     this.emitChange();
   }
 
   removeFavorite(url) {
-    if (typeof url !== 'string') return;
+    const normalizedUrl = normalizeAllowedAddress(url);
+    if (!normalizedUrl) return;
     const favorites = this.getFavorites();
-    const nextFavorites = favorites.filter(item => item !== url);
+    const nextFavorites = favorites.filter(item => item !== normalizedUrl);
     if (nextFavorites.length === favorites.length) return;
+    const aliases = this.getFavoriteAliases();
+    delete aliases[normalizedUrl];
     this.store.set('favorites', nextFavorites);
-    this.deleteStoredAlias(url);
+    this.store.set('favoriteAliases', aliases);
     this.emitChange();
   }
 
@@ -231,22 +253,23 @@ class Preferences extends EventEmitter {
 
   // An empty alias removes it.
   setFavoriteAlias(url, alias) {
-    if (typeof url !== 'string' || !this.getFavorites().includes(url)) {
+    const normalizedUrl = normalizeAllowedAddress(url);
+    if (!normalizedUrl || !this.getFavorites().includes(normalizedUrl)) {
       return;
     }
-    const aliases = this.getStoredFavoriteAliases();
+    const aliases = this.getFavoriteAliases();
     const value = this.sanitizeAlias(alias);
-    const hadKey = Object.prototype.hasOwnProperty.call(aliases, url);
+    const hadKey = Object.prototype.hasOwnProperty.call(aliases, normalizedUrl);
     if (value) {
-      if (hadKey && aliases[url] === value) {
+      if (hadKey && aliases[normalizedUrl] === value) {
         return;
       }
-      aliases[url] = value;
+      aliases[normalizedUrl] = value;
     } else {
       if (!hadKey) {
         return;
       }
-      delete aliases[url];
+      delete aliases[normalizedUrl];
     }
     this.store.set('favoriteAliases', aliases);
     this.emitChange();
@@ -254,9 +277,10 @@ class Preferences extends EventEmitter {
 
   // Moves a favorite one place: -1 towards the start, 1 towards the end.
   moveFavorite(url, direction) {
-    if (typeof url !== 'string') return;
+    const normalizedUrl = normalizeAllowedAddress(url);
+    if (!normalizedUrl) return;
     const favorites = this.getFavorites();
-    const index = favorites.indexOf(url);
+    const index = favorites.indexOf(normalizedUrl);
     const target = index + direction;
     if (index === -1 || target < 0 || target >= favorites.length || target === index) {
       return;
@@ -274,14 +298,6 @@ class Preferences extends EventEmitter {
 
   sanitizeAlias(alias) {
     return typeof alias === 'string' ? alias.trim() : '';
-  }
-
-  deleteStoredAlias(url) {
-    const aliases = this.getStoredFavoriteAliases();
-    if (Object.prototype.hasOwnProperty.call(aliases, url)) {
-      delete aliases[url];
-      this.store.set('favoriteAliases', aliases);
-    }
   }
 
   // ---- Ad blocker ----
