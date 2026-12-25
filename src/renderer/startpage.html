@@ -181,9 +181,11 @@
     const STORAGE_KEY = 'searchEngine';
 
     let engine = ENGINES[0];
-    const engineFromQuery = new URLSearchParams(location.search).get('engine');
-    if (engineFromQuery) {
-      engine = ENGINES.find(e => e.id === engineFromQuery) || engine;
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    const queryParams = new URLSearchParams(location.search);
+    const engineFromUrl = hashParams.get('engine') || queryParams.get('engine');
+    if (engineFromUrl) {
+      engine = ENGINES.find(e => e.id === engineFromUrl) || engine;
     } else {
       try {
         engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
@@ -221,12 +223,9 @@
     }
     showSelection();
 
-    // Opens a URL as typed, anything else goes to the search engine.
-    // Bare host names get http:// because many Flash sites have no https.
+    // Resolve user input using the same logic as the browser address bar.
     function toUrl(text) {
-      if (/^(https?|file):\/\//i.test(text)) return URL_UTILS.resolveAddress(text, engine.id);
-      if (URL_UTILS.isLikelyUrl(text)) return 'http://' + text;
-      return URL_UTILS.getSearchUrl(text, engine.id);
+      return URL_UTILS.resolveAddress(text, engine.id);
     }
 
     document.querySelector('form').onsubmit = event => {
