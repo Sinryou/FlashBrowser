@@ -1,9 +1,10 @@
 const { ipcRenderer } = require('electron');
-const { state, t, isAllowedAddress, isStartPage } = require('./state.js');
+const { state, t, isStartPage, normalizeAllowedAddress } = require('./state.js');
 const { createFocusTrap } = require('./focus-trap.js');
 const { getTabView, getActiveWebview, getAddressBar, getAddressBarWrapper } = require('./navigation.js');
 const { createIcon, ICONS } = require('./icons.js');
 const { showToast } = require('./toast.js');
+const find = require('./find.js');
 
 let favoriteButton = null;
 let bookmarksBar = null;
@@ -70,14 +71,17 @@ function init() {
   favoriteDialogForm.addEventListener('submit', event => {
     event.preventDefault();
     if (favoriteDialogMode === 'add') {
-      const url = favoriteDialogUrl.value.trim();
-      if (!isAllowedAddress(url)) {
+      const url = normalizeAllowedAddress(favoriteDialogUrl.value);
+      if (!url) {
         setFavoriteDialogError(t('bookmarks.invalidUrl'));
         favoriteDialogUrl.focus();
         return;
       }
+      const alreadyFavorite = state.favorites.includes(url);
       ipcRenderer.send('add-favorite', url, favoriteDialogAlias.value.trim());
-      showToast(t('toast.favoriteAdded'));
+      if (!alreadyFavorite) {
+        showToast(t('toast.favoriteAdded'));
+      }
     } else {
       ipcRenderer.send('set-favorite-alias', favoriteDialogUrl.value, favoriteDialogAlias.value.trim());
     }
@@ -111,7 +115,10 @@ function render() {
 // cannot be asked (it shows a plugin document, for example), the one in the
 // address bar.
 function getCurrentFavoriteUrl() {
-  const isFavoriteAddress = value => isAllowedAddress(value) && !isStartPage(value.trim());
+  const getNormalizedFavoriteAddress = value => {
+    const normalized = normalizeAllowedAddress(value);
+    return normalized && !isStartPage(normalized) ? normalized : null;
+  };
   const webview = getActiveWebview();
   let url = '';
   if (webview) {
@@ -121,10 +128,7 @@ function getCurrentFavoriteUrl() {
       url = '';
     }
   }
-  if (!isFavoriteAddress(url)) {
-    url = getAddressBar().value || '';
-  }
-  return isFavoriteAddress(url) ? url.trim() : null;
+  return getNormalizedFavoriteAddress(url) || getNormalizedFavoriteAddress(getAddressBar().value || '');
 }
 
 function syncFavoriteButton() {
@@ -192,7 +196,10 @@ function renderBookmarksBar() {
   bookmarksBar.hidden = !visible;
   document.body.classList.toggle('bookmarks-bar-visible', visible);
   bookmarksBar.textContent = '';
-  if (!visible) return;
+  if (!visible) {
+    find.updatePosition();
+    return;
+  }
   items.forEach(url => {
     const item = document.createElement('button');
     item.type = 'button';
@@ -216,6 +223,7 @@ function renderBookmarksBar() {
     });
     bookmarksBar.appendChild(item);
   });
+  find.updatePosition();
 }
 
 // ---- Menu of the bookmarks bar ----
@@ -292,7 +300,7 @@ function openAddFavoriteDialog() {
   favoriteDialogTitle.textContent = t('bookmarks.addTitle');
   favoriteDialogUrl.readOnly = false;
   favoriteDialogUrl.value = getCurrentFavoriteUrl() || '';
-  favoriteDialogAlias.value = '';
+  favoriteDialogAlias.value = favoriteDialogUrl.value ? getFavoriteAlias(favoriteDialogUrl.value) : '';
   setFavoriteDialogError('');
   favoriteDialog.hidden = false;
   favoriteDialogFocusTrap.activate();
@@ -330,7 +338,7 @@ function isFavoriteDialogOpen() {
 
 function openFavoriteLink(event) {
   event.preventDefault();
-  getTabView().newTab(event.currentTarget.href);
+  getTabView().newTab(event.currentTarget.dataset.url || event.currentTarget.href);
 }
 
 function createFavoritesList() {
@@ -358,6 +366,7 @@ function createFavoritesList() {
     const link = document.createElement('a');
     link.className = 'favorite-link';
     link.href = url;
+    link.dataset.url = url;
     link.title = url;
     link.textContent = getFavoriteDisplayName(url);
     link.onclick = openFavoriteLink;
@@ -404,6 +413,7 @@ function completeFavorite(event) {
   const addressBar = getAddressBar();
   const typed = addressBar.value;
   if (!typed || !Array.isArray(state.favorites)) return;
+  if (addressBar.selectionStart !== typed.length || addressBar.selectionEnd !== typed.length) return;
   const typedLower = typed.toLowerCase();
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed);
   let matchedUrl = null;

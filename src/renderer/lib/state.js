@@ -2,7 +2,7 @@ const path = require('path');
 const { ipcRenderer } = require('electron');
 const { pathToFileURL } = require('url');
 const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('../../shared/locales.js');
-const { isAllowedAddress, normalizeSearchEngine } = require('../../shared/url-utils.js');
+const { isAllowedAddress, normalizeAllowedAddress, normalizeSearchEngine } = require('../../shared/url-utils.js');
 
 // Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
 const START_PAGE_BASE = pathToFileURL(path.join(__dirname, '..', 'startpage.html')).href;
@@ -34,9 +34,19 @@ function t(key, vars) {
 
 function normalizePreferences(preferences) {
   const language = LANGUAGE_PREFERENCES.includes(preferences.language) ? preferences.language : 'auto';
+  const rawFavorites = Array.isArray(preferences.favorites) ? preferences.favorites : [];
+  const favorites = [];
+  const seen = new Set();
+  for (const item of rawFavorites) {
+    const normalized = normalizeAllowedAddress(item);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      favorites.push(normalized);
+    }
+  }
   const aliases = preferences.favoriteAliases;
   return {
-    favorites: Array.isArray(preferences.favorites) ? preferences.favorites.filter(isAllowedAddress) : [],
+    favorites,
     favoriteAliases: aliases && typeof aliases === 'object' && !Array.isArray(aliases) ? aliases : {},
     showBookmarksBar: preferences.showBookmarksBar !== false,
     language,
@@ -84,5 +94,6 @@ module.exports = {
   setLocale,
   getStartPageUrl,
   isStartPage,
-  isAllowedAddress
+  isAllowedAddress,
+  normalizeAllowedAddress
 };

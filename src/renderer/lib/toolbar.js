@@ -1,5 +1,5 @@
 const { ipcRenderer } = require('electron');
-const { t, isAllowedAddress } = require('./state.js');
+const { t, normalizeAllowedAddress } = require('./state.js');
 const { getActiveWebview, getAddressBar } = require('./navigation.js');
 const { toggleFullscreen } = require('./fullscreen.js');
 const settings = require('./settings.js');
@@ -44,9 +44,11 @@ function createButton(id, icon, titleKey, onClick) {
 
 // An empty address restores the default start page.
 function setHomepage() {
-  const homepage = getAddressBar().value.trim();
-  if (homepage && !isAllowedAddress(homepage)) {
-    console.warn('Invalid URL protocol:', homepage);
+  const raw = getAddressBar().value.trim();
+  const homepage = raw ? normalizeAllowedAddress(raw) : '';
+  if (raw && !homepage) {
+    console.warn('Invalid URL protocol:', raw);
+    showToast(t('bookmarks.invalidUrl'));
     return;
   }
   ipcRenderer.send('set-homepage', homepage);
