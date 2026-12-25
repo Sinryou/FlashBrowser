@@ -27,25 +27,35 @@
   ).split(/\s+/));
 
   const FILE_EXTENSIONS = new Set((
-    'js json html htm css txt md py ts tsx jsx java c cpp h sh zip rar 7z png jpg jpeg gif svg pdf doc docx xls xlsx mp3 mp4 exe dmg iso apk'
+    'js mjs cjs json html htm css txt md py ts tsx jsx java c cpp h sh swf php xml csv yml yaml toml log sql zip rar 7z png jpg jpeg gif svg pdf doc docx xls xlsx mp3 mp4 exe dmg iso apk'
   ).split(/\s+/));
 
-  // Validates that value is a well-formed http(s) or file URL that can actually
+  const EXPLICIT_SCHEME_WITH_SLASHES = /^[a-z][a-z0-9+.-]*:\/\//i;
+  const ALLOWED_SCHEME_WITH_SLASHES = /^(?:https?|file):\/\//i;
+  const DISALLOWED_INLINE_SCHEMES = /^(?:javascript|data|vbscript|about|blob|filesystem|chrome|devtools|mailto|tel):/i;
+
+  // Validates and serializes a well-formed http(s) or file URL that can actually
   // be opened; a matching protocol prefix alone is not enough ("http://" or
   // "https://exa mple.com" must be rejected just like resolveAddress does).
-  function isAllowedAddress(value) {
-    if (typeof value !== 'string') return false;
+  function normalizeAllowedAddress(value) {
+    if (typeof value !== 'string') return null;
     const text = value.trim();
-    if (!ADDRESS_PROTOCOL.test(text)) return false;
+    if (!ADDRESS_PROTOCOL.test(text)) return null;
     try {
       const url = new URL(text);
       if (url.protocol === 'http:' || url.protocol === 'https:') {
-        return !!url.hostname;
+        if (!url.hostname) return null;
+      } else if (url.protocol !== 'file:') {
+        return null;
       }
-      return url.protocol === 'file:';
+      return /["\s<>]/.test(url.href) ? null : url.href;
     } catch (error) {
-      return false;
+      return null;
     }
+  }
+
+  function isAllowedAddress(value) {
+    return normalizeAllowedAddress(value) !== null;
   }
 
   function normalizeSearchEngine(value) {
@@ -59,6 +69,8 @@
 
   function isLikelyUrl(text) {
     if (/\s/.test(text)) return false;
+    const authority = text.split(/[/?#]/)[0];
+    if (authority.includes('@')) return false;
     if (/^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/\S*)?$/i.test(text)) return true;
     if (/^\[[0-9a-f:.]+\](:\d+)?(\/\S*)?$/i.test(text)) return true;
     if (!text.includes('.')) return false;
@@ -69,7 +81,7 @@
       return false;
     }
     if (!url.hostname || !url.hostname.includes('.')) return false;
-    const rawHost = text.split(/[/?#]/)[0].replace(/:\d+$/, '');
+    const rawHost = authority.replace(/:\d+$/, '');
     if (/[^\u0020-\u007E]/.test(rawHost)) return true;
     const labels = url.hostname.toLowerCase().split('.');
     const tld = labels[labels.length - 1];
@@ -82,13 +94,20 @@
   }
 
   // Resolves user input into a safe serialized http(s)/file URL, or null when it
-  // must not be opened. Bare host names get http:// because many Flash sites have
-  // no https; everything else goes to the configured search engine.
+  // must not be opened. Bare host names (including host:port) get http:// because
+  // many Flash sites have no https; everything else goes to the search engine.
   function resolveAddress(input, engineId) {
     const text = typeof input === 'string' ? input.trim() : '';
     if (!text) return null;
-    let candidate = text;
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) {
+    let candidate;
+    if (EXPLICIT_SCHEME_WITH_SLASHES.test(text)) {
+      if (!ALLOWED_SCHEME_WITH_SLASHES.test(text)) return null;
+      candidate = text;
+    } else if (/^file:/i.test(text)) {
+      candidate = text;
+    } else if (DISALLOWED_INLINE_SCHEMES.test(text)) {
+      return null;
+    } else {
       candidate = isLikelyUrl(text) ? `http://${text}` : getSearchUrl(text, engineId);
     }
     if (!/^(?:https?|file):/i.test(candidate)) return null;
@@ -104,6 +123,7 @@
   return {
     ADDRESS_PROTOCOL,
     SEARCH_ENGINE_IDS,
+    normalizeAllowedAddress,
     isAllowedAddress,
     normalizeSearchEngine,
     getSearchUrl,
