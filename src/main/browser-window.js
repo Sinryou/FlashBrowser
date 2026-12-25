@@ -1,13 +1,16 @@
-const { BrowserWindow, screen } = require('electron');
+const { BrowserWindow, screen, session } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { preferences } = require('./preferences.js');
+const { isAllowedAddress } = require('../shared/url-utils.js');
+
+const UI_PARTITION = 'app-ui';
 
 let mainWindow = null;
 let flushWindowBoundsFn = null;
-// A file handed over while the UI could not receive it yet: either the window
+// Files handed over while the UI could not receive them yet: either the window
 // did not exist, or its page had not finished loading.
-let pendingOpenUrl = null;
+let pendingOpenUrls = [];
 let rendererReady = false;
 // Whether the next full screen transition was started by the user, who then
 // gets a notification for it.
@@ -17,9 +20,8 @@ function getMainWindow() {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
 }
 
-function getSession() {
-  const window = getMainWindow();
-  return window ? window.webContents.session : null;
+function getGuestSession() {
+  return session.defaultSession || null;
 }
 
 // Sends to the browser UI page; dropped while there is none.
@@ -35,7 +37,9 @@ function openUrlInWindow(url) {
   if (!url) return;
   const window = getMainWindow();
   if (!window || !rendererReady) {
-    pendingOpenUrl = url;
+    if (!pendingOpenUrls.includes(url)) {
+      pendingOpenUrls.push(url);
+    }
     return;
   }
   window.webContents.send('open-file', url);
@@ -43,11 +47,11 @@ function openUrlInWindow(url) {
   window.focus();
 }
 
-// The file that was kept while the UI was not there yet, if any.
-function takePendingOpenUrl() {
-  const url = pendingOpenUrl;
-  pendingOpenUrl = null;
-  return url;
+// The files that were kept while the UI was not there yet, if any.
+function takePendingOpenUrls() {
+  const urls = pendingOpenUrls;
+  pendingOpenUrls = [];
+  return urls;
 }
 
 function getBrowserUiUrl() {
@@ -74,20 +78,26 @@ function hardenMainWindowContents(window) {
     event.preventDefault();
   });
   window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
-    // Guests never get Node.js, the remote module, or a custom preload. The
-    // compatibility script is injected through the session preloads instead.
+    // Guests run in the default session (separate from the UI partition) and
+    // never get Node.js, the remote module, or a custom preload. The
+    // compatibility script is injected through the guest session preloads instead.
     delete webPreferences.preload;
+    delete webPreferences.preloadURL;
+    delete webPreferences.partition;
     webPreferences.nodeIntegration = false;
     webPreferences.nodeIntegrationInSubFrames = false;
     webPreferences.enableRemoteModule = false;
-    if (typeof params.src !== 'string' || !/^(?:https?:\/\/|file:\/\/)/i.test(params.src)) {
+    if (typeof params.src !== 'string' || !isAllowedAddress(params.src)) {
       event.preventDefault();
     }
   });
 }
 
-// initialOpenUrl, if any, is shown by the UI in its first tab.
-function createMainWindow(initialOpenUrl) {
+// initialOpenUrls, if any, are shown by the UI in its opening tabs.
+function createMainWindow(initialOpenUrls = []) {
+  const openUrls = Array.isArray(initialOpenUrls)
+    ? initialOpenUrls.filter(url => typeof url === 'string' && url)
+    : (initialOpenUrls ? [initialOpenUrls] : []);
   const isMac = process.platform === 'darwin';
   const isWin = process.platform === 'win32';
   const windowBounds = preferences.getWindowBounds();
@@ -114,14 +124,17 @@ function createMainWindow(initialOpenUrl) {
     backgroundColor: preferences.getThemeBackgroundColor(),
     webPreferences: {
       // electron-navigation needs Node.js and the remote module in the page.
+      // Run the UI in a dedicated partition so guest preloads, adblockers,
+      // and webRequest hooks stay scoped to the guest session.
+      partition: UI_PARTITION,
       nodeIntegration: true,
       webviewTag: true,
       plugins: true,
       contextIsolation: false,
       enableRemoteModule: true,
-      // A file from the command line, or one handed over before the window was
-      // ready, reaches the UI as "--open=<url>" at the end of its process.argv.
-      additionalArguments: initialOpenUrl ? [`--open=${initialOpenUrl}`] : []
+      // Files from the command line, or handed over before the window was
+      // ready, reach the UI as "--open=<url>" at the end of its process.argv.
+      additionalArguments: openUrls.map(url => `--open=${url}`)
     }
   };
   if (Number.isFinite(savedX) && Number.isFinite(savedY)) {
@@ -195,10 +208,12 @@ function createMainWindow(initialOpenUrl) {
   window.webContents.on('did-finish-load', () => {
     rendererReady = true;
     sendFullscreenState();
-    if (pendingOpenUrl) {
-      const url = pendingOpenUrl;
-      pendingOpenUrl = null;
-      window.webContents.send('open-file', url);
+    if (pendingOpenUrls.length > 0) {
+      const urls = pendingOpenUrls;
+      pendingOpenUrls = [];
+      for (const url of urls) {
+        window.webContents.send('open-file', url);
+      }
     }
   });
 
@@ -328,10 +343,10 @@ module.exports = {
   createMainWindow,
   loadBrowserUi,
   getMainWindow,
-  getSession,
+  getGuestSession,
   sendToWindow,
   openUrlInWindow,
-  takePendingOpenUrl,
+  takePendingOpenUrls,
   toggleFullScreen,
   exitFullScreen,
   flushWindowBounds

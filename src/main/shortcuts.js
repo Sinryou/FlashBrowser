@@ -2,6 +2,7 @@ const { app, dialog } = require('electron');
 const { t } = require('./preferences.js');
 const {
   getMainWindow,
+  getGuestSession,
   toggleFullScreen,
   flushWindowBounds,
   sendToWindow
@@ -126,7 +127,11 @@ async function clearCacheAndRestart() {
       return;
     }
     try {
-      await window.webContents.session.clearCache();
+      const guestSession = getGuestSession();
+      await Promise.all([
+        guestSession ? guestSession.clearCache() : Promise.resolve(),
+        window.webContents.session.clearCache()
+      ]);
     } catch (error) {
       console.error('Failed to clear cache:', error);
       return;

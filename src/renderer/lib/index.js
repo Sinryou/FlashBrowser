@@ -116,15 +116,19 @@ new MutationObserver(() => {
 i18n.render();
 openInitialTab();
 
-// The first tab shows a file from the command line, else the homepage, else the start page.
+// The opening tabs show any files from the command line, else the homepage, else the start page.
 function openInitialTab() {
-  // A file from the command line reaches the UI as "--open=<url>" in its
+  // Files from the command line reach the UI as "--open=<url>" in its
   // process.argv (see the main process).
   const OPEN_ARGUMENT = '--open=';
-  const openArgument = process.argv.find(argument => typeof argument === 'string' && argument.startsWith(OPEN_ARGUMENT));
-  const openUrl = openArgument ? openArgument.slice(OPEN_ARGUMENT.length) : '';
-  if (/^(?:https?|file):\/\//i.test(openUrl)) {
-    navigation.openFileInNewTab(openUrl);
+  const openUrls = process.argv
+    .filter(argument => typeof argument === 'string' && argument.startsWith(OPEN_ARGUMENT))
+    .map(argument => argument.slice(OPEN_ARGUMENT.length))
+    .filter(url => /^(?:https?|file):\/\//i.test(url));
+  if (openUrls.length > 0) {
+    for (const openUrl of openUrls) {
+      navigation.openFileInNewTab(openUrl);
+    }
   } else if (state.homepage) {
     navigation.getTabView().newTab(state.homepage, { icon: 'clean' });
   } else {

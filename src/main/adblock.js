@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { app, ipcMain } = require('electron');
 const { preferences } = require('./preferences.js');
-const { getMainWindow, getSession, sendToWindow } = require('./browser-window.js');
+const { getMainWindow, getGuestSession, sendToWindow } = require('./browser-window.js');
 const { installResponseHeadersHandler } = require('./web-request.js');
 
 const CACHE_FILE = 'adblock-engine.bin';
@@ -150,7 +150,7 @@ async function loadAdblocker() {
 // Starts blocking the requests of the session (blocker), stops it (null), or switches
 // the engine doing it.
 function setSessionBlocker(blocker) {
-  const session = getSession();
+  const session = getGuestSession();
   if (!session) return;
   if (sessionBlocker && sessionBlocker.isBlockingEnabled(session)) {
     const context = sessionBlocker.contexts && typeof sessionBlocker.contexts.get === 'function'

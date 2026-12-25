@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { app, ipcMain, BrowserWindow, dialog } = require('electron');
+const { app, ipcMain, dialog } = require('electron');
 const { preferences, t } = require('./preferences.js');
 const {
   getMainWindow,
+  getGuestSession,
   sendToWindow,
   toggleFullScreen,
   exitFullScreen
@@ -37,17 +38,28 @@ function updateDownloadProgress(targetWindow) {
   }
   let received = 0;
   let total = 0;
+  let hasUnknownTotal = false;
   for (const item of activeSwfDownloads) {
+    const itemTotal = item.getTotalBytes();
+    if (itemTotal <= 0) {
+      hasUnknownTotal = true;
+      break;
+    }
     received += item.getReceivedBytes();
-    total += item.getTotalBytes();
+    total += itemTotal;
   }
-  targetWindow.setProgressBar(total > 0 ? received / total : 2);
+  targetWindow.setProgressBar(hasUnknownTotal || total <= 0 ? 2 : Math.min(1, received / total));
 }
 
-// Scoped SWF download using a self-cleaning will-download listener with a start
-// timeout, so failed requests or concurrent downloads cannot leak listeners.
+// Scoped SWF download on the guest session using a self-cleaning will-download
+// listener with a start timeout, so failed requests or concurrent downloads
+// cannot leak listeners.
 function downloadSwf(targetWindow, url) {
-  const session = targetWindow.webContents.session;
+  const session = getGuestSession();
+  if (!session) {
+    sendToWindow('toast', t('toast.swfSaveFailed'));
+    return;
+  }
   let settled = false;
   let timer = null;
 
@@ -106,7 +118,7 @@ function downloadSwf(targetWindow, url) {
   }, DOWNLOAD_START_TIMEOUT_MS);
 
   try {
-    targetWindow.webContents.downloadURL(url);
+    session.downloadURL(url);
   } catch (error) {
     cleanup();
     console.error('Failed to start SWF download:', error);
@@ -199,7 +211,7 @@ function registerIpc() {
       }
       return;
     }
-    const targetWindow = BrowserWindow.getFocusedWindow() || getMainWindow();
+    const targetWindow = getMainWindow();
     if (!targetWindow) return;
     downloadSwf(targetWindow, url);
   });
