@@ -2,6 +2,7 @@ const { ipcRenderer } = require('electron');
 const { getAddressBar, getTabView, getActiveWebview, openStartPageInNewTab } = require('./navigation.js');
 const find = require('./find.js');
 const settings = require('./settings.js');
+const { isFavoriteDialogOpen } = require('./bookmarks.js');
 const { setZoom, ZOOM_STEP } = require('./toolbar.js');
 
 function withActiveWebview(callback) {
@@ -46,7 +47,9 @@ function run(command) {
       withActiveWebview(webview => webview.goForward());
       break;
     case 'find':
-      find.open();
+      if (!settings.isOpen() && !isFavoriteDialogOpen()) {
+        find.open();
+      }
       break;
     case 'zoom-in':
       setZoom(ZOOM_STEP);

@@ -1,6 +1,7 @@
 const { ipcRenderer } = require('electron');
 const { state, t } = require('./state.js');
 const { createFocusTrap } = require('./focus-trap.js');
+const find = require('./find.js');
 const {
   renderBookmarksBar,
   createFavoritesList,
@@ -111,6 +112,7 @@ function toggle() {
     close();
     return;
   }
+  find.close();
   renderFavoritesList();
   settingsOverlay.style.display = 'block';
   settingsOverlay.setAttribute('aria-hidden', 'false');
@@ -135,6 +137,10 @@ function closeTopmost() {
   }
   if (isOpen()) {
     close();
+    return true;
+  }
+  if (find.isOpen()) {
+    find.close();
     return true;
   }
   return false;

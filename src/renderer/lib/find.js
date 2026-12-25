@@ -32,6 +32,10 @@ let findInPageWebview = null;
 let findInPageWebContentsId = null;
 let findInPageTheme = null;
 let findInPageOffsetTop = null;
+let findOpen = false;
+let currentFindBox = null;
+let closeButtonElement = null;
+let closeButtonListener = null;
 
 function getOffsetTop() {
   const views = document.getElementById('nav-body-views');
@@ -39,8 +43,44 @@ function getOffsetTop() {
   return Math.max(0, Math.round(views.getBoundingClientRect().top)) + 8;
 }
 
+function stopFindSafely() {
+  if (!findInPage || !findInPageWebview || !findInPageWebview.isConnected) return;
+  try {
+    if (typeof findInPage.isFinding === 'function' && findInPage.isFinding()) {
+      findInPage.stopFind('clearSelection');
+    }
+  } catch (error) {
+    // The guest webContents may already be destroyed.
+  }
+}
+
+function detachCloseListener() {
+  if (closeButtonElement && closeButtonListener) {
+    closeButtonElement.removeEventListener('click', closeButtonListener);
+  }
+  closeButtonElement = null;
+  closeButtonListener = null;
+}
+
+function attachCloseListener(box) {
+  const closeButton = box ? box.querySelector('.find-close') : null;
+  if (!closeButton || closeButton === closeButtonElement) return;
+  detachCloseListener();
+  closeButtonElement = closeButton;
+  closeButtonListener = () => {
+    findOpen = false;
+  };
+  closeButton.addEventListener('click', closeButtonListener);
+}
+
 function destroy() {
-  if (!findInPage) return;
+  detachCloseListener();
+  findOpen = false;
+  if (!findInPage) {
+    currentFindBox = null;
+    return;
+  }
+  stopFindSafely();
   try {
     findInPage.destroy();
   } catch (error) {
@@ -55,6 +95,7 @@ function destroy() {
     findInPageWebContentsId = null;
     findInPageTheme = null;
     findInPageOffsetTop = null;
+    currentFindBox = null;
   }
 }
 
@@ -65,12 +106,26 @@ function destroyIfDetached() {
 }
 
 function close() {
-  if (!findInPage) return;
+  if (!findInPage) {
+    findOpen = false;
+    return;
+  }
+  stopFindSafely();
+  findOpen = false;
   try {
     findInPage.closeFindWindow();
   } catch (error) {
     console.error('Error closing FindInPage:', error);
   }
+}
+
+function isOpen() {
+  return !!(findOpen && findInPage && currentFindBox && currentFindBox.isConnected);
+}
+
+function updatePosition() {
+  if (!isOpen()) return;
+  currentFindBox.style.top = `${getOffsetTop()}px`;
 }
 
 // The find bar for the webview of the active tab, created for that webview if
@@ -114,10 +169,13 @@ function open() {
     const find = createFindInPageForActiveWebview();
     if (find) {
       find.openFindWindow();
+      currentFindBox = document.querySelector('#nav-body-views > .find-box');
+      attachCloseListener(currentFindBox);
+      findOpen = !!(currentFindBox && currentFindBox.isConnected);
     }
   } catch (error) {
     console.error('Error opening find window:', error);
   }
 }
 
-module.exports = { open, close, destroy, destroyIfDetached };
+module.exports = { open, close, destroy, destroyIfDetached, isOpen, updatePosition };
