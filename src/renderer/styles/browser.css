@@ -388,7 +388,7 @@ body {
   position: fixed;
   left: 50%;
   top: 48px;
-  z-index: 100;
+  z-index: 3400;
   max-width: 80vw;
   padding: 10px 18px;
   border: 1px solid var(--toast-border);

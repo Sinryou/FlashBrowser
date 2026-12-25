@@ -1,6 +1,7 @@
 const { ipcRenderer } = require('electron');
 const { t } = require('./state.js');
 const { showToast } = require('./toast.js');
+const find = require('./find.js');
 
 let isWindowFullScreen = false;
 // Hidden while the window is in full screen, with the display value each one
@@ -34,6 +35,7 @@ function applyFullscreenUI(fullScreen) {
   settingsOverlay.style.top = isWindowFullScreen ? '0' : '';
   settingsOverlay.style.height = isWindowFullScreen ? '100%' : '';
   document.getElementById('bookmarks-bar').style.display = isWindowFullScreen ? 'none' : '';
+  find.updatePosition();
 }
 
 // electron-navigation hides the rest of the UI with jQuery while a page is in HTML
