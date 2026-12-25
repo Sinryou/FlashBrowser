@@ -34,7 +34,8 @@ function getCachedOrReadFlashVersion(pluginPath) {
     }
   }
   const cache = new Store({ configName: 'flash-version-cache' });
-  const entry = cache.get(pluginPath);
+  const cacheKey = `${process.platform}-${process.arch}`;
+  const entry = cache.get(cacheKey);
   if (entry &&
     entry.size === fingerprintStat.size &&
     entry.mtimeMs === fingerprintStat.mtimeMs &&
@@ -44,7 +45,13 @@ function getCachedOrReadFlashVersion(pluginPath) {
   }
   const version = getFlashVersion(pluginPath);
   if (version) {
-    cache.set(pluginPath, {
+    // Drop legacy path-based keys (e.g. changing AppImage mount paths) before saving.
+    for (const key of Object.keys(cache.data)) {
+      if (key !== cacheKey && (key.includes('/') || key.includes('\\'))) {
+        delete cache.data[key];
+      }
+    }
+    cache.set(cacheKey, {
       size: fingerprintStat.size,
       mtimeMs: fingerprintStat.mtimeMs,
       version
