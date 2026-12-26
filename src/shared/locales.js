@@ -102,6 +102,14 @@ const MESSAGES = {
     tabs: {
       localFile: 'Local file'
     },
+    tabMenu: {
+      newTab: 'New tab',
+      reload: 'Reload',
+      duplicate: 'Duplicate tab',
+      close: 'Close tab',
+      closeOthers: 'Close other tabs',
+      closeTabsToTheRight: 'Close tabs to the right'
+    },
     errorPage: {
       title: 'This page failed to load',
       detail: 'ERROR [ {code}, {description} ]',
@@ -258,6 +266,14 @@ const MESSAGES = {
     },
     tabs: {
       localFile: '本地文件'
+    },
+    tabMenu: {
+      newTab: '新建标签页',
+      reload: '重新加载',
+      duplicate: '复制标签页',
+      close: '关闭标签页',
+      closeOthers: '关闭其他标签页',
+      closeTabsToTheRight: '关闭右侧标签页'
     },
     errorPage: {
       title: '此页面加载失败',

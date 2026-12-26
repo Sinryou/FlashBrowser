@@ -1,14 +1,13 @@
 const { ipcRenderer } = require('electron');
 const { state, t } = require('./state.js');
+const contextMenu = require('./context-menu.js');
 const { createFocusTrap } = require('./focus-trap.js');
 const find = require('./find.js');
 const {
   renderBookmarksBar,
   createFavoritesList,
   isFavoriteDialogOpen,
-  closeFavoriteDialog,
-  isBookmarkMenuOpen,
-  hideBookmarkContextMenu
+  closeFavoriteDialog
 } = require('./bookmarks.js');
 
 let settingsOverlay = null;
@@ -44,7 +43,7 @@ function init() {
       if (event.target.closest('.favorite-link, .bookmark-item')) close();
     });
   }
-  // Escape closes whatever is on top: the dialog, the bookmark menu, the settings page.
+  // Escape closes whatever is on top: the dialog, the menu of a bookmark or a tab, the settings page.
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     closeTopmost();
@@ -131,8 +130,8 @@ function closeTopmost() {
     closeFavoriteDialog();
     return true;
   }
-  if (isBookmarkMenuOpen()) {
-    hideBookmarkContextMenu();
+  if (contextMenu.isOpen()) {
+    contextMenu.hide();
     return true;
   }
   if (isOpen()) {
