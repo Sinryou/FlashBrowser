@@ -3,13 +3,15 @@
 // the only place that sets them up, in an order that matters:
 //
 //   1. the preferences, because everything renders its texts in the current language;
-//   2. the tab strip that electron-navigation creates, and the patches for it;
-//   3. the window controls, which change how the chrome is laid out;
-//   4. the full screen bookkeeping, which reads the layout after 2 and 3;
-//   5. the rest of the UI, the texts, and the first tab last.
+//   2. the pop-up menus, which the tab strip opens on a right-click;
+//   3. the tab strip that electron-navigation creates, and the patches for it;
+//   4. the window controls, which change how the chrome is laid out;
+//   5. the full screen bookkeeping, which reads the layout after 3 and 4;
+//   6. the rest of the UI, the texts, and the first tab last.
 const { ipcRenderer } = require('electron');
 const { state, init: initState, applyPreferences, setLocale } = require('./state.js');
 const i18n = require('./i18n.js');
+const contextMenu = require('./context-menu.js');
 const navigation = require('./navigation.js');
 const windowControls = require('./window-controls.js');
 const fullscreen = require('./fullscreen.js');
@@ -23,6 +25,7 @@ const { showToast } = require('./toast.js');
 
 initState();
 i18n.applyTheme();
+contextMenu.init();
 navigation.init({
   // Runs before electron-navigation has removed a closed tab.
   tabChanged: () => {

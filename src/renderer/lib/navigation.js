@@ -1,6 +1,7 @@
 const { ipcRenderer } = require('electron');
 const { state, t, getStartPageUrl, isStartPage } = require('./state.js');
 const { SEARCH_ENGINE_IDS, resolveAddress: resolveSharedAddress } = require('../../shared/url-utils.js');
+const contextMenu = require('./context-menu.js');
 
 let addressOverrideResolver = null;
 
@@ -167,6 +168,17 @@ function init(nextHooks) {
       openStartPageInNewTab();
     }
   });
+
+  // The menu of a tab, or of the empty part of the tab row: the strip itself
+  // only spans its tabs, the rest of the row is the title bar next to it.
+  const showStripMenu = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const tab = event.target && event.target.closest ? event.target.closest('.nav-tabs-tab') : null;
+    showTabContextMenu(event.clientX, event.clientY, tab);
+  };
+  document.getElementById('nav-body-tabs').addEventListener('contextmenu', showStripMenu);
+  document.getElementById('titlebar-spacer').addEventListener('contextmenu', showStripMenu);
 }
 
 function openStartPageInNewTab() {
@@ -176,6 +188,78 @@ function openStartPageInNewTab() {
 // A local file gets the "Local file" title until the page reports its own.
 function openFileInNewTab(url) {
   tabView.newTab(url, /^file:\/\//i.test(url) ? { title: t('tabs.localFile') } : {});
+}
+
+// ---- Menu of the tabs ----
+
+function getTabElements() {
+  return Array.from(document.querySelectorAll('#nav-body-tabs .nav-tabs-tab'));
+}
+
+// The webview that shows the page of a tab.
+function getTabWebview(tab) {
+  return document.querySelector('#nav-body-views .nav-views-view[data-session="' + tab.dataset.session + '"]');
+}
+
+// Closes a tab through its own close button, so that electron-navigation picks
+// the tab that becomes active next, and the last tab is replaced.
+function closeTab(tab) {
+  const closeButton = tab.querySelector('.nav-tabs-close');
+  if (closeButton) closeButton.click();
+}
+
+// Closes the given tabs and shows the tab the menu belonged to.
+function closeTabs(tab, closing) {
+  for (const other of closing) closeTab(other);
+  if (!tab.classList.contains('active')) tab.click();
+}
+
+function reloadTab(tab) {
+  const webview = getTabWebview(tab);
+  if (!webview) return;
+  try {
+    webview.reload();
+  } catch (error) {
+    // The methods of a webview only work from its dom-ready event on.
+    console.error('Failed to reload tab:', error);
+  }
+}
+
+// Opens the page of a tab once more, in a new tab.
+function duplicateTab(tab) {
+  const webview = getTabWebview(tab);
+  let url = '';
+  try {
+    url = webview && typeof webview.getURL === 'function' ? webview.getURL() : '';
+  } catch (error) {
+    // The webview of a tab that was just created is not attached yet.
+  }
+  if (!url) return;
+  if (isStartPage(url)) {
+    tabView.newTab(url, { icon: 'clean' });
+  } else {
+    openFileInNewTab(url);
+  }
+}
+
+// Without a tab the menu belongs to the empty part of the tab row, with one to that tab.
+function showTabContextMenu(x, y, tab) {
+  if (!tab) {
+    contextMenu.show(x, y, [{ label: t('tabMenu.newTab'), action: openStartPageInNewTab }]);
+    return;
+  }
+  const tabs = getTabElements();
+  const others = tabs.filter(other => other !== tab);
+  const tabsAfter = tabs.slice(tabs.indexOf(tab) + 1);
+  contextMenu.show(x, y, [
+    { label: t('tabMenu.newTab'), action: openStartPageInNewTab },
+    { label: t('tabMenu.reload'), action: () => reloadTab(tab) },
+    { label: t('tabMenu.duplicate'), action: () => duplicateTab(tab) },
+    { separator: true },
+    { label: t('tabMenu.close'), action: () => closeTab(tab) },
+    { label: t('tabMenu.closeOthers'), action: () => closeTabs(tab, others), disabled: others.length < 1 },
+    { label: t('tabMenu.closeTabsToTheRight'), action: () => closeTabs(tab, tabsAfter), disabled: tabsAfter.length < 1 }
+  ]);
 }
 
 function syncSearchEngineFromStartPage(url) {

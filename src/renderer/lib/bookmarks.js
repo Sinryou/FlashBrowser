@@ -1,5 +1,6 @@
 const { ipcRenderer } = require('electron');
 const { state, t, isStartPage, normalizeAllowedAddress } = require('./state.js');
+const contextMenu = require('./context-menu.js');
 const { createFocusTrap } = require('./focus-trap.js');
 const { getTabView, getActiveWebview, getAddressBar, getAddressBarWrapper } = require('./navigation.js');
 const { createIcon, ICONS } = require('./icons.js');
@@ -8,7 +9,6 @@ const find = require('./find.js');
 
 let favoriteButton = null;
 let bookmarksBar = null;
-let bookmarkContextMenu = null;
 let favoriteDialog = null;
 let favoriteDialogFocusTrap = null;
 let favoriteDialogTitle = null;
@@ -25,7 +25,6 @@ let lastFavoriteButtonState = null;
 
 function init() {
   bookmarksBar = document.getElementById('bookmarks-bar');
-  bookmarkContextMenu = document.getElementById('bookmark-context-menu');
   favoriteDialog = document.getElementById('favorite-dialog');
   favoriteDialogFocusTrap = createFocusTrap(favoriteDialog);
   favoriteDialogTitle = document.getElementById('favorite-dialog-title');
@@ -55,16 +54,6 @@ function init() {
     const url = target && target.dataset ? target.dataset.url : '';
     showBookmarkContextMenu(event.clientX, event.clientY, url);
   });
-  // The menu closes on anything that happens outside of it.
-  const hideBookmarkContextMenuIfOutside = event => {
-    if (bookmarkContextMenu.hidden || bookmarkContextMenu.contains(event.target)) return;
-    hideBookmarkContextMenu();
-  };
-  document.addEventListener('click', hideBookmarkContextMenuIfOutside);
-  document.addEventListener('contextmenu', hideBookmarkContextMenuIfOutside);
-  document.addEventListener('scroll', hideBookmarkContextMenu, true);
-  window.addEventListener('blur', hideBookmarkContextMenu);
-  window.addEventListener('resize', hideBookmarkContextMenu);
 
   // ---- The dialog that adds a favorite or changes the alias of one ----
 
@@ -228,64 +217,37 @@ function renderBookmarksBar() {
 
 // ---- Menu of the bookmarks bar ----
 
-function hideBookmarkContextMenu() {
-  bookmarkContextMenu.hidden = true;
-}
-
-function isBookmarkMenuOpen() {
-  return !bookmarkContextMenu.hidden;
-}
-
-function appendContextMenuItem(menu, label, action, options = {}) {
-  const item = document.createElement('button');
-  item.type = 'button';
-  item.className = 'context-menu-item' + (options.danger ? ' context-menu-item--danger' : '');
-  item.textContent = label;
-  item.setAttribute('role', 'menuitem');
-  item.disabled = !!options.disabled;
-  item.addEventListener('click', event => {
-    event.preventDefault();
-    event.stopPropagation();
-    hideBookmarkContextMenu();
-    if (!item.disabled) action();
-  });
-  menu.appendChild(item);
-  return item;
-}
-
-function appendContextMenuSeparator(menu) {
-  const separator = document.createElement('div');
-  separator.className = 'context-menu-separator';
-  separator.setAttribute('role', 'separator');
-  menu.appendChild(separator);
-}
-
 // Without a url the menu belongs to the bar itself, with one it belongs to that bookmark.
 function showBookmarkContextMenu(x, y, url) {
-  bookmarkContextMenu.textContent = '';
-  if (url) {
-    const index = state.favorites.indexOf(url);
-    appendContextMenuItem(bookmarkContextMenu, t('bookmarks.editAlias'), () => openFavoriteAliasDialog(url));
-    appendContextMenuItem(bookmarkContextMenu, t('bookmarks.moveEarlier'), () => ipcRenderer.send('move-favorite', url, -1), { disabled: index <= 0 });
-    appendContextMenuItem(bookmarkContextMenu, t('bookmarks.moveLater'), () => ipcRenderer.send('move-favorite', url, 1), { disabled: index < 0 || index >= state.favorites.length - 1 });
-    appendContextMenuSeparator(bookmarkContextMenu);
-    appendContextMenuItem(bookmarkContextMenu, t('bookmarks.delete'), () => ipcRenderer.send('remove-favorite-url', url), { danger: true });
-  } else {
-    appendContextMenuItem(bookmarkContextMenu, t('bookmarks.hideBar'), () => {
-      state.showBookmarksBar = false;
-      render();
-      ipcRenderer.send('set-show-bookmarks-bar', false);
-    });
-    appendContextMenuItem(bookmarkContextMenu, t('bookmarks.addFavorite'), () => openAddFavoriteDialog());
-  }
-  bookmarkContextMenu.hidden = false;
-  bookmarkContextMenu.style.left = '0px';
-  bookmarkContextMenu.style.top = '0px';
-  const rect = bookmarkContextMenu.getBoundingClientRect();
-  const left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 4));
-  const top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 4));
-  bookmarkContextMenu.style.left = left + 'px';
-  bookmarkContextMenu.style.top = top + 'px';
+  const index = state.favorites.indexOf(url);
+  const items = url
+    ? [
+      { label: t('bookmarks.editAlias'), action: () => openFavoriteAliasDialog(url) },
+      {
+        label: t('bookmarks.moveEarlier'),
+        action: () => ipcRenderer.send('move-favorite', url, -1),
+        disabled: index <= 0
+      },
+      {
+        label: t('bookmarks.moveLater'),
+        action: () => ipcRenderer.send('move-favorite', url, 1),
+        disabled: index < 0 || index >= state.favorites.length - 1
+      },
+      { separator: true },
+      { label: t('bookmarks.delete'), action: () => ipcRenderer.send('remove-favorite-url', url), danger: true }
+    ]
+    : [
+      {
+        label: t('bookmarks.hideBar'),
+        action: () => {
+          state.showBookmarksBar = false;
+          render();
+          ipcRenderer.send('set-show-bookmarks-bar', false);
+        }
+      },
+      { label: t('bookmarks.addFavorite'), action: () => openAddFavoriteDialog() }
+    ];
+  contextMenu.show(x, y, items);
 }
 
 // ---- Favorite dialog ----
@@ -455,7 +417,5 @@ module.exports = {
   createFavoritesList,
   isFavoriteDialogOpen,
   closeFavoriteDialog,
-  isBookmarkMenuOpen,
-  hideBookmarkContextMenu,
   consumeCompletedFavorite
 };
