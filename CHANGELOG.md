@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings page was rebuilt in the style of Chrome and is always rendered from the current favorites; it closes when a favorite link in it is clicked.
 - Search terms typed into the address bar are URL-encoded before they are searched.
 - Clearing the cache asks for confirmation before the browser restarts.
+- Clearing all favorites asks for confirmation before they are removed; the confirming button is not the default one, and nothing is asked when there are no favorites.
 - Ad blocking: filter lists that were refreshed in the background take effect immediately, and the app's own response header handling is kept while blocking is on.
 - The Linux build uses the application icon.
 - Repository metadata (homepage, author) now belongs to this fork instead of upstream; the funding link to upstream was removed.

@@ -131,6 +131,46 @@ function isTrustedSender(event) {
   return !!(window && event && event.sender === window.webContents);
 }
 
+let isClearingFavorites = false;
+
+// Removes every favorite and alias, which cannot be undone, so the user is
+// asked first. Unlike clearing the cache, the confirming button is not the one
+// that Enter picks.
+async function clearFavorites() {
+  if (isClearingFavorites) {
+    return;
+  }
+  const favorites = preferences.getFavorites();
+  const window = getMainWindow();
+  if (!window || favorites.length === 0) {
+    return;
+  }
+  isClearingFavorites = true;
+  try {
+    let confirmed = false;
+    try {
+      const { response } = await dialog.showMessageBox(window, {
+        type: 'warning',
+        buttons: [t('dialog.cancel'), t('overlay.clearFavoritesAction')],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+        message: t('dialog.clearFavoritesTitle'),
+        detail: t('dialog.clearFavoritesDetail', { count: favorites.length })
+      });
+      confirmed = response === 1;
+    } catch (error) {
+      console.error('Failed to ask for confirmation:', error);
+      return;
+    }
+    if (confirmed) {
+      preferences.removeAllFavorites();
+    }
+  } finally {
+    isClearingFavorites = false;
+  }
+}
+
 // Everything the browser UI asks the main process to do. Registered once the
 // window exists; see index.js.
 function registerIpc() {
@@ -175,9 +215,7 @@ function registerIpc() {
   onIpc('toggle-favorite', (_event, url) => {
     preferences.toggleFavorite(url);
   });
-  onIpc('remove-all-favorites', () => {
-    preferences.removeAllFavorites();
-  });
+  onIpc('remove-all-favorites', clearFavorites);
   onIpc('remove-favorite-url', (_event, url) => {
     preferences.removeFavorite(url);
   });
