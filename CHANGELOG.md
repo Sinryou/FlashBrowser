@@ -7,18 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
 ### Added
 
-- Right-click menu on tabs (new tab, reload, duplicate tab, close tab, close other tabs, close tabs to the right) and on the empty part of the tab row (new tab).
 - Linux AppImage: on first launch, a `FlashBrowser.desktop` shortcut is created in `~/.local/share/applications/` and the application icon is installed in `~/.local/share/icons/hicolor/512x512/apps/`, then the icon cache and desktop database are refreshed; existing files are left untouched, even if their contents differ.
+- Several SWF files can be opened at once: every path or URL on the command line, and every file handed over by a second launch or opened through the system, gets a tab of its own; a query or fragment after the file name is kept.
+- Right-click menu on tabs (new tab, reload, duplicate tab, close tab, close other tabs, close tabs to the right) and on the empty part of the tab row (new tab).
 
 ### Changed
 
+- **Security:** the browser UI now runs in a session of its own, apart from the pages. The Flash compatibility script, the ad blocker, the request hooks and the permission handling only apply to pages, and the UI itself gets no permissions; "Save SWF" uses the pages' session and "Clear cache" empties both.
 - Clearing all favorites asks for confirmation before they are removed; the confirming button is not the default one, and nothing is asked when there are no favorites.
 
 ### Fixed
 
 - The text context menu of the browser interface no longer appears where it has nothing to act on (tab strip, toolbar, window controls); it is only shown for editable fields and selected text.
+- Addresses that contain a user name and password (`user@host`) are searched for instead of opened, and names that end in a file extension such as `.swf`, `.php` or `.xml` are searched for instead of being taken for host names. The start page now resolves what is typed into it exactly like the address bar, and keeps the search engine that was selected in it when it is reloaded.
+- An open find bar no longer covers the settings page, the favorite dialog, the menus and the notifications. It keeps its place when the bookmarks bar or the full screen change the layout, and the found matches are cleared when it is closed. Esc closes the find bar, and the other open parts of the interface, before it leaves the full screen; Ctrl+F does not open it over the settings page or the favorite dialog.
+- Favorites and the homepage are stored as normalized addresses, so the same page is recognized as the same favorite however its address was typed, and an alias that was stored for a differently written address is kept. Adding a page that is already a favorite no longer removes its alias, and the dialog that adds a favorite offers the alias the page already has.
+- Linux AppImage: the version of the Flash plugin was read from the 16 MB plugin file at every start, because the cache was keyed by a path that changes each time the AppImage is mounted.
+- **Security:** a web page can no longer make its tab navigate or redirect to a local file, and popups never get a window of their own in the main process; they open as tabs.
 
 ## [1.0.0] - 2026-12-20
 
