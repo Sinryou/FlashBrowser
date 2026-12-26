@@ -1,15 +1,16 @@
 const { app, Menu } = require('electron');
 const contextMenu = require('electron-context-menu');
-const { t } = require('./preferences.js');
-const { getMainWindow, toggleFullScreen } = require('./browser-window.js');
+const { preferences, t } = require('./preferences.js');
+const { getMainWindow, openUrlInWindow, toggleFullScreen } = require('./browser-window.js');
+const { getSearchUrl } = require('../shared/url-utils.js');
 
 // Texts for the items of the page context menu, by the ids electron-context-menu
 // gives them. "dictionarySuggestions" is left out on purpose: its items are the
-// suggestions themselves.
+// suggestions themselves. So is "searchWithGoogle": its text names the search
+// engine, see replaceActions().
 const CONTEXT_MENU_LABEL_KEYS = {
   learnSpelling: 'contextMenu.learnSpelling',
   lookUpSelection: 'contextMenu.lookUpSelection',
-  searchWithGoogle: 'contextMenu.searchWithGoogle',
   cut: 'contextMenu.cut',
   copy: 'contextMenu.copy',
   paste: 'contextMenu.paste',
@@ -27,11 +28,38 @@ const CONTEXT_MENU_LABEL_KEYS = {
   services: 'contextMenu.services'
 };
 
+// The search item names the search engine the settings chose.
+const SEARCH_LABEL_KEYS = {
+  google: 'contextMenu.searchWithGoogle',
+  baidu: 'contextMenu.searchWithBaidu',
+  bing: 'contextMenu.searchWithBing'
+};
+
 // Every menu shares this labels object, so a new language reaches them all.
 const contextMenuOptions = {
   showSaveImageAs: true,
-  labels: {}
+  labels: {},
+  prepend: replaceActions
 };
+
+// Searches the selected text with the search engine of the settings, in a new
+// tab of this browser instead of the default browser of the system.
+function searchSelection(selectionText) {
+  const query = typeof selectionText === 'string' ? selectionText.trim() : '';
+  if (!query) return;
+  openUrlInWindow(getSearchUrl(query, preferences.getSearchEngine()));
+}
+
+// electron-context-menu offers no option to give one of its own items another
+// action, but its menu is made of the very objects its actions hand out, so
+// the action of its search item is swapped while the menu is assembled.
+// Nothing is put in front of the menu.
+function replaceActions(defaultActions, props) {
+  const search = defaultActions.searchWithGoogle();
+  search.label = t(SEARCH_LABEL_KEYS[preferences.getSearchEngine()]);
+  search.click = () => searchSelection(props.selectionText);
+}
+
 // The menu of the browser UI itself is only for text: the fields the user can
 // edit, and selected text. The rest of the interface (tab strip, toolbar,
 // window controls) has nothing for it to act on, so no menu is shown there.
