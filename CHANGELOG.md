@@ -9,22 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Right-click menu on tabs (new tab, reload, duplicate tab, close tab, close other tabs, close tabs to the right) and on the empty part of the tab row (new tab).
+- Linux AppImage: on first launch, a `FlashBrowser.desktop` shortcut is created in `~/.local/share/applications/` and the application icon is installed in `~/.local/share/icons/hicolor/512x512/apps/`, then the icon cache and desktop database are refreshed; existing files are left untouched, even if their contents differ.
+
+### Changed
+
+- Clearing all favorites asks for confirmation before they are removed; the confirming button is not the default one, and nothing is asked when there are no favorites.
+
+### Fixed
+
+- The text context menu of the browser interface no longer appears where it has nothing to act on (tab strip, toolbar, window controls); it is only shown for editable fields and selected text.
+
+## [1.0.0] - 2026-12-20
+
+First release of this fork. The Linux AppImage was published as `v1.0.0-linux` on 2026-12-14; `v1.0.0` followed on 2026-12-20 with the installers for Linux, Windows and macOS. The sections below are its changes relative to upstream, newest first.
+
+### 2026-12-20 (multi-platform installers, themes, bookmarks bar and security hardening)
+
+#### Added
+
+- Windows (NSIS) and macOS (DMG) installers; the CI workflow builds them together with the Linux AppImage, and a `v*` tag publishes all three as a GitHub Release.
 - Light and dark theme switch in the settings; the choice is persisted and applied to the browser UI and the start page.
 - Bookmarks bar below the toolbar that shows the favorites and can be hidden.
 - Favorites can have an alias, which is shown instead of the address.
 - Favorite button inside the address bar that shows and toggles the favorite state of the current page.
 - Right-click menu on the bookmarks bar: add a favorite, hide the bar, change the alias of a bookmark, move it or delete it.
-- Right-click menu on tabs (new tab, reload, duplicate tab, close tab, close other tabs, close tabs to the right) and on the empty part of the tab row (new tab).
 - Tooltips for the favorite, homepage, full screen and mute buttons; notifications are shown at the top of the page and report the zoom percentage.
-- Windows Flash plugin `flashver/pepflashplayer.dll` (34.0.0.330) added to the repository.
-- Linux AppImage: on first launch, a `FlashBrowser.desktop` shortcut is created in `~/.local/share/applications/` and the application icon is installed in `~/.local/share/icons/hicolor/512x512/apps/`, then the icon cache and desktop database are refreshed; existing files are left untouched, even if their contents differ.
+- The search engine chosen on the start page (Google, Baidu or Bing) is saved and is used by the address bar and the error page as well.
+- While the settings page or the favorite dialog is open, the keyboard focus stays inside it and returns to where it was when it closes; the window control buttons have accessible names.
+- Windows Flash plugin `flashver/pepflashplayer.dll` added to the repository, and the plugins of all three platforms updated (Windows 34.0.0.376, Linux 34.0.0.137, macOS 34.0.0.372), all patched with [FlashPatch](https://github.com/darktohka/FlashPatch).
 
-### Changed
+#### Changed
 
 - The settings page was rebuilt in the style of Chrome and is always rendered from the current favorites; it closes when a favorite link in it is clicked.
 - Search terms typed into the address bar are URL-encoded before they are searched.
 - Clearing the cache asks for confirmation before the browser restarts.
-- Clearing all favorites asks for confirmation before they are removed; the confirming button is not the default one, and nothing is asked when there are no favorites.
 - Ad blocking: filter lists that were refreshed in the background take effect immediately, and the app's own response header handling is kept while blocking is on.
 - The Linux build uses the application icon.
 - Repository metadata (homepage, author) now belongs to this fork instead of upstream; the funding link to upstream was removed.
@@ -33,27 +52,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The main process and the script of the browser UI, which used to be inline in `browser.html`, are each split into modules of one responsibility each; the stylesheet became `theme.css`, `browser.css` and `settings.css`. The layout of the UI is the same as before.
 - IPC channel names and some ids follow one naming scheme and say what they do (`clear-cache`, `toggle-fullscreen`, `save-swf`, …).
 - All text files use LF line endings; `.gitattributes` and `.editorconfig` were added.
+- The window is shown once its page is ready to be displayed; it remembers its position as well as its size, and writes these bounds in one deferred write while it is moved or resized, so that the main process is not blocked.
+- The version of the Flash plugin is read from the plugin file once and cached.
+- Tabs keep the built-in icon: the favicons of pages are no longer loaded into the browser UI to color them.
 
-### Removed
+#### Removed
 
 - Dead code: an IPC channel and a listener that nothing used, leftover toolbar and settings code, an unused settings store, 24 unused icons, and style rules that matched no element.
+- `electron-dl` as a direct dependency: "Save SWF" downloads by itself.
 
-### Fixed
+#### Fixed
 
 - **Security:** a remote page could inject script into the browser UI through the address of a popup.
+- **Security:** the browser UI page can no longer navigate away from its own file or open further windows, and a page in a tab can no longer get Node.js, the remote module or a preload script of its own.
+- **Security:** the main process accepts requests only from the browser UI, and pages get no permission besides full screen (no camera, microphone, location or notifications).
 - Windows: duplicated title bar buttons, and inverted values of the full screen state.
-- The text context menu of the browser interface no longer appears where it has nothing to act on (tab strip, toolbar, window controls); it is only shown for editable fields and selected text.
 - Leaving the full screen of a page opened the settings panel and left the toolbar in a wrong state.
 - The mute button icon now follows the active tab.
-- "Save SWF" downloads the main SWF of the page, and the SWFs recorded for a tab are dropped when it navigates.
-- The homepage is validated in the main process.
+- "Save SWF" downloads the main SWF of the page (also of a local HTML page that embeds one), and the SWFs recorded for a tab are dropped when it navigates.
+- The homepage is validated in the main process, and favorites that are not the address of a web page or a local file are dropped.
 - Completion of favorites in the address bar.
+- The load error page and the find bar follow the selected theme.
+- The saved theme is applied as soon as the interface starts, instead of only after it was first drawn.
+- The Linux and macOS packages were unnecessarily large: a platform-specific `files` rule had replaced the common list of what to ship.
 - The comment on the injected Content Security Policy now describes what the policy really does.
 - README, SECURITY.md and this file were brought back in line with the code: the bundled Flash plugins and their versions, the state of the ad blocker, the download links and the scripts.
-
-## [1.0.0] - 2026-12-14
-
-First release of this fork, published as the Linux AppImage `v1.0.0-linux`. The sections below are its changes relative to upstream, newest first.
 
 ### 2026-12-14 (Linux GitHub Actions build pipeline)
 
