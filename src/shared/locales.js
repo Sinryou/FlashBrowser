@@ -168,6 +168,8 @@ const MESSAGES = {
       clearCacheTitle: 'Clear cache and restart?',
       clearCacheDetail: 'The cache will be cleared and Flash Browser will restart. Open tabs will be closed.',
       clearCacheConfirm: 'Clear and restart',
+      clearFavoritesTitle: 'Clear all favorites?',
+      clearFavoritesDetail: 'All favorites ({count}) and their aliases will be removed. This cannot be undone.',
       cancel: 'Cancel'
     }
   },
@@ -333,6 +335,8 @@ const MESSAGES = {
       clearCacheTitle: '清除缓存并重启？',
       clearCacheDetail: '将清除缓存并重新启动 Flash Browser，所有打开的标签页都会被关闭。',
       clearCacheConfirm: '清除并重启',
+      clearFavoritesTitle: '清除全部收藏？',
+      clearFavoritesDetail: '将移除全部收藏（{count} 个）及其别名，此操作无法撤销。',
       cancel: '取消'
     }
   }
