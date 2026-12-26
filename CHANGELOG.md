@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The search item of the right-click menu searches with the search engine chosen in the settings and names that engine ("Search with Baidu", "Search with Bing", …); it used to search with Google whatever the settings said. The results open in a new tab of Flash Browser instead of the default browser of the system.
+- A download that fails is reported with "The file could not be saved" instead of "Failed to save SWF", because "Save SWF" and "Save Image As…" now share their download.
+
+### Fixed
+
+- "Save Image As…" in the right-click menu of a page shows the save dialog and saves the image where the user puts it. The item did nothing at all: its action could not work for the pages in tabs, and the failure was not reported.
 
 ## [1.0.1] - 2026-12-26
 

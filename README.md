@@ -100,6 +100,7 @@ src/
 │   ├── browser-window.js        窗口的创建、状态保存与全屏
 │   ├── preferences.js           偏好设置与收藏的读写、变更事件
 │   ├── ipc.js                   界面与主进程之间的全部 IPC
+│   ├── downloads.js             “保存 SWF”与“图像另存为…”的下载、进度条与保存对话框
 │   ├── web-request.js           请求处理：记录页面里的 SWF（供“保存 SWF”）与回退 CSP
 │   ├── adblock.js               广告拦截引擎的加载与开关
 │   ├── menu.js                  应用菜单与页面右键菜单

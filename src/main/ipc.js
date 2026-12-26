@@ -1,11 +1,8 @@
-const fs = require('fs');
 const path = require('path');
-const { app, ipcMain, dialog } = require('electron');
+const { ipcMain, dialog } = require('electron');
 const { preferences, t } = require('./preferences.js');
 const {
   getMainWindow,
-  getGuestSession,
-  sendToWindow,
   toggleFullScreen,
   exitFullScreen
 } = require('./browser-window.js');
@@ -13,117 +10,20 @@ const adblock = require('./adblock.js');
 const { isSwfUrl, getRecordedSwfUrl } = require('./web-request.js');
 const { clearCacheAndRestart } = require('./shortcuts.js');
 const { applyLocaleChrome } = require('./menu.js');
+const { downloadUrl } = require('./downloads.js');
 
-const DOWNLOAD_START_TIMEOUT_MS = 15000;
-const activeSwfDownloads = new Set();
-
-function getUniqueFilePath(directory, rawName) {
-  const sanitized = path.basename(rawName || 'download.swf').replace(/[<>:"/\\|?*]/g, '_') || 'download.swf';
-  const ext = path.extname(sanitized);
-  const stem = ext ? sanitized.slice(0, -ext.length) : sanitized;
-  let candidate = path.join(directory, sanitized);
-  let counter = 1;
-  while (fs.existsSync(candidate)) {
-    candidate = path.join(directory, `${stem} (${counter})${ext}`);
-    counter++;
-  }
-  return candidate;
-}
-
-function updateDownloadProgress(targetWindow) {
-  if (!targetWindow || targetWindow.isDestroyed()) return;
-  if (activeSwfDownloads.size === 0) {
-    targetWindow.setProgressBar(-1);
-    return;
-  }
-  let received = 0;
-  let total = 0;
-  let hasUnknownTotal = false;
-  for (const item of activeSwfDownloads) {
-    const itemTotal = item.getTotalBytes();
-    if (itemTotal <= 0) {
-      hasUnknownTotal = true;
-      break;
-    }
-    received += item.getReceivedBytes();
-    total += itemTotal;
-  }
-  targetWindow.setProgressBar(hasUnknownTotal || total <= 0 ? 2 : Math.min(1, received / total));
-}
-
-// Scoped SWF download on the guest session using a self-cleaning will-download
-// listener with a start timeout, so failed requests or concurrent downloads
-// cannot leak listeners.
+// Downloads an SWF into the downloads directory. A file the server did not
+// give the extension gets it, so it opens with the Flash Player.
 function downloadSwf(targetWindow, url) {
-  const session = getGuestSession();
-  if (!session) {
-    sendToWindow('toast', t('toast.swfSaveFailed'));
-    return;
-  }
-  let settled = false;
-  let timer = null;
-
-  const cleanup = () => {
-    if (settled) return;
-    settled = true;
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
-    session.removeListener('will-download', onWillDownload);
-  };
-
-  const onWillDownload = (_event, item) => {
-    const chain = typeof item.getURLChain === 'function' ? item.getURLChain() : [];
-    if (item.getURL() !== url && !chain.includes(url)) {
-      return;
-    }
-    cleanup();
-
-    const downloadsDir = app.getPath('downloads');
-    let filename = item.getFilename() || 'download.swf';
-    if (!path.extname(filename) && (isSwfUrl(url) || /shockwave-flash|futuresplash/i.test(item.getMimeType()))) {
-      filename += '.swf';
-    }
-    const savePath = getUniqueFilePath(downloadsDir, filename);
-    const savedName = path.basename(savePath);
-    item.setSavePath(savePath);
-    activeSwfDownloads.add(item);
-    sendToWindow('toast', t('toast.swfSaving', { filename: savedName }));
-
-    item.on('updated', () => {
-      updateDownloadProgress(targetWindow);
-    });
-    item.once('done', (_doneEvent, state) => {
-      activeSwfDownloads.delete(item);
-      updateDownloadProgress(targetWindow);
-      if (state === 'completed') {
-        if (process.platform === 'darwin' && app.dock) {
-          app.dock.downloadFinished(savePath);
-        }
-        sendToWindow('toast', t('toast.swfSaved', { filename: savedName }));
-      } else if (state === 'interrupted') {
-        console.error('SWF download interrupted:', url);
-        sendToWindow('toast', t('toast.swfSaveFailed'));
+  downloadUrl(targetWindow, url, {
+    name: (suggested, item) => {
+      const filename = suggested || 'download.swf';
+      if (!path.extname(filename) && (isSwfUrl(url) || /shockwave-flash|futuresplash/i.test(item.getMimeType()))) {
+        return filename + '.swf';
       }
-    });
-  };
-
-  session.on('will-download', onWillDownload);
-  timer = setTimeout(() => {
-    if (settled) return;
-    cleanup();
-    console.warn('Timed out waiting for SWF download to start:', url);
-    sendToWindow('toast', t('toast.swfSaveFailed'));
-  }, DOWNLOAD_START_TIMEOUT_MS);
-
-  try {
-    session.downloadURL(url);
-  } catch (error) {
-    cleanup();
-    console.error('Failed to start SWF download:', error);
-    sendToWindow('toast', t('toast.swfSaveFailed'));
-  }
+      return filename;
+    }
+  });
 }
 
 function isTrustedSender(event) {

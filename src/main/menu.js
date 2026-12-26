@@ -3,6 +3,7 @@ const contextMenu = require('electron-context-menu');
 const { preferences, t } = require('./preferences.js');
 const { getMainWindow, openUrlInWindow, toggleFullScreen } = require('./browser-window.js');
 const { getSearchUrl } = require('../shared/url-utils.js');
+const { saveImageAs } = require('./downloads.js');
 
 // Texts for the items of the page context menu, by the ids electron-context-menu
 // gives them. "dictionarySuggestions" is left out on purpose: its items are the
@@ -52,12 +53,15 @@ function searchSelection(selectionText) {
 
 // electron-context-menu offers no option to give one of its own items another
 // action, but its menu is made of the very objects its actions hand out, so
-// the action of its search item is swapped while the menu is assembled.
-// Nothing is put in front of the menu.
+// their actions are swapped while the menu is assembled. Nothing is put in
+// front of the menu.
 function replaceActions(defaultActions, props) {
   const search = defaultActions.searchWithGoogle();
   search.label = t(SEARCH_LABEL_KEYS[preferences.getSearchEngine()]);
   search.click = () => searchSelection(props.selectionText);
+  // The built-in action downloads through electron-dl, which expects a window
+  // and fails on the page of a tab: no dialog, and nothing saved.
+  defaultActions.saveImageAs().click = () => saveImageAs(props.srcURL);
 }
 
 // The menu of the browser UI itself is only for text: the fields the user can

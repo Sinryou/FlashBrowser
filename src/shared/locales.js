@@ -66,9 +66,9 @@ const MESSAGES = {
       muted: 'Muted',
       unmuted: 'Unmuted',
       zoomLevel: 'Zoom: {zoom}%',
-      swfSaving: 'Saving {filename}...',
-      swfSaved: 'Saved {filename}',
-      swfSaveFailed: 'Failed to save SWF'
+      saving: 'Saving {filename}...',
+      saved: 'Saved {filename}',
+      saveFailed: 'The file could not be saved'
     },
     bookmarks: {
       hideBar: 'Hide bookmarks bar',
@@ -167,6 +167,7 @@ const MESSAGES = {
     dialog: {
       noSwfFound: 'No SWF file was found in the current tab.',
       ok: 'OK',
+      saveImageAs: 'Save Image As',
       clearCacheTitle: 'Clear cache and restart?',
       clearCacheDetail: 'The cache will be cleared and Flash Browser will restart. Open tabs will be closed.',
       clearCacheConfirm: 'Clear and restart',
@@ -235,9 +236,9 @@ const MESSAGES = {
       muted: '已静音',
       unmuted: '退出静音',
       zoomLevel: '缩放：{zoom}%',
-      swfSaving: '正在保存 {filename}...',
-      swfSaved: '已保存 {filename}',
-      swfSaveFailed: '保存 SWF 失败'
+      saving: '正在保存 {filename}...',
+      saved: '已保存 {filename}',
+      saveFailed: '文件保存失败'
     },
     bookmarks: {
       hideBar: '隐藏书签栏',
@@ -336,6 +337,7 @@ const MESSAGES = {
     dialog: {
       noSwfFound: '当前标签页中未找到 SWF 文件。',
       ok: '确定',
+      saveImageAs: '图像另存为',
       clearCacheTitle: '清除缓存并重启？',
       clearCacheDetail: '将清除缓存并重新启动 Flash Browser，所有打开的标签页都会被关闭。',
       clearCacheConfirm: '清除并重启',
