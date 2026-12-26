@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Security:** a remote page could inject script into the browser UI through the address of a popup.
 - Windows: duplicated title bar buttons, and inverted values of the full screen state.
+- The text context menu of the browser interface no longer appears where it has nothing to act on (tab strip, toolbar, window controls); it is only shown for editable fields and selected text.
 - Leaving the full screen of a page opened the settings panel and left the toolbar in a wrong state.
 - The mute button icon now follows the active tab.
 - "Save SWF" downloads the main SWF of the page, and the SWFs recorded for a tab are dropped when it navigates.

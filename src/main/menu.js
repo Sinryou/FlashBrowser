@@ -32,9 +32,21 @@ const contextMenuOptions = {
   showSaveImageAs: true,
   labels: {}
 };
+// The menu of the browser UI itself is only for text: the fields the user can
+// edit, and selected text. The rest of the interface (tab strip, toolbar,
+// window controls) has nothing for it to act on, so no menu is shown there.
+function isTextTarget(_event, props) {
+  return !!(props && (props.isEditable ||
+    (typeof props.selectionText === 'string' && props.selectionText.trim() !== '')));
+}
+
 // Has to happen before any window is created: without a window the menu is
-// attached to every window that appears later.
-contextMenu(contextMenuOptions);
+// attached to every window that appears later. Pages in tabs get the complete
+// menu (see attachContextMenu).
+contextMenu({
+  ...contextMenuOptions,
+  shouldShowMenu: isTextTarget
+});
 
 // electron-navigation's bundled electron-context-menu@0.9.1 calls the removed
 // webview.getWebContents(). Its menu is disabled in the renderer; the main process
