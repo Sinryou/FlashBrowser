@@ -1,4 +1,4 @@
-const { app } = require('electron');
+const { app, nativeTheme } = require('electron');
 const { EventEmitter } = require('events');
 const {
   normalizeLanguagePreference,
@@ -8,8 +8,12 @@ const {
 const { normalizeAllowedAddress, normalizeSearchEngine } = require('../shared/url-utils.js');
 const Store = require('./store.js');
 
+// "system" follows the appearance of the OS. It is what an invalid value
+// falls back to, as "auto" does for the language.
+const THEME_PREFERENCES = ['system', 'light', 'dark'];
+
 function normalizeThemePreference(value) {
-  return value === 'light' ? 'light' : 'dark';
+  return THEME_PREFERENCES.includes(value) ? value : 'system';
 }
 
 // Everything the user can change and that survives a restart. The main process
@@ -25,7 +29,7 @@ class Preferences extends EventEmitter {
         windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
         adblockEnabled: false,
         language: 'auto',
-        theme: 'dark',
+        theme: 'system',
         searchEngine: 'google',
         showBookmarksBar: true
       }
@@ -40,6 +44,7 @@ class Preferences extends EventEmitter {
       language: this.getLanguagePreference(),
       locale: this.getLocale(),
       theme: this.getTheme(),
+      effectiveTheme: this.getEffectiveTheme(),
       searchEngine: this.getSearchEngine(),
       showBookmarksBar: this.getShowBookmarksBar()
     };
@@ -69,12 +74,21 @@ class Preferences extends EventEmitter {
     this.emitChange();
   }
 
+  // The choice of the user: "system", "light" or "dark".
   getTheme() {
     return normalizeThemePreference(this.store.get('theme'));
   }
 
+  // The theme the UI is shown in: the choice of the user, or, for "system",
+  // the appearance the OS reports. Where that is not dark, it is light.
+  getEffectiveTheme() {
+    const theme = this.getTheme();
+    if (theme !== 'system') return theme;
+    return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+  }
+
   getThemeBackgroundColor() {
-    return this.getTheme() === 'light' ? '#f8f9fa' : '#202124';
+    return this.getEffectiveTheme() === 'light' ? '#f8f9fa' : '#202124';
   }
 
   setTheme(theme) {

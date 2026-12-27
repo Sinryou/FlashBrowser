@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Linux AppImage: on first launch, a `FlashBrowser.desktop` shortcut is created in `~/.local/share/applications/` and the application icon is installed in `~/.local/share/icons/hicolor/512x512/apps/`, then the icon cache and desktop database are refreshed; existing files are left untouched, even if their contents differ.
 - Several SWF files can be opened at once: every path or URL on the command line, and every file handed over by a second launch or opened through the system, gets a tab of its own; a query or fragment after the file name is kept.
 - Right-click menu on tabs (new tab, reload, duplicate tab, close tab, close other tabs, close tabs to the right) and on the empty part of the tab row (new tab).
+- The theme can follow the appearance of the system: "System default" joins "Light" and "Dark" in the settings. While it is chosen, a change of the appearance of Windows or macOS is applied while the browser runs, to the browser UI, the error page, the find bar and the start page. On Linux the appearance is read from the GTK theme when the browser starts, so a change is applied by the next start.
 
 ### Changed
 
@@ -28,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clearing all favorites asks for confirmation before they are removed; the confirming button is not the default one, and nothing is asked when there are no favorites.
 - Split the browser UI stylesheets (`downloads.css` for the downloads panel, `overlays.css` for shared context menus and dialogs) and split `bookmarks.js` into `favorites.js`, `favorite-dialog.js`, and `bookmarks-bar.js`, moving the settings favorites list into `settings.js`.
 - Updated `SECURITY.md` to reflect the current session isolation, navigation/IPC protections, and bundled Flash Player versions.
+- The theme is "System default" on a new installation; it was dark. Where the system reports no dark appearance, the light theme is shown. The theme that an installation already has stored is kept.
 
 ### Removed
 

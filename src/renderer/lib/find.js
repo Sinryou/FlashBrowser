@@ -136,7 +136,7 @@ function createFindInPageForActiveWebview() {
   try {
     const webContentsId = webview.getWebContentsId();
     if (!webContentsId) return null;
-    const theme = state.themePreference === 'light' ? 'light' : 'dark';
+    const theme = state.effectiveTheme === 'light' ? 'light' : 'dark';
     const offsetTop = getOffsetTop();
     if (findInPage &&
       findInPageWebContentsId === webContentsId &&

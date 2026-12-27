@@ -21,7 +21,10 @@ const state = {
   showBookmarksBar: true,
   languagePreference: 'auto',
   currentLocale: 'en',
-  themePreference: 'dark',
+  // The theme the user chose, and the one the UI is shown in: for "system"
+  // that is what the main process resolved from the appearance of the OS.
+  themePreference: 'system',
+  effectiveTheme: 'light',
   searchEngine: 'google',
   // Read once: the homepage only decides which page the first tab opens.
   homepage: null
@@ -46,13 +49,17 @@ function normalizePreferences(preferences) {
     }
   }
   const aliases = preferences.favoriteAliases;
+  const theme = ['system', 'light', 'dark'].includes(preferences.theme) ? preferences.theme : 'system';
   return {
     favorites,
     favoriteAliases: aliases && typeof aliases === 'object' && !Array.isArray(aliases) ? aliases : {},
     showBookmarksBar: preferences.showBookmarksBar !== false,
     language,
     locale: typeof preferences.locale === 'string' ? preferences.locale : resolveLocale(language, navigator.language || ''),
-    theme: preferences.theme === 'light' ? 'light' : 'dark',
+    theme,
+    // For "system" the theme is the one the main process read from the OS,
+    // which is light unless it was reported as dark.
+    effectiveTheme: theme === 'system' ? (preferences.effectiveTheme === 'dark' ? 'dark' : 'light') : theme,
     searchEngine: normalizeSearchEngine(preferences.searchEngine)
   };
 }
@@ -79,17 +86,18 @@ function init() {
   state.homepage = typeof snapshot.homepage === 'string' ? snapshot.homepage : null;
   state.languagePreference = normalized.language;
   state.themePreference = normalized.theme;
+  state.effectiveTheme = normalized.effectiveTheme;
   state.searchEngine = normalized.searchEngine;
   setLocale(normalized.locale);
 }
 
 // The start page is a guest page without Node.js integration, so what it has to
-// know comes through the URL: beside its language, theme, and search engine the
-// home folder, for the addresses that start with "~". Windows has no such
-// paths, so its home folder is not passed on.
+// know comes through the URL: beside its language, the theme it is shown in,
+// and search engine the home folder, for the addresses that start with "~".
+// Windows has no such paths, so its home folder is not passed on.
 function getStartPageUrl(locale) {
   const home = process.platform === 'win32' ? '' : `&home=${encodeURIComponent(os.homedir())}`;
-  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.themePreference)}&engine=${encodeURIComponent(state.searchEngine)}${home}`;
+  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.effectiveTheme)}&engine=${encodeURIComponent(state.searchEngine)}${home}`;
 }
 
 module.exports = {

@@ -285,7 +285,7 @@ function startPageMatchesPreferences(url) {
       parsed.searchParams.get('engine') ||
       'google';
     return parsed.searchParams.get('lang') === state.currentLocale &&
-      parsed.searchParams.get('theme') === state.themePreference &&
+      parsed.searchParams.get('theme') === state.effectiveTheme &&
       effectiveEngine === state.searchEngine;
   } catch (error) {
     return false;

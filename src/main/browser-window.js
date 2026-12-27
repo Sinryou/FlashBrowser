@@ -235,6 +235,15 @@ function loadBrowserUi() {
   }
 }
 
+// The color of the window behind its page, which the window gets when it is
+// created and which follows the effective theme from then on.
+function applyThemeBackgroundColor() {
+  const window = getMainWindow();
+  if (window) {
+    window.setBackgroundColor(preferences.getThemeBackgroundColor());
+  }
+}
+
 // The size, position and state of the window are stored for the next start. The
 // size and position are only taken while the window is normal: a maximized or
 // full screen window still remembers the bounds it had before.
@@ -342,6 +351,7 @@ function exitFullScreen() {
 module.exports = {
   createMainWindow,
   loadBrowserUi,
+  applyThemeBackgroundColor,
   getMainWindow,
   getGuestSession,
   sendToWindow,

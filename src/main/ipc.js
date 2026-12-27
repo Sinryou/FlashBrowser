@@ -93,12 +93,9 @@ function registerIpc() {
     preferences.setLanguage(language);
     applyLocaleChrome();
   });
+  // The color of the window follows the change event, see index.js.
   onIpc('set-theme', (_event, theme) => {
     preferences.setTheme(theme);
-    const window = getMainWindow();
-    if (window) {
-      window.setBackgroundColor(preferences.getThemeBackgroundColor());
-    }
   });
   onIpc('set-search-engine', (_event, engine) => {
     preferences.setSearchEngine(engine);

@@ -9,8 +9,9 @@ function onRender(listener) {
   renderListeners.push(listener);
 }
 
+// The stylesheets are dark by default and light behind a class of the page.
 function applyTheme() {
-  document.documentElement.classList.toggle('theme-light', state.themePreference === 'light');
+  document.documentElement.classList.toggle('theme-light', state.effectiveTheme === 'light');
 }
 
 // Applies the texts of the static markup and asks the listeners to re-render,

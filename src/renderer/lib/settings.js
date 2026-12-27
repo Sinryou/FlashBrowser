@@ -75,7 +75,7 @@ function init() {
   themeInputs.forEach(input => {
     input.addEventListener('change', () => {
       if (!input.checked) return;
-      ipcRenderer.send('set-theme', input.value === 'light' ? 'light' : 'dark');
+      ipcRenderer.send('set-theme', input.value);
     });
   });
   bookmarksBarToggle.addEventListener('change', event => {

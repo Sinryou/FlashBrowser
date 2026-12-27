@@ -15,7 +15,7 @@ function buildLoadErrorScript(errorCode, errorDescription, validatedURL) {
   const code = Number.isFinite(errorCode) ? errorCode : 0;
   const description = String(errorDescription || '');
   const url = String(validatedURL || '');
-  const isLight = state.themePreference === 'light';
+  const isLight = state.effectiveTheme === 'light';
   const palette = isLight
     ? {
       scheme: 'light',

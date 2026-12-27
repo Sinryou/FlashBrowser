@@ -1,4 +1,4 @@
-const { app } = require('electron');
+const { app, nativeTheme } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
 // The first require attaches the context menu to every window that is created later.
@@ -8,6 +8,7 @@ const { configureFlashPlugin } = require('./flash-plugin.js');
 const {
   createMainWindow,
   loadBrowserUi,
+  applyThemeBackgroundColor,
   getMainWindow,
   getGuestSession,
   sendToWindow,
@@ -213,8 +214,23 @@ function onReady() {
   guestSession.setPreloads([path.join(__dirname, '..', 'preload', 'flash-compat.js')]);
 
   // The UI reads the preferences once at startup and receives every change.
+  // The color of the window follows the effective theme, which changes with
+  // the choice of the user and, while that is "system", with the OS.
+  let effectiveTheme = preferences.getEffectiveTheme();
   preferences.on('change', (snapshot) => {
     sendToWindow('preferences-changed', snapshot);
+    if (snapshot.effectiveTheme !== effectiveTheme) {
+      effectiveTheme = snapshot.effectiveTheme;
+      applyThemeBackgroundColor();
+    }
+  });
+  // The OS changed the appearance it reports. That event also comes for high
+  // contrast and inverted colors, so only a change of the effective theme is
+  // announced, like one made in the settings.
+  nativeTheme.on('updated', () => {
+    if (preferences.getEffectiveTheme() !== effectiveTheme) {
+      preferences.emitChange();
+    }
   });
   registerIpc();
   registerDownloads();

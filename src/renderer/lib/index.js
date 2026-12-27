@@ -67,10 +67,14 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
   bookmarksBar.render();
   settings.showBookmarksBarPreference();
   const localeChanged = next.locale !== state.currentLocale;
-  const themeChanged = next.theme !== state.themePreference;
+  // The choice of the user and the theme it results in change apart: a change
+  // of the OS appearance changes the latter while the preference follows it.
+  const themePreferenceChanged = next.theme !== state.themePreference;
+  const themeChanged = next.effectiveTheme !== state.effectiveTheme;
   const searchEngineChanged = next.searchEngine !== state.searchEngine;
   state.languagePreference = next.language;
   state.themePreference = next.theme;
+  state.effectiveTheme = next.effectiveTheme;
   state.searchEngine = next.searchEngine;
   if (localeChanged) {
     // Renders everything, the favorites list of the settings page included.
@@ -80,9 +84,11 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
     settings.showLanguagePreference();
     settings.refreshFavoritesIfOpen();
   }
+  if (themePreferenceChanged) {
+    settings.showThemePreference();
+  }
   if (themeChanged) {
     i18n.applyTheme();
-    settings.showThemePreference();
     find.destroy();
   }
   if (searchEngineChanged) {
