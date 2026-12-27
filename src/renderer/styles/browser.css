@@ -1,5 +1,17 @@
-/* The frame around the pages: title bar, window controls, toolbar, bookmarks bar,
-   tabs, and address bar. */
+/* The frame around the pages: base layout, title bar, window controls,
+   toolbar, bookmarks bar, tabs, address bar, and toast. */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--chrome-bg);
+  color: var(--text);
+}
 
 /* Empty drag region above the tabs. It is a paragraph on purpose: the default
    margin of 1em is 1px at this font size and is part of the title bar layout. */
@@ -372,18 +384,6 @@ body.mac-platform #nav-body-tabs {
   fill: #dc143c !important;
 }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--chrome-bg);
-  color: var(--text);
-}
-
 #toast {
   position: fixed;
   left: 50%;
@@ -433,215 +433,5 @@ body.bookmarks-bar-visible {
   display: block;
   width: 16px;
   height: 16px;
-  fill: currentColor;
-}
-
-/* ---- Downloads ----
-   The button in the toolbar, with the number of the running downloads, and
-   the panel it opens. Both are only there while there are downloads. */
-
-#downloads-button {
-  position: relative;
-}
-
-#downloads-button[hidden] {
-  display: none;
-}
-
-.downloads-badge {
-  position: absolute;
-  top: 0;
-  right: 0;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-radius: 7px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font: 600 9px/14px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  text-align: center;
-  pointer-events: none;
-}
-
-.downloads-badge[hidden] {
-  display: none;
-}
-
-.downloads-panel {
-  position: fixed;
-  /* The top is set by downloads.js: below the toolbar, whatever its height. */
-  top: 68px;
-  right: 8px;
-  z-index: 3300;
-  width: 340px;
-  max-width: calc(100vw - 16px);
-  box-sizing: border-box;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 13px;
-  cursor: default;
-  overflow: hidden;
-  -webkit-app-region: no-drag;
-}
-
-.downloads-panel[hidden] {
-  display: none !important;
-}
-
-.downloads-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px 4px 14px;
-}
-
-.downloads-title {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.downloads-cancel-all {
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.downloads-cancel-all[hidden] {
-  display: none;
-}
-
-.downloads-cancel-all:hover {
-  background: var(--accent-soft);
-}
-
-.downloads-cancel-all:focus-visible {
-  outline: 2px solid var(--accent);
-}
-
-.downloads-list {
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: 0 6px 6px;
-}
-
-.download-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 24px;
-  grid-template-areas:
-    "info cancel"
-    "bar cancel";
-  gap: 5px 8px;
-  align-items: center;
-  padding: 8px;
-  border-radius: 6px;
-}
-
-.download-info {
-  grid-area: info;
-  min-width: 0;
-}
-
-.download-name,
-.download-status {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.download-status {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.download-progress {
-  grid-area: bar;
-  position: relative;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.download-progress-fill {
-  width: 0;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--accent);
-  transition: width 0.25s ease;
-}
-
-.download-item--completed .download-progress-fill {
-  background: var(--text-muted);
-}
-
-.download-item--interrupted .download-status {
-  color: var(--danger);
-}
-
-.download-item--interrupted .download-progress-fill {
-  background: var(--danger);
-}
-
-/* While the save dialog is open, or without a size from the server, the bar
-   only shows that something is going on. */
-.download-progress.indeterminate .download-progress-fill {
-  width: 40%;
-  transition: none;
-  animation: downloads-indeterminate 1.2s ease-in-out infinite;
-}
-
-@keyframes downloads-indeterminate {
-  from {
-    margin-left: -40%;
-  }
-
-  to {
-    margin-left: 100%;
-  }
-}
-
-.download-cancel {
-  grid-area: cancel;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.download-cancel[hidden] {
-  display: none;
-}
-
-.download-cancel:hover {
-  background: var(--hover-strong);
-  color: var(--text);
-}
-
-.download-cancel:focus-visible {
-  outline: 2px solid var(--accent);
-}
-
-.download-cancel svg {
-  width: 14px;
-  height: 14px;
   fill: currentColor;
 }
