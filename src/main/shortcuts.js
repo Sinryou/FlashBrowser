@@ -141,11 +141,21 @@ async function clearCacheAndRestart() {
     // here: nothing of them may stay behind for the next start.
     await cancelAllDownloadsForExit();
     flushWindowBounds();
-    app.relaunch();
+    relaunch();
     app.exit();
   } finally {
     isClearingCache = false;
   }
+}
+
+// Starts the app again, for this instance to exit right after. The lock of the
+// single instance is released first: the new instance would otherwise find
+// this one while it is still there, hand it its arguments, and quit. What runs
+// from an AppImage is the program inside its mount, which goes away once the
+// AppImage exits, so there the AppImage itself is started.
+function relaunch() {
+  app.releaseSingleInstanceLock();
+  app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {});
 }
 
 module.exports = {
