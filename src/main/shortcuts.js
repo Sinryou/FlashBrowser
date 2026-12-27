@@ -1,4 +1,5 @@
 const { app, dialog } = require('electron');
+const { spawn } = require('child_process');
 const { t } = require('./preferences.js');
 const {
   getMainWindow,
@@ -148,14 +149,43 @@ async function clearCacheAndRestart() {
   }
 }
 
+// What /bin/sh runs to start the AppImage again; the AppImage and the arguments
+// follow as the parameters. The standard input is a pipe whose other end this
+// instance holds, so the read returns only once this instance is gone: the two
+// never run at once. What else the shell inherited is closed before that, for
+// the descriptors of this instance would be handed on otherwise, among them the
+// ones that keep its mount alive, and the mount has to be able to go away.
+const APPIMAGE_RELAUNCH_SCRIPT = [
+  'read starter',
+  'exec 0</dev/null',
+  'for entry in /proc/self/fd/*; do',
+  '  fd=${entry##*/}',
+  '  if [ "$fd" -gt 2 ] && [ -L "/proc/self/fd/$fd" ]; then eval "exec $fd>&-"; fi',
+  'done',
+  'exec "$@"'
+].join('\n');
+
 // Starts the app again, for this instance to exit right after. The lock of the
 // single instance is released first: the new instance would otherwise find
 // this one while it is still there, hand it its arguments, and quit. What runs
 // from an AppImage is the program inside its mount, which goes away once the
-// AppImage exits, so there the AppImage itself is started.
+// AppImage exits, so there the AppImage itself is started, with the arguments
+// of this instance. app.relaunch() cannot do that: on Linux it starts the new
+// program through a helper that carries "no new privileges", the AppImage
+// inherits it, and its setuid fusermount can then not mount it ("Cannot mount
+// AppImage, please check your FUSE setup").
 function relaunch() {
   app.releaseSingleInstanceLock();
-  app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {});
+  if (process.platform === 'linux' && process.env.APPIMAGE) {
+    const child = spawn(
+      '/bin/sh',
+      ['-c', APPIMAGE_RELAUNCH_SCRIPT, 'sh', process.env.APPIMAGE, ...process.argv.slice(1)],
+      { detached: true, stdio: ['pipe', 'ignore', 'ignore'] }
+    );
+    child.unref();
+    return;
+  }
+  app.relaunch();
 }
 
 module.exports = {
