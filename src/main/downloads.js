@@ -212,9 +212,14 @@ function onUpdated(entry, state) {
 function completeEntry(entry) {
   if (entry.finalPath) {
     // The name was free when the download started; if it got taken since, the
-    // file gets the next free one rather than overwriting anything.
+    // file gets the next free one rather than overwriting anything. Renaming
+    // over a file that is there replaces it on every platform, without any
+    // error, so the name has to be checked before the file is renamed.
     let target = entry.finalPath;
     try {
+      if (fs.existsSync(target)) {
+        target = getUniqueFilePath(path.dirname(target), path.basename(target));
+      }
       fs.renameSync(entry.savePath, target);
     } catch (error) {
       try {
