@@ -1,8 +1,12 @@
-# Flash Browser
+# <img src="resources/icon.png" width="25" height="25" alt="icon" /> Flash Browser
 
 > 本项目 fork 自 [radubirsan/FlashBrowser](https://github.com/radubirsan/FlashBrowser)，感谢原作者的工作。
 
 一款专门用来运行 Adobe Flash 内容（尤其是 Flash 网页游戏）的浏览器，基于 Electron 11.5.0——这是仍能加载 Flash 插件的最后一个 Electron 版本。支持 Linux、Windows 10 和 macOS。
+
+## 软件界面
+
+<img src="Interface.png" width="500" alt="Windows 界面">
 
 ## ⚠️ 安全警告
 
@@ -145,5 +149,3 @@ resources/                应用图标
 - `npm run buildLinux`：构建 Linux AppImage，输出在 `release/`。
 - `npm run build`：为当前系统构建。
 - `npm run buildWin` / `npm run buildMac`：构建 Windows（NSIS）/ macOS（DMG）安装包。
-
-CI 工作流 `.github/workflows/build.yml` 在推送到 `main`、提交 Pull Request 和推送 `v*` 标签时构建 Linux（AppImage，x64）、Windows（NSIS，x64）和 macOS（DMG，x64）安装包，其中标签构建会发布为 GitHub Release。
