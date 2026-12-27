@@ -219,7 +219,7 @@ const MESSAGES = {
       themeDark: '暗色',
       searchEngine: '搜索引擎',
       searchEngineDesc: '选择起始页、地址栏和错误页默认使用的搜索引擎。',
-      searchEngineGoogle: 'Google',
+      searchEngineGoogle: '谷歌',
       searchEngineBaidu: '百度',
       searchEngineBing: '必应',
       remove: '移除',
@@ -333,7 +333,7 @@ const MESSAGES = {
     contextMenu: {
       learnSpelling: '学习拼写',
       lookUpSelection: '查询“{selection}”',
-      searchWithGoogle: '使用 Google 搜索',
+      searchWithGoogle: '使用谷歌搜索',
       searchWithBaidu: '使用百度搜索',
       searchWithBing: '使用必应搜索',
       cut: '剪切',
