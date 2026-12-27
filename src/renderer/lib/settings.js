@@ -4,12 +4,11 @@ const contextMenu = require('./context-menu.js');
 const { createFocusTrap } = require('./focus-trap.js');
 const find = require('./find.js');
 const downloads = require('./downloads.js');
-const {
-  renderBookmarksBar,
-  createFavoritesList,
-  isFavoriteDialogOpen,
-  closeFavoriteDialog
-} = require('./bookmarks.js');
+const { ICONS } = require('./icons.js');
+const { getTabView } = require('./navigation.js');
+const { getFavoriteAlias, getFavoriteUrlLabel, getFavoriteDisplayName } = require('./favorites.js');
+const favoriteDialog = require('./favorite-dialog.js');
+const bookmarksBar = require('./bookmarks-bar.js');
 
 let settingsOverlay = null;
 let settingsFocusTrap = null;
@@ -81,7 +80,7 @@ function init() {
   });
   bookmarksBarToggle.addEventListener('change', event => {
     state.showBookmarksBar = !!event.target.checked;
-    renderBookmarksBar();
+    bookmarksBar.render();
     ipcRenderer.send('set-show-bookmarks-bar', state.showBookmarksBar);
   });
 
@@ -128,8 +127,8 @@ function close() {
 }
 
 function closeTopmost() {
-  if (isFavoriteDialogOpen()) {
-    closeFavoriteDialog();
+  if (favoriteDialog.isOpen()) {
+    favoriteDialog.close();
     return true;
   }
   if (contextMenu.isOpen()) {
@@ -153,10 +152,71 @@ function closeTopmost() {
 
 // ---- Content ----
 
+function openFavoriteLink(event) {
+  event.preventDefault();
+  getTabView().newTab(event.currentTarget.dataset.url || event.currentTarget.href);
+}
+
 // The favorites list is rebuilt whenever the settings page shows it.
 function renderFavoritesList() {
   favoritesList.textContent = '';
-  favoritesList.appendChild(createFavoritesList());
+  const list = document.createElement('ul');
+  list.className = 'favorites-list';
+  if (state.favorites.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'favorites-empty';
+    empty.textContent = t('overlay.noFavorites');
+    list.appendChild(empty);
+    favoritesList.appendChild(list);
+    return;
+  }
+  state.favorites.forEach(url => {
+    if (typeof url !== 'string') return;
+    const item = document.createElement('li');
+    item.className = 'favorite-item';
+
+    const icon = document.createElement('span');
+    icon.className = 'favorite-icon';
+    icon.innerHTML = ICONS.globe;
+
+    const info = document.createElement('div');
+    info.className = 'favorite-info';
+
+    const link = document.createElement('a');
+    link.className = 'favorite-link';
+    link.href = url;
+    link.dataset.url = url;
+    link.title = url;
+    link.textContent = getFavoriteDisplayName(url);
+    link.onclick = openFavoriteLink;
+    info.appendChild(link);
+
+    if (getFavoriteAlias(url)) {
+      const urlLabel = document.createElement('span');
+      urlLabel.className = 'favorite-url';
+      urlLabel.textContent = getFavoriteUrlLabel(url);
+      info.appendChild(urlLabel);
+    }
+
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'favorite-edit-alias';
+    edit.textContent = t('bookmarks.editAlias');
+    edit.addEventListener('click', () => favoriteDialog.openEditAlias(url));
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'favorite-remove';
+    remove.textContent = t('overlay.remove');
+    remove.addEventListener('click', () => ipcRenderer.send('remove-favorite-url', url));
+
+    item.appendChild(icon);
+    item.appendChild(info);
+    item.appendChild(edit);
+    item.appendChild(remove);
+    list.appendChild(item);
+  });
+  favoritesList.appendChild(list);
 }
 
 function refreshFavoritesIfOpen() {

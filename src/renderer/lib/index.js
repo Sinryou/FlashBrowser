@@ -15,7 +15,9 @@ const contextMenu = require('./context-menu.js');
 const navigation = require('./navigation.js');
 const windowControls = require('./window-controls.js');
 const fullscreen = require('./fullscreen.js');
-const bookmarks = require('./bookmarks.js');
+const favorites = require('./favorites.js');
+const favoriteDialog = require('./favorite-dialog.js');
+const bookmarksBar = require('./bookmarks-bar.js');
 const settings = require('./settings.js');
 const toolbar = require('./toolbar.js');
 const downloads = require('./downloads.js');
@@ -30,7 +32,7 @@ contextMenu.init();
 navigation.init({
   // Runs before electron-navigation has removed a closed tab.
   tabChanged: () => {
-    bookmarks.syncFavoriteButton();
+    favorites.syncFavoriteButton();
     find.close();
   },
   // A new tab or an address-bar navigation replaces what the settings page was covering.
@@ -38,21 +40,23 @@ navigation.init({
   addressNavigated: () => settings.close(),
   // Guest methods only work from dom-ready on.
   webviewReady: () => toolbar.syncMuteButton(),
-  pageNavigated: () => bookmarks.syncFavoriteButton(),
+  pageNavigated: () => favorites.syncFavoriteButton(),
   leftHtmlFullscreen: () => fullscreen.restoreChromeAfterHtmlFullscreen(),
   loadFailed: (webview, event) => errorPage.showLoadError(webview, event)
 });
 windowControls.init();
 fullscreen.init();
-bookmarks.init();
-navigation.setAddressOverrideResolver(bookmarks.consumeCompletedFavorite);
+favorites.init({ onChange: bookmarksBar.render });
+favoriteDialog.init();
+bookmarksBar.init();
+navigation.setAddressOverrideResolver(favorites.consumeCompletedFavorite);
 settings.init();
 toolbar.init();
 downloads.init();
 
 // What has to be re-rendered after a start and after a language change.
 i18n.onRender(() => {
-  bookmarks.render();
+  bookmarksBar.render();
   settings.render();
   navigation.refreshTooltips();
 });
@@ -60,7 +64,7 @@ i18n.onRender(() => {
 ipcRenderer.on('preferences-changed', (event, preferences) => {
   if (!preferences) return;
   const next = applyPreferences(preferences);
-  bookmarks.render();
+  bookmarksBar.render();
   settings.showBookmarksBarPreference();
   const localeChanged = next.locale !== state.currentLocale;
   const themeChanged = next.theme !== state.themePreference;
@@ -104,7 +108,7 @@ ipcRenderer.on('open-file', (event, url) => {
 let tabUiFrame = null;
 function syncTabUi() {
   tabUiFrame = null;
-  bookmarks.syncFavoriteButton();
+  favorites.syncFavoriteButton();
   toolbar.syncMuteButton();
   find.destroyIfDetached();
 }
