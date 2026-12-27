@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The search item of the right-click menu searches with the search engine chosen in the settings and names that engine ("Search with Baidu", "Search with Bing", …); it used to search with Google whatever the settings said. The results open in a new tab of Flash Browser instead of the default browser of the system.
 - A download that fails is reported with "The file could not be saved" instead of "Failed to save SWF", because "Save SWF" and "Save Image As…" now share their download.
+- Pages are told that the browser is Chrome 87, in the reduced form of the User-Agent that Chrome has used since its User-Agent reduction: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.0.0 Safari/537.36` on Linux, with the matching Windows and macOS platform part there. The default one contained `Electron/11.5.0` and the full Chromium build, which some Flash portals take for a browser they do not support.
 
 ### Fixed
 

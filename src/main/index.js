@@ -24,6 +24,7 @@ const adblock = require('./adblock.js');
 const { handleBeforeInput } = require('./shortcuts.js');
 const { registerIpc } = require('./ipc.js');
 const { setupLinuxAppImageDesktopIntegration } = require('./desktop-integration.js');
+const { buildUserAgent } = require('./user-agent.js');
 
 // Log unhandled errors instead of terminating the app immediately, so a
 // recoverable main-process error does not discard the current session.
@@ -73,6 +74,9 @@ function findSwfArguments(argv, cwd) {
 
 // Chromium switches that are not about Flash.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
+// Has to happen before the app is ready: every session takes its default
+// User-Agent from this value when it is created.
+app.userAgentFallback = buildUserAgent();
 if (process.platform !== 'darwin') {
   app.commandLine.appendSwitch('high-dpi-support', '1');
 }

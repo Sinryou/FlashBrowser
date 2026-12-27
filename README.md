@@ -73,6 +73,8 @@
 
 **命令行**：把 SWF 文件的路径或指向 SWF 的网址作为参数传入，会在新标签页中打开它，例如 `FlashBrowser.exe D:\Achilles.swf`。应用已经在运行时，文件会交给现有的窗口。
 
+**浏览器标识**：网页看到的 User-Agent 与 Chrome 87 一致（UA 缩减后的格式，例如 Linux 上是 `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.0.0 Safari/537.36`），不包含 Electron 字样，以免 Flash 站点把它当成不支持的浏览器。
+
 **Linux 桌面快捷方式**：首次运行打包的 AppImage 时，会在 `~/.local/share/applications/` 创建 `FlashBrowser.desktop`，并在 `~/.local/share/icons/hicolor/512x512/apps/` 安装应用图标，同时刷新图标缓存与桌面数据库。已经存在的文件不会被修改或覆盖。
 
 ## 开发
@@ -108,6 +110,7 @@ src/
 │   ├── flash-plugin.js          Flash 插件的路径与运行参数
 │   ├── flashversion.js          从插件文件读取版本号
 │   ├── desktop-integration.js   Linux AppImage 首次运行的桌面快捷方式与图标安装
+│   ├── user-agent.js            网页看到的浏览器标识：Chrome 87 的缩减格式 User-Agent
 │   └── store.js                 用户数据目录里 JSON 文件的读写
 ├── preload/               注入到每个网页的兼容脚本 flash-compat.js
 ├── renderer/              浏览器界面
