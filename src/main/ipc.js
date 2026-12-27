@@ -10,7 +10,7 @@ const adblock = require('./adblock.js');
 const { isSwfUrl, getRecordedSwfUrl } = require('./web-request.js');
 const { clearCacheAndRestart } = require('./shortcuts.js');
 const { applyLocaleChrome } = require('./menu.js');
-const { downloadUrl } = require('./downloads.js');
+const { downloadUrl, cancelDownload, cancelAllDownloads } = require('./downloads.js');
 
 // Downloads an SWF into the downloads directory. A file the server did not
 // give the extension gets it, so it opens with the Flash Player.
@@ -163,6 +163,15 @@ function registerIpc() {
   });
   onIpc('set-adblock', (_event, enabled) => {
     adblock.setEnabled(enabled);
+  });
+
+  // The downloads are cancelled by the list of the UI; the list hears about
+  // it through the "downloads-changed" message like about everything else.
+  onIpc('cancel-download', (_event, id) => {
+    cancelDownload(Number(id));
+  });
+  onIpc('cancel-all-downloads', () => {
+    cancelAllDownloads();
   });
 }
 

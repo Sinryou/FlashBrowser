@@ -3,6 +3,7 @@ const { state, t } = require('./state.js');
 const contextMenu = require('./context-menu.js');
 const { createFocusTrap } = require('./focus-trap.js');
 const find = require('./find.js');
+const downloads = require('./downloads.js');
 const {
   renderBookmarksBar,
   createFavoritesList,
@@ -43,7 +44,8 @@ function init() {
       if (event.target.closest('.favorite-link, .bookmark-item')) close();
     });
   }
-  // Escape closes whatever is on top: the dialog, the menu of a bookmark or a tab, the settings page.
+  // Escape closes whatever is on top: the dialog, the menu of a bookmark or a tab, the
+  // downloads panel, the settings page.
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     closeTopmost();
@@ -132,6 +134,10 @@ function closeTopmost() {
   }
   if (contextMenu.isOpen()) {
     contextMenu.hide();
+    return true;
+  }
+  if (downloads.isOpen()) {
+    downloads.hide(true);
     return true;
   }
   if (isOpen()) {

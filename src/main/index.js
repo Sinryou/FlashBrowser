@@ -25,6 +25,11 @@ const { handleBeforeInput } = require('./shortcuts.js');
 const { registerIpc } = require('./ipc.js');
 const { setupLinuxAppImageDesktopIntegration } = require('./desktop-integration.js');
 const { buildUserAgent } = require('./user-agent.js');
+const {
+  registerDownloads,
+  hasUnfinishedDownloads,
+  cancelAllDownloadsForExit
+} = require('./downloads.js');
 
 // Log unhandled errors instead of terminating the app immediately, so a
 // recoverable main-process error does not discard the current session.
@@ -103,6 +108,16 @@ if (!gotSingleInstanceLock) {
     }
   });
   app.on('ready', onReady);
+  // Downloads that run while the app closes are cancelled first, so that their
+  // partial files are gone before the process ends. The quit then goes on.
+  let downloadsCancelledForQuit = false;
+  app.on('before-quit', (event) => {
+    if (downloadsCancelledForQuit) return;
+    downloadsCancelledForQuit = true;
+    if (!hasUnfinishedDownloads()) return;
+    event.preventDefault();
+    cancelAllDownloadsForExit().then(() => app.quit());
+  });
 }
 
 // macOS reports files opened through the system this way.
@@ -202,6 +217,7 @@ function onReady() {
     sendToWindow('preferences-changed', snapshot);
   });
   registerIpc();
+  registerDownloads();
 
   loadBrowserUi();
 

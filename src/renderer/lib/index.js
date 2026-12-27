@@ -18,6 +18,7 @@ const fullscreen = require('./fullscreen.js');
 const bookmarks = require('./bookmarks.js');
 const settings = require('./settings.js');
 const toolbar = require('./toolbar.js');
+const downloads = require('./downloads.js');
 const find = require('./find.js');
 const commands = require('./commands.js');
 const errorPage = require('./error-page.js');
@@ -47,6 +48,7 @@ bookmarks.init();
 navigation.setAddressOverrideResolver(bookmarks.consumeCompletedFavorite);
 settings.init();
 toolbar.init();
+downloads.init();
 
 // What has to be re-rendered after a start and after a language change.
 i18n.onRender(() => {

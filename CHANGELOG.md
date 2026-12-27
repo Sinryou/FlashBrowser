@@ -7,15 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A downloads panel shows every file that is being downloaded with its progress: the percentage, the bytes received and the total, and the speed. A file whose size the server does not tell only shows what was received so far, with a bar in motion. Each download can be cancelled from the panel, and all of them at once. The panel opens by itself when a download starts, a download button in the toolbar shows how many are running, and the entry of the window in the task bar shows the progress of all of them together. Nothing of it is kept: a finished download leaves the list a moment after it ended, and the button and the panel go with the last one.
+- Downloads that a page starts are listed as well. They ask where to save the file, as before, and wait in the list as "Waiting for the save location…" until the place was chosen; nothing is written before that.
+
 ### Changed
 
 - The search item of the right-click menu searches with the search engine chosen in the settings and names that engine ("Search with Baidu", "Search with Bing", …); it used to search with Google whatever the settings said. The results open in a new tab of Flash Browser instead of the default browser of the system.
 - A download that fails is reported with "The file could not be saved" instead of "Failed to save SWF", because "Save SWF" and "Save Image As…" now share their download.
 - Pages are told that the browser is Chrome 87, in the reduced form of the User-Agent that Chrome has used since its User-Agent reduction: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.0.0 Safari/537.36` on Linux, with the matching Windows and macOS platform part there. The default one contained `Electron/11.5.0` and the full Chromium build, which some Flash portals take for a browser they do not support.
+- While "Save SWF" downloads a file, the file has the added extension `.part` and only gets its final name once it is complete, so that an unfinished file is never taken for a finished one. (Files of "Save Image As…" and of downloads started by a page are written where the save dialog put them; Electron 11 gives those their final name from the start.)
+- When the browser is closed while files are being downloaded, they are cancelled and their partial files are removed before the browser goes; the same happens when the cache is cleared and the browser restarts. A download never outlives the browser, and no download history is kept anywhere.
+- The "Saving…" notification is gone: the downloads panel shows a download from the moment it starts.
 
 ### Fixed
 
 - "Save Image As…" in the right-click menu of a page shows the save dialog and saves the image where the user puts it. The item did nothing at all: its action could not work for the pages in tabs, and the failure was not reported.
+- Two downloads of the same file at once no longer make the second one open a save dialog of the system, and no longer leave the first one with two reports of its end. Every download of the pages now goes through one place, where each gets a name and an entry of its own. For downloads that start together the names were also told apart by the file system alone, which does not know the files yet at that moment; they are kept apart by the browser itself now.
+- A download whose connection is lost is reported as failed and what was received of the file is removed. Chromium often resumes such a download by itself right after, so it counts as failed only when nothing has happened for two seconds.
 
 ## [1.0.1] - 2026-12-26
 

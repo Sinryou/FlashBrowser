@@ -35,6 +35,7 @@ function applyFullscreenUI(fullScreen) {
   settingsOverlay.style.top = isWindowFullScreen ? '0' : '';
   settingsOverlay.style.height = isWindowFullScreen ? '100%' : '';
   document.getElementById('bookmarks-bar').style.display = isWindowFullScreen ? 'none' : '';
+  document.getElementById('downloads-panel').style.display = isWindowFullScreen ? 'none' : '';
   find.updatePosition();
 }
 
@@ -46,7 +47,7 @@ function restoreChromeAfterHtmlFullscreen() {
   const settingsOverlay = document.getElementById('overlay');
   settingsOverlay.style.display = settingsOverlay.getAttribute('aria-hidden') === 'false' ? 'block' : 'none';
   // These are shown through their hidden attribute and must keep their stylesheet layout.
-  for (const id of ['context-menu', 'favorite-dialog']) {
+  for (const id of ['context-menu', 'favorite-dialog', 'downloads-panel']) {
     document.getElementById(id).style.display = '';
   }
   document.head.style.display = '';

@@ -54,7 +54,8 @@ const MESSAGES = {
       saveSwf: 'Save SWF',
       fullscreen: 'Full Screen',
       mute: 'Mute/Unmute',
-      settings: 'Show/Hide Settings'
+      settings: 'Show/Hide Settings',
+      downloads: 'Downloads'
     },
     toast: {
       favoriteAdded: 'Added to favorites',
@@ -66,9 +67,16 @@ const MESSAGES = {
       muted: 'Muted',
       unmuted: 'Unmuted',
       zoomLevel: 'Zoom: {zoom}%',
-      saving: 'Saving {filename}...',
       saved: 'Saved {filename}',
       saveFailed: 'The file could not be saved'
+    },
+    downloads: {
+      title: 'Downloads',
+      waiting: 'Waiting for the save location…',
+      completed: 'Completed',
+      failed: 'Failed',
+      cancel: 'Cancel download',
+      cancelAll: 'Cancel all'
     },
     bookmarks: {
       hideBar: 'Hide bookmarks bar',
@@ -224,7 +232,8 @@ const MESSAGES = {
       saveSwf: '保存 SWF',
       fullscreen: '全屏',
       mute: '静音/取消静音',
-      settings: '显示/隐藏设置'
+      settings: '显示/隐藏设置',
+      downloads: '下载'
     },
     toast: {
       favoriteAdded: '收藏成功',
@@ -236,9 +245,16 @@ const MESSAGES = {
       muted: '已静音',
       unmuted: '退出静音',
       zoomLevel: '缩放：{zoom}%',
-      saving: '正在保存 {filename}...',
       saved: '已保存 {filename}',
       saveFailed: '文件保存失败'
+    },
+    downloads: {
+      title: '下载',
+      waiting: '等待选择保存位置…',
+      completed: '已完成',
+      failed: '下载失败',
+      cancel: '取消下载',
+      cancelAll: '全部取消'
     },
     bookmarks: {
       hideBar: '隐藏书签栏',

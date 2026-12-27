@@ -7,6 +7,7 @@ const {
   flushWindowBounds,
   sendToWindow
 } = require('./browser-window.js');
+const { cancelAllDownloadsForExit } = require('./downloads.js');
 
 // Keyboard shortcuts of the browser window and of every page in it (the same
 // function is attached to each webContents). Shortcuts that act on the page are
@@ -136,6 +137,9 @@ async function clearCacheAndRestart() {
       console.error('Failed to clear cache:', error);
       return;
     }
+    // app.exit() ends the app at once, so the downloads have to be cancelled
+    // here: nothing of them may stay behind for the next start.
+    await cancelAllDownloadsForExit();
     flushWindowBounds();
     app.relaunch();
     app.exit();

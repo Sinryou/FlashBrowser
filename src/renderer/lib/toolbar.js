@@ -3,6 +3,7 @@ const { t, normalizeAllowedAddress } = require('./state.js');
 const { getActiveWebview, getAddressBar } = require('./navigation.js');
 const { toggleFullscreen } = require('./fullscreen.js');
 const settings = require('./settings.js');
+const downloads = require('./downloads.js');
 const { ICONS } = require('./icons.js');
 const { showToast } = require('./toast.js');
 
@@ -22,6 +23,8 @@ function init() {
     ['save-swf-button', 'saveSwf', 'toolbar.saveSwf', saveSwf],
     ['fullscreen-button', 'fullscreen', 'toolbar.fullscreen', toggleFullscreen],
     ['mute-button', 'volumeOn', 'toolbar.mute', toggleMute],
+    // Only shown while there are downloads; downloads.js fills in the rest.
+    ['downloads-button', 'downloads', 'toolbar.downloads', downloads.toggle],
     ['settings-button', 'settings', 'toolbar.settings', settings.toggle]
   ];
   for (const [id, icon, titleKey, onClick] of buttons) {

@@ -180,6 +180,15 @@
 
   <div id="context-menu" class="context-menu" role="menu" hidden></div>
 
+  <div id="downloads-panel" class="downloads-panel" role="dialog" aria-labelledby="downloads-title" hidden>
+    <div class="downloads-header">
+      <span id="downloads-title" class="downloads-title" data-i18n="downloads.title">Downloads</span>
+      <button type="button" class="downloads-cancel-all" id="downloads-cancel-all" data-i18n="downloads.cancelAll">Cancel
+        all</button>
+    </div>
+    <div class="downloads-list" id="downloads-list"></div>
+  </div>
+
   <div id="favorite-dialog" class="dialog-backdrop" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="favorite-dialog-title">
       <h2 id="favorite-dialog-title" class="dialog-title"></h2>
