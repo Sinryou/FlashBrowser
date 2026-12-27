@@ -219,8 +219,5 @@ function setupLinuxAppImageDesktopIntegration() {
 }
 
 module.exports = {
-  buildDesktopEntry,
-  installLinuxDesktopIntegration,
-  refreshDesktopCaches,
   setupLinuxAppImageDesktopIntegration
 };

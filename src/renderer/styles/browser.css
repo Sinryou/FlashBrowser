@@ -419,8 +419,7 @@ body.bookmarks-bar-visible {
 }
 
 .fs-button {
-  background-color: Transparent;
-  background-repeat: no-repeat;
+  background-color: transparent;
   border: none;
   cursor: pointer;
   overflow: hidden;

@@ -5,7 +5,7 @@ const {
   resolveLocale,
   createTranslator
 } = require('../shared/locales.js');
-const { isAllowedAddress, normalizeAllowedAddress, normalizeSearchEngine } = require('../shared/url-utils.js');
+const { normalizeAllowedAddress, normalizeSearchEngine } = require('../shared/url-utils.js');
 const Store = require('./store.js');
 
 function normalizeThemePreference(value) {
@@ -191,13 +191,8 @@ class Preferences extends EventEmitter {
     if (alias !== undefined) {
       const value = this.sanitizeAlias(alias);
       const previous = typeof aliases[normalizedUrl] === 'string' ? aliases[normalizedUrl] : '';
-      if (value) {
-        if (value !== previous) {
-          aliases[normalizedUrl] = value;
-          changed = true;
-        }
-      } else if (!alreadyFavorite && Object.prototype.hasOwnProperty.call(aliases, normalizedUrl)) {
-        delete aliases[normalizedUrl];
+      if (value && value !== previous) {
+        aliases[normalizedUrl] = value;
         changed = true;
       }
     }
@@ -338,6 +333,5 @@ const preferences = new Preferences();
 
 module.exports = {
   preferences,
-  isAllowedAddress,
   t: (key, vars) => preferences.t(key, vars)
 };

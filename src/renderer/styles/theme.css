@@ -10,7 +10,6 @@
   --chrome-tab-hover: #292a2d;
   --chrome-icon: #f1f3f4;
   --chrome-icon-hover-bg: #454648;
-  --chrome-divider: #505155;
   --chrome-button-color: #f1f3f4;
   --chrome-url-bg: #202124;
   --chrome-url-text: #fcfcfc;
@@ -55,7 +54,6 @@ html.theme-light {
   --chrome-tab-hover: #cfd3d8;
   --chrome-icon: #5f6368;
   --chrome-icon-hover-bg: #e8eaed;
-  --chrome-divider: #bdc1c6;
   --chrome-button-color: #5f6368;
   --chrome-url-bg: #f1f3f4;
   --chrome-url-text: #202124;

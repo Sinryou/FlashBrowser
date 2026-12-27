@@ -2,7 +2,7 @@ const path = require('path');
 const { ipcRenderer } = require('electron');
 const { pathToFileURL } = require('url');
 const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('../../shared/locales.js');
-const { isAllowedAddress, normalizeAllowedAddress, normalizeSearchEngine } = require('../../shared/url-utils.js');
+const { normalizeAllowedAddress, normalizeSearchEngine } = require('../../shared/url-utils.js');
 
 // Local start page with a search box. It replaces https://search.flash.pm/, which no longer exists.
 const START_PAGE_BASE = pathToFileURL(path.join(__dirname, '..', 'startpage.html')).href;
@@ -94,6 +94,5 @@ module.exports = {
   setLocale,
   getStartPageUrl,
   isStartPage,
-  isAllowedAddress,
   normalizeAllowedAddress
 };

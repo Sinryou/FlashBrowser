@@ -249,4 +249,4 @@ function init() {
   render();
 }
 
-module.exports = { init, isOpen, show, hide, toggle };
+module.exports = { init, isOpen, hide, toggle };

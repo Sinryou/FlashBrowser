@@ -406,9 +406,7 @@ function createTranslator(locale) {
 }
 
 module.exports = {
-  SUPPORTED_LOCALES,
   LANGUAGE_PREFERENCES,
-  MESSAGES,
   normalizeLanguagePreference,
   resolveLocale,
   createTranslator

@@ -121,13 +121,11 @@
   }
 
   return {
-    ADDRESS_PROTOCOL,
     SEARCH_ENGINE_IDS,
     normalizeAllowedAddress,
     isAllowedAddress,
     normalizeSearchEngine,
     getSearchUrl,
-    isLikelyUrl,
     resolveAddress
   };
 });
