@@ -9,7 +9,7 @@ const DOWNLOAD_START_TIMEOUT_MS = 15000;
 // update right after the interruption. Only one that stays is a failure.
 const INTERRUPT_GRACE_MS = 2000;
 // How long a finished download stays in the list for its outcome to be seen.
-const FINISHED_LINGER_MS = 1500;
+const FINISHED_LINGER_MS = 3000;
 // Cancelling is normally done at once; this is only so that quitting never
 // waits forever on a download that does not report back.
 const CANCEL_TIMEOUT_MS = 3000;
