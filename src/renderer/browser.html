@@ -3,6 +3,11 @@
 
 <head>
   <meta charset="utf-8">
+  <!-- The page has Node.js integration, so nothing but its own files may run or
+       show in it. Styles are the exception: electron-navigation injects a style
+       element of its own. The only script it runs is boot.js. -->
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Flash Browser</title>
   <!-- The order of the stylesheets is their order in the cascade. -->
   <link rel="stylesheet" href="styles/theme.css">
@@ -238,7 +243,7 @@
 
   <div id="nav-body-views"></div>
 
-  <script>require('./lib/index.js');</script>
+  <script src="boot.js"></script>
 </body>
 
 </html>
