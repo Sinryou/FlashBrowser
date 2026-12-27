@@ -184,6 +184,8 @@
     const hashParams = new URLSearchParams(location.hash.slice(1));
     const queryParams = new URLSearchParams(location.search);
     const engineFromUrl = hashParams.get('engine') || queryParams.get('engine');
+    // Addresses that start with "~" are taken from this folder.
+    const HOME_DIR = queryParams.get('home') || '';
     if (engineFromUrl) {
       engine = ENGINES.find(e => e.id === engineFromUrl) || engine;
     } else {
@@ -225,7 +227,7 @@
 
     // Resolve user input using the same logic as the browser address bar.
     function toUrl(text) {
-      return URL_UTILS.resolveAddress(text, engine.id);
+      return URL_UTILS.resolveAddress(text, engine.id, HOME_DIR);
     }
 
     document.querySelector('form').onsubmit = event => {

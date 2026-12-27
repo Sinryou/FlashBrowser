@@ -23,7 +23,8 @@ export default [
     }
   },
   {
-    files: ['src/preload/*.js'],
+    // The preload and the shared modules also run in pages that have no Node.js.
+    files: ['src/preload/*.js', 'src/shared/*.js'],
     languageOptions: {
       globals: {
         ...globals.browser

@@ -1,7 +1,11 @@
 const { ipcRenderer } = require('electron');
+const os = require('os');
 const { state, t, getStartPageUrl, isStartPage } = require('./state.js');
 const { SEARCH_ENGINE_IDS, resolveAddress: resolveSharedAddress } = require('../../shared/url-utils.js');
 const contextMenu = require('./context-menu.js');
+
+// The folder that "~" stands for in an address.
+const HOME_DIR = os.homedir();
 
 let addressOverrideResolver = null;
 
@@ -10,7 +14,7 @@ let addressOverrideResolver = null;
 // serialized http(s)/file URL, or null when the address must not be opened.
 function resolveAddress(input) {
   const override = addressOverrideResolver ? addressOverrideResolver(input) : null;
-  return resolveSharedAddress(override || input, state.searchEngine);
+  return resolveSharedAddress(override || input, state.searchEngine, HOME_DIR);
 }
 
 function setAddressOverrideResolver(resolver) {

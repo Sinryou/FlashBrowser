@@ -1,4 +1,5 @@
 const path = require('path');
+const os = require('os');
 const { ipcRenderer } = require('electron');
 const { pathToFileURL } = require('url');
 const { LANGUAGE_PREFERENCES, resolveLocale, createTranslator } = require('../../shared/locales.js');
@@ -82,8 +83,13 @@ function init() {
   setLocale(normalized.locale);
 }
 
+// The start page is a guest page without Node.js integration, so what it has to
+// know comes through the URL: beside its language, theme, and search engine the
+// home folder, for the addresses that start with "~". Windows has no such
+// paths, so its home folder is not passed on.
 function getStartPageUrl(locale) {
-  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.themePreference)}&engine=${encodeURIComponent(state.searchEngine)}`;
+  const home = process.platform === 'win32' ? '' : `&home=${encodeURIComponent(os.homedir())}`;
+  return `${START_PAGE_BASE}?lang=${encodeURIComponent(locale || state.currentLocale)}&theme=${encodeURIComponent(state.themePreference)}&engine=${encodeURIComponent(state.searchEngine)}${home}`;
 }
 
 module.exports = {

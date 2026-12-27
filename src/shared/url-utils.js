@@ -33,6 +33,17 @@
   const EXPLICIT_SCHEME_WITH_SLASHES = /^[a-z][a-z0-9+.-]*:\/\//i;
   const ALLOWED_SCHEME_WITH_SLASHES = /^(?:https?|file):\/\//i;
   const DISALLOWED_INLINE_SCHEMES = /^(?:javascript|data|vbscript|about|blob|filesystem|chrome|devtools|mailto|tel):/i;
+  // Local paths: a drive ("C:\games\a.swf", "d:/games", "e:") or a network share
+  // ("\\nas\share\a.swf") of Windows, and on the other systems a path from the
+  // root ("/opt/games/a.swf") or from the home folder ("~/games/a.swf").
+  const WINDOWS_DRIVE_PATH = /^[a-z]:(?:[\\/]|$)/i;
+  const NETWORK_PATH = /^\\\\[^\\\s]+\\/;
+  const HOME_PATH = /^~(?:\/|$)/;
+  // Whether this is Windows, where "/" is not the root of the file system. The
+  // start page runs without Node.js and only knows the platform of the browser.
+  const isWindows = typeof process !== 'undefined' && process.platform
+    ? process.platform === 'win32'
+    : /^Win/.test(navigator.platform);
 
   // Validates and serializes a well-formed http(s) or file URL that can actually
   // be opened; a matching protocol prefix alone is not enough ("http://" or
@@ -93,10 +104,52 @@
     return tld.length >= 3;
   }
 
+  // The path of a file URL, one segment at a time, so that no character of a
+  // name (a space, %, #, ?) can change what the URL points to.
+  function encodePath(segments) {
+    return segments.filter(Boolean).map(encodeURIComponent).join('/');
+  }
+
+  // The file URL of a local path (see above), or null for anything else. A
+  // path from the home folder needs homeDir, the folder that "~" stands for.
+  function toFileUrl(text, homeDir) {
+    let origin = 'file:///';
+    let segments;
+    let isFolder = /[\\/]$/.test(text);
+    if (WINDOWS_DRIVE_PATH.test(text)) {
+      // The drive letter is in capitals, as Windows writes it, so that the
+      // same file always has the same address.
+      origin = `file:///${text.slice(0, 2).toUpperCase()}/`;
+      segments = text.slice(2).split(/[\\/]+/);
+      isFolder = isFolder || text.length === 2;
+    } else if (NETWORK_PATH.test(text)) {
+      const parts = text.split(/\\+/);
+      origin = `file://${parts[1]}/`;
+      segments = parts.slice(2);
+      // A share on its own is a folder.
+      isFolder = isFolder || parts.length < 4;
+    } else if (!isWindows && HOME_PATH.test(text)) {
+      if (typeof homeDir !== 'string' || homeDir[0] !== '/') return null;
+      segments = homeDir.split('/').concat(text.slice(2).split('/'));
+      isFolder = isFolder || text === '~';
+    } else if (!isWindows && (text === '/' || (text[0] === '/' && text[1] !== '/'))) {
+      segments = text.split('/');
+    } else {
+      return null;
+    }
+    // The URL of a folder ends with a separator as well: the links of its
+    // listing are relative to it.
+    const location = encodePath(segments);
+    return origin + location + (location && isFolder ? '/' : '');
+  }
+
   // Resolves user input into a safe serialized http(s)/file URL, or null when it
   // must not be opened. Bare host names (including host:port) get http:// because
   // many Flash sites have no https; everything else goes to the search engine.
-  function resolveAddress(input, engineId) {
+  // A local path is no search term: it opens the file it names, so that what it
+  // says about the user's computer stays there. homeDir is the folder that "~"
+  // stands for, where the caller knows it.
+  function resolveAddress(input, engineId, homeDir) {
     const text = typeof input === 'string' ? input.trim() : '';
     if (!text) return null;
     let candidate;
@@ -108,7 +161,14 @@
     } else if (DISALLOWED_INLINE_SCHEMES.test(text)) {
       return null;
     } else {
-      candidate = isLikelyUrl(text) ? `http://${text}` : getSearchUrl(text, engineId);
+      // The file browser of Windows copies a path in quotes.
+      const pathText = /^".*"$/.test(text) ? text.slice(1, -1) : text;
+      candidate = toFileUrl(pathText, homeDir);
+      if (!candidate) {
+        // A path from the home folder that cannot be resolved is still no search term.
+        if (!isWindows && HOME_PATH.test(pathText)) return null;
+        candidate = isLikelyUrl(text) ? `http://${text}` : getSearchUrl(text, engineId);
+      }
     }
     if (!/^(?:https?|file):/i.test(candidate)) return null;
     try {
