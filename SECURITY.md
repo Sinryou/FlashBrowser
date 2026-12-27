@@ -16,17 +16,21 @@ This application should **ONLY** be used in isolated, sandboxed environments suc
 
 ### 2. Required Security-Reducing Flags
 
-To support PPAPI Flash Player plugins, the following security flags are **required** and cannot be disabled:
+To support PPAPI Flash Player plugins and legacy UI dependencies, the following security settings are **required** and cannot be disabled:
 
-| Flag | Risk | Reason Required |
-|------|------|-----------------|
-| `no-sandbox` | Disables process isolation | Required for PPAPI plugin loading; added on every platform |
-| `disable-site-isolation-trials` | Reduces cross-site isolation | Required for Flash plugin content access |
-| `ignore-certificate-errors` | Accepts invalid SSL certificates | Many Flash game sites use expired/self-signed certificates |
-| `allow-insecure-localhost` | Permits insecure local connections | Required for local Flash development |
-| `nodeIntegration: true` | Enables Node.js in renderer | Required for electron-navigation and Flash plugin management |
-| `contextIsolation: false` | Disables context isolation | Required for remote module and Flash plugin communication |
-| `enableRemoteModule: true` | Allows renderer access to main process | Required for navigation system and Flash features |
+| Flag / Option | Scope | Risk | Reason Required |
+|---------------|-------|------|-----------------|
+| `no-sandbox` | App-wide switch | Disables process isolation | Required for PPAPI plugin loading; added on every platform |
+| `disable-site-isolation-trials` | App-wide switch | Reduces cross-site isolation | Required for Flash plugin content access |
+| `ignore-certificate-errors` | App-wide switch | Accepts invalid SSL certificates | Many Flash game sites use expired/self-signed certificates |
+| `allow-insecure-localhost` | App-wide switch | Permits insecure local connections | Required for local Flash development |
+| `webviewTag: true` | Browser UI window | Enables `<webview>` guest embedding | Required by `electron-navigation` to host page tabs |
+| `plugins: true` | Browser UI window | Enables PPAPI plugin support | Required for Pepper Flash Player |
+| `nodeIntegration: true` | Browser UI only | Enables Node.js in UI renderer | Required by `electron-navigation` and UI CommonJS modules; explicitly disabled on guest `<webview>` pages |
+| `contextIsolation: false` | Browser UI only | Disables context isolation in UI | Required for `electron-navigation` and UI script integration |
+| `enableRemoteModule: true` | Browser UI only | Allows UI access to `remote` | Required by `electron-navigation`, `electron-find` (`remote.webContents.fromId`), and title-bar window controls; explicitly disabled on guest `<webview>` pages |
+
+*(Flash plugin registration itself runs solely in the main process via `app.commandLine.appendSwitch`, and all preferences, favorites, homepage, downloads, and ad-blocker operations use IPC rather than `remote`.)*
 
 ### 3. Dependency Vulnerabilities
 
@@ -36,7 +40,7 @@ As of the last update, the following known vulnerabilities exist:
 - **Status:** Abandoned package (last published August 2021; 6.6.6 is the newest release)
 - **Vulnerabilities:** depends on `url-regex`, which has a known regular-expression denial of service and no fixed release
 - **Impact:** Core navigation system, cannot be removed without complete rewrite
-- **Mitigation:** Used in controlled environment only
+- **Mitigation:** `url-regex` is bypassed at runtime (`tabView._purifyUrl = url => url` in `src/renderer/lib/navigation.js`) because every URL is validated and serialized beforehand by `src/shared/url-utils.js`; the package still remains installed as a transitive dependency. Use only in a controlled environment.
 
 #### @cliqz/adblocker-electron (v1.27.3, pinned to the exact version)
 - **Peer Dependency Mismatch:** declares `electron >11` (12 or newer). The range is overridden in `package.json`, so the project installs without `--legacy-peer-deps`
@@ -54,30 +58,39 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
 
 ### Code-Level Protections
 
-1. **URL Validation**
-   - A command line argument is only accepted as a SWF path or URL, and reaches the browser UI as a validated URL
-   - URL sanitization before setting favorites/homepage, in the browser UI and again in the main process
-   - Only `http:`, `https:` and `file:` addresses can be opened from the address bar; the address is serialized before it is handed to the tab
+1. **Session & Privilege Isolation**
+   - The browser UI runs in a dedicated `app-ui` session partition, separate from the default session used by web pages, so guest preloads, ad blockers, request hooks, and page permissions do not apply to the UI
+   - `will-attach-webview` strips `preload`, `preloadURL`, and custom `partition` from every guest `<webview>` and forces `nodeIntegration: false`, `nodeIntegrationInSubFrames: false`, and `enableRemoteModule: false`
+   - The compatibility preload (`flash-compat.js`) is attached only to the guest session, never to the UI session
 
-2. **Content Security Policy**
+2. **Navigation, Popup & IPC Boundaries**
+   - The browser UI blocks navigation and redirects away from its local `browser.html` page and blocks `new-window`
+   - Guest `<webview>` pages have popup creation blocked in the main process (so popups open as tabs via the embedder) and block cross-scheme `http(s):` → `file:` navigations and redirects
+   - Main-frame and sub-frame navigations/redirects in guest pages are restricted to `http:`, `https:`, and `file:` addresses
+   - `ipcMain` validates `isTrustedSender` on every channel and ignores messages from any sender other than the main browser UI
+
+3. **Permission Controls**
+   - The browser UI session denies all permission requests and checks
+   - The guest session denies all permission requests and checks by default, allowing only `fullscreen` (blocking camera, microphone, geolocation, notifications, etc.)
+
+4. **URL Validation**
+   - Command-line arguments are accepted only as SWF paths or URLs and reach the browser UI as validated, normalized URLs
+   - URLs are validated and normalized before saving favorites or setting the homepage, both in the browser UI and again in the main process
+   - Only `http:`, `https:`, and `file:` addresses can be opened from the address bar; inputs are serialized by `resolveAddress()` before being handed to a tab, bypassing `electron-navigation`'s `url-regex`
+
+5. **Content Security Policy**
    - Pages that send no CSP of their own get a fallback policy that keeps them to web sources (`http:`, `https:`, `data:`, `blob:`); pages that send their own CSP are left untouched
    - Scripts are **not** restricted: legacy Flash portals depend on inline scripts and `eval`, so the fallback policy allows both from any http(s) origin
    - This is defense in depth only. Chromium already refuses non-web sources such as local files from web pages, so in practice the fallback policy blocks nothing on its own. Do not rely on it to contain a malicious site
 
-3. **Error Handling**
-   - Error handling around the window-control and find-in-page calls into the main process
-   - IPC communication error handling
-   - Plugin loading failure detection
-
-4. **Input Sanitization**
-   - URL input validation in navigation bar
-   - Protocol checking (http/https/file only)
-   - Empty input rejection
+6. **Error Handling**
+   - Error handling around `remote` calls for window controls and find-in-page, as well as guest webview operations
+   - Main-process error handling for IPC, downloads, and Flash plugin loading failure detection
 
 ### Configuration Hardening
 
 - Node.js engine version constraints (`>=22.12.0 <26.1.0`, see `.nvmrc`)
-- Documented security trade-offs in code comments
+- Documented security trade-offs and isolation boundaries in code comments
 - Error logging for security-related failures
 
 ## Risk Assessment
@@ -220,4 +233,4 @@ For security-related questions or concerns, please open an issue on the GitHub r
 
 **Last Updated:** December 2026
 **Electron Version:** 11.5.0 (end-of-support)
-**Flash Player Versions:** Windows 34.0.0.330, Linux 32.0.0.465, macOS 32.0.0.303 (all EOL). At startup `flashversion.js` reads the version from the installed plugin file; these are the fallback values for the plugins that ship with Flash Browser.
+**Flash Player Versions:** Windows 34.0.0.376, Linux 34.0.0.137, macOS 34.0.0.376 (all EOL). At startup `flashversion.js` reads the version from the installed plugin file; these are the fallback values for the plugins that ship with Flash Browser.

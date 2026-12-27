@@ -2,8 +2,8 @@ const fs = require('fs');
 const path = require('path');
 
 // Version reported when the real one cannot be read from the plugin file:
-// the Windows DLLs bundled with the v0.81 installers, and the Linux and macOS
-// plugins that are in this repository. They are not the same on every platform.
+// the 64-bit plugins that ship in this repository. They are not the same on
+// every platform.
 const SHIPPED_VERSION = {
   win32: '34.0.0.376',
   linux: '34.0.0.137',

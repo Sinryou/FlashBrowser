@@ -5,32 +5,12 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-27
 
 ### Added
 
 - A downloads panel shows every file that is being downloaded with its progress: the percentage, the bytes received and the total, and the speed. A file whose size the server does not tell only shows what was received so far, with a bar in motion. Each download can be cancelled from the panel, and all of them at once. The panel opens by itself when a download starts, a download button in the toolbar shows how many are running, and the entry of the window in the task bar shows the progress of all of them together. Nothing of it is kept: a finished download leaves the list a moment after it ended, and the button and the panel go with the last one.
 - Downloads that a page starts are listed as well. They ask where to save the file, as before, and wait in the list as "Waiting for the save location…" until the place was chosen; nothing is written before that.
-
-### Changed
-
-- The search item of the right-click menu searches with the search engine chosen in the settings and names that engine ("Search with Baidu", "Search with Bing", …); it used to search with Google whatever the settings said. The results open in a new tab of Flash Browser instead of the default browser of the system.
-- A download that fails is reported with "The file could not be saved" instead of "Failed to save SWF", because "Save SWF" and "Save Image As…" now share their download.
-- Pages are told that the browser is Chrome 87, in the reduced form of the User-Agent that Chrome has used since its User-Agent reduction: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.0.0 Safari/537.36` on Linux, with the matching Windows and macOS platform part there. The default one contained `Electron/11.5.0` and the full Chromium build, which some Flash portals take for a browser they do not support.
-- While "Save SWF" downloads a file, the file has the added extension `.part` and only gets its final name once it is complete, so that an unfinished file is never taken for a finished one. (Files of "Save Image As…" and of downloads started by a page are written where the save dialog put them; Electron 11 gives those their final name from the start.)
-- When the browser is closed while files are being downloaded, they are cancelled and their partial files are removed before the browser goes; the same happens when the cache is cleared and the browser restarts. A download never outlives the browser, and no download history is kept anywhere.
-- The "Saving…" notification is gone: the downloads panel shows a download from the moment it starts.
-
-### Fixed
-
-- "Save Image As…" in the right-click menu of a page shows the save dialog and saves the image where the user puts it. The item did nothing at all: its action could not work for the pages in tabs, and the failure was not reported.
-- Two downloads of the same file at once no longer make the second one open a save dialog of the system, and no longer leave the first one with two reports of its end. Every download of the pages now goes through one place, where each gets a name and an entry of its own. For downloads that start together the names were also told apart by the file system alone, which does not know the files yet at that moment; they are kept apart by the browser itself now.
-- A download whose connection is lost is reported as failed and what was received of the file is removed. Chromium often resumes such a download by itself right after, so it counts as failed only when nothing has happened for two seconds.
-
-## [1.0.1] - 2026-12-26
-
-### Added
-
 - Linux AppImage: on first launch, a `FlashBrowser.desktop` shortcut is created in `~/.local/share/applications/` and the application icon is installed in `~/.local/share/icons/hicolor/512x512/apps/`, then the icon cache and desktop database are refreshed; existing files are left untouched, even if their contents differ.
 - Several SWF files can be opened at once: every path or URL on the command line, and every file handed over by a second launch or opened through the system, gets a tab of its own; a query or fragment after the file name is kept.
 - Right-click menu on tabs (new tab, reload, duplicate tab, close tab, close other tabs, close tabs to the right) and on the empty part of the tab row (new tab).
@@ -38,9 +18,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Security:** the browser UI now runs in a session of its own, apart from the pages. The Flash compatibility script, the ad blocker, the request hooks and the permission handling only apply to pages, and the UI itself gets no permissions; "Save SWF" uses the pages' session and "Clear cache" empties both.
+- The search item of the right-click menu searches with the search engine chosen in the settings and names that engine ("Search with Baidu", "Search with Bing", …); it used to search with Google whatever the settings said. The results open in a new tab of Flash Browser instead of the default browser of the system.
+- A download that fails is reported with "The file could not be saved" instead of "Failed to save SWF", because "Save SWF" and "Save Image As…" now share their download.
+- Pages are told that the browser is Chrome 87, in the reduced form of the User-Agent that Chrome has used since its User-Agent reduction: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.0.0 Safari/537.36` on Linux, with the matching Windows and macOS platform part there. The default one contained `Electron/11.5.0` and the full Chromium build, which some Flash portals take for a browser they do not support.
+- While "Save SWF" downloads a file, the file has the added extension `.part` and only gets its final name once it is complete, so that an unfinished file is never taken for a finished one. (Files of "Save Image As…" and of downloads started by a page are written where the save dialog put them; Electron 11 gives those their final name from the start.)
+- When the browser is closed while files are being downloaded, they are cancelled and their partial files are removed before the browser goes; the same happens when the cache is cleared and the browser restarts. A download never outlives the browser, and no download history is kept anywhere.
+- The "Saving…" notification is gone: the downloads panel shows a download from the moment it starts.
 - Clearing all favorites asks for confirmation before they are removed; the confirming button is not the default one, and nothing is asked when there are no favorites.
+- Split the browser UI stylesheets (`downloads.css` for the downloads panel, `overlays.css` for shared context menus and dialogs) and split `bookmarks.js` into `favorites.js`, `favorite-dialog.js`, and `bookmarks-bar.js`, moving the settings favorites list into `settings.js`.
+- Updated `SECURITY.md` to reflect the current session isolation, navigation/IPC protections, and bundled Flash Player versions.
+
+### Removed
+
+- Dead code and legacy artifacts: an unreachable branch in `Preferences.addFavorite()`, unused module exports and legacy `isAllowedAddress` re-exports, the unused `--chrome-divider` CSS variable, leftover `.fs-button` image rules, unused theme radio IDs, and stale `package.json` build exclusions (`jquery/external`, dev-only `lodash/fp`).
 
 ### Fixed
+
+- "Save Image As…" in the right-click menu of a page shows the save dialog and saves the image where the user puts it. The item did nothing at all: its action could not work for the pages in tabs, and the failure was not reported.
+- Two downloads of the same file at once no longer make the second one open a save dialog of the system, and no longer leave the first one with two reports of its end. Every download of the pages now goes through one place, where each gets a name and an entry of its own. For downloads that start together the names were also told apart by the file system alone, which does not know the files yet at that moment; they are kept apart by the browser itself now.
+- A download whose connection is lost is reported as failed and what was received of the file is removed. Chromium often resumes such a download by itself right after, so it counts as failed only when nothing has happened for two seconds.
 
 - The text context menu of the browser interface no longer appears where it has nothing to act on (tab strip, toolbar, window controls); it is only shown for editable fields and selected text.
 - Addresses that contain a user name and password (`user@host`) are searched for instead of opened, and names that end in a file extension such as `.swf`, `.php` or `.xml` are searched for instead of being taken for host names. The start page now resolves what is typed into it exactly like the address bar, and keeps the search engine that was selected in it when it is reloaded.
@@ -66,7 +62,7 @@ First release of this fork. The Linux AppImage was published as `v1.0.0-linux` o
 - Tooltips for the favorite, homepage, full screen and mute buttons; notifications are shown at the top of the page and report the zoom percentage.
 - The search engine chosen on the start page (Google, Baidu or Bing) is saved and is used by the address bar and the error page as well.
 - While the settings page or the favorite dialog is open, the keyboard focus stays inside it and returns to where it was when it closes; the window control buttons have accessible names.
-- Windows Flash plugin `flashver/pepflashplayer.dll` added to the repository, and the plugins of all three platforms updated (Windows 34.0.0.376, Linux 34.0.0.137, macOS 34.0.0.372), all patched with [FlashPatch](https://github.com/darktohka/FlashPatch).
+- Windows Flash plugin `flashver/pepflashplayer.dll` added to the repository, and the plugins of all three platforms updated (Windows 34.0.0.376, Linux 34.0.0.137, macOS 34.0.0.376), all patched with [FlashPatch](https://github.com/darktohka/FlashPatch).
 
 #### Changed
 
