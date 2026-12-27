@@ -204,22 +204,6 @@ Adobe Flash Player has thousands of known CVEs dating back decades. Notable rece
 
 Users who don't need native Flash plugin support should consider using Ruffle instead.
 
-### Future Migration Path
-
-When Flash support is no longer required, the recommended migration path is:
-
-1. **Upgrade to Electron LTS** (latest supported version)
-2. **Enable modern security features:**
-   - `contextIsolation: true`
-   - `nodeIntegration: false`
-   - Remove `enableRemoteModule`
-   - Enable sandbox mode
-   - Enable site isolation
-3. **Replace electron-navigation** with modern alternatives
-4. **Remove Flash-specific code** and dependencies
-5. **Implement Content Security Policy** fully
-6. **Add security-focused preload scripts**
-
 ## Additional Resources
 
 - [Electron Security Best Practices](https://www.electronjs.org/docs/latest/tutorial/security)
