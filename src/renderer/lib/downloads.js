@@ -165,7 +165,12 @@ function render() {
       itemElements.set(entry.id, element);
     }
     updateItemElement(element, entry);
-    listElement.appendChild(element.root);
+    // Appending a node that is already in the list takes it out and puts it
+    // back, which starts its animations over on every update. The entries
+    // come in the order of the list, so the one that is last is in place.
+    if (listElement.lastElementChild !== element.root) {
+      listElement.appendChild(element.root);
+    }
   }
   for (const [id, element] of itemElements) {
     if (!seen.has(id)) {
