@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Compatibility layer for modern pages running in Chromium 87: guest pages get polyfills for newer JavaScript APIs (`Object.hasOwn`, `Array.prototype.at`, `Promise.withResolvers`, and related ES2021+ methods), CSS cascade layers (`@layer`) are unwrapped (including the common Tailwind CSS 4 dark-mode variant and translate utility fallback), and simple import maps declared in a document are resolved before module scripts run. Pages built with modern tools such as Tailwind CSS 4 and Nuxt/Vite, including BrowserInsight and BrowserScan, now keep their styles and scripts.
+- Compatibility layer for modern pages running in Chromium 87: guest pages get polyfills for newer JavaScript APIs (`Object.hasOwn`, `Array.prototype.at`, `Promise.withResolvers`, and related ES2021+ methods), CSS cascade layers (`@layer`) are unwrapped, modern CSS gets old-browser fallbacks (`oklch()` colors are converted to sRGB, `color-mix()` opacity utilities keep their alpha through RGB companion custom properties, both Tailwind CSS 4 dark-variant selector forms, simple `space-y`/`divide` `:where()` wrappers, `dvh`/`svh` viewport units and the `translate` utility are lowered), and simple import maps declared in a document are resolved before module scripts run. Pages built with modern tools such as Tailwind CSS 4 and Nuxt/Vite, including BrowserInsight, BrowserScan and DevKitLab, now keep their styles and scripts.
 - The page cache is refreshed once after this compatibility layer is introduced or updated, so stylesheets and scripts cached by an older version are fetched through it again.
 
 ### Fixed
 
-- Pages whose main stylesheet is wrapped in CSS `@layer` (for example `browserinsight.net/zh/kernel-check`) no longer render without styles, and pages whose modules rely on an import map or newer JavaScript built-ins (for example `browserscan.net/zh/browser-checker`) no longer fail to render after startup.
+- Pages whose main stylesheet is wrapped in CSS `@layer` (for example `browserinsight.net/zh/kernel-check`) no longer render without styles, pages whose modules rely on an import map or newer JavaScript built-ins (for example `browserscan.net/zh/browser-checker`) no longer fail to render after startup, and pages whose Tailwind CSS 4 theme uses `oklch()`/`color-mix()` colors (for example `devkitlab.com/zh/tools/browser-compat-detector/`) no longer show transparent backgrounds, invisible text or lost color transparency.
 
 ## [1.0.1] - 2026-12-27
 

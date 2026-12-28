@@ -4,7 +4,10 @@
 // modern web features are translated for the guest pages:
 //
 // - CSS cascade layers (`@layer`) are unwrapped, because Chromium 87 drops
-//   every rule inside an unknown at-rule.
+//   every rule inside an unknown at-rule, and common modern CSS features
+//   (oklch() colors, color-mix() opacity utilities, dark variants, logical
+//   viewport units and the translate utility property) get old-browser
+//   fallbacks.
 // - Import maps are read from the document and simple bare specifiers in
 //   module scripts are resolved to their mapped URLs, because Chromium 87
 //   does not support import maps.
@@ -21,7 +24,7 @@ const path = require('path');
 const CDP_PROTOCOL_VERSION = '1.3';
 // Increment this when the rewriting changes so that responses cached by an
 // older version of the browser are fetched again and rewritten.
-const CACHE_VERSION = '1';
+const CACHE_VERSION = '2';
 
 const DOCUMENT_PATTERN = { urlPattern: '*', resourceType: 'Document', requestStage: 'Response' };
 const STYLESHEET_PATTERN = { urlPattern: '*', resourceType: 'Stylesheet', requestStage: 'Response' };
@@ -214,23 +217,187 @@ function unwrapCssLayers(css) {
   return output;
 }
 
-// Chromium 87 has no :where() either. Tailwind CSS 4 writes its dark variant
-// as S:where(.dark, .dark *), which drops every dark utility. Expanding the
-// simple class-selector form into two equivalent selectors restores them.
+// Chromium 87 has no :where() or :is() either. Tailwind CSS 4 writes its dark
+// variant as S:where(.dark, .dark *) or S:is(.dark *), which drops every dark
+// utility. Expanding the simple class-selector forms restores them without
+// changing their specificity.
 function expandDarkVariantSelectors(css) {
-  return css.replace(
+  let next = css.replace(
     /(^|[},;{])(\s*)(\.dark\\:[^\s,{}]+?):where\(\.dark,\s*\.dark \*\)(?=\s*[,{])/g,
     (match, boundary, space, selector) => boundary + space + '.dark ' + selector + ',' + selector + '.dark'
   );
+  // The part after :is() stays on the selector:
+  // .dark\:hover\:border:is(.dark *):hover becomes .dark .dark\:hover\:border:hover.
+  next = next.replace(
+    /(^|[},;{])(\s*)([^{},]*?):is\(\s*\.dark\s+\*\s*\)/g,
+    (match, boundary, space, selector) => boundary + space + '.dark ' + selector
+  );
+  return next;
+}
+
+// Unwrap the simple :where() wrapper Tailwind CSS 4 puts around space-y and
+// divide utilities. Other :where() selectors keep their zero-specificity
+// behavior because they are not supported by Chromium 87 at all.
+function unwrapUtilityWhereSelectors(css) {
+  return css.replace(/:where\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, (match, inner) => {
+    if (/^\.(?:dark\\:)?(?:space-y|divide)-/.test(inner)) {
+      return inner;
+    }
+    return match;
+  });
 }
 
 // Tailwind CSS 4 uses the individual translate property (Chromium 104+).
-// Map its utility form to the older transform property.
-function addTranslateFallback(css) {
+// Map its utility form to the older transform property. Scale and rotate are
+// left alone because a separate transform fallback would override another
+// utility's transform when both are applied to the same element.
+function addTransformFallbacks(css) {
   return css.replace(
     /translate\s*:\s*var\(--tw-translate-x\)\s*var\(--tw-translate-y\)/g,
     'transform:translate(var(--tw-translate-x,0),var(--tw-translate-y,0))'
   );
+}
+
+// ---- Modern color functions ----
+
+function clampUnit(value) {
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+function linearToSrgb(value) {
+  const clamped = clampUnit(value);
+  return clamped <= 0.0031308
+    ? 12.92 * clamped
+    : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+}
+
+function parseAlphaComponent(text) {
+  const trimmed = String(text).trim();
+  if (!trimmed) return NaN;
+  if (trimmed.endsWith('%')) return clampUnit(parseFloat(trimmed) / 100);
+  return clampUnit(parseFloat(trimmed));
+}
+
+function parseOklchLightness(text) {
+  const trimmed = String(text).trim();
+  if (trimmed === 'none') return 0;
+  if (trimmed.endsWith('%')) return parseFloat(trimmed) / 100;
+  return parseFloat(trimmed);
+}
+
+function parseOklchChroma(text) {
+  const trimmed = String(text).trim();
+  if (trimmed === 'none') return 0;
+  if (trimmed.endsWith('%')) return parseFloat(trimmed) / 100 * 0.4;
+  return parseFloat(trimmed);
+}
+
+function parseOklchHue(text) {
+  const trimmed = String(text).trim();
+  if (trimmed === 'none') return 0;
+  const match = /^(-?[\d.]+(?:e[-+]?\d+)?)(deg|rad|grad|turn)?$/i.exec(trimmed);
+  if (!match) return NaN;
+  const value = parseFloat(match[1]);
+  switch ((match[2] || 'deg').toLowerCase()) {
+    case 'rad': return value * 180 / Math.PI;
+    case 'grad': return value * 0.9;
+    case 'turn': return value * 360;
+    default: return value;
+  }
+}
+
+function formatRgbColor(red, green, blue, alpha) {
+  const channels = [red, green, blue].map(value => Math.round(clampUnit(value) * 255));
+  if (alpha < 1) {
+    return 'rgba(' + channels[0] + ', ' + channels[1] + ', ' + channels[2] + ', ' +
+      (Math.round(alpha * 1000) / 1000) + ')';
+  }
+  return '#' + channels.map(value => (value + 0x100).toString(16).slice(1)).join('');
+}
+
+function convertOklchColors(css) {
+  return css.replace(/oklch\(\s*([^)]*)\)/gi, (match, inner) => {
+    const slash = inner.split('/');
+    const parts = slash[0].trim().split(/\s+/);
+    if (parts.length < 3) return match;
+    const lightness = parseOklchLightness(parts[0]);
+    const chroma = parseOklchChroma(parts[1]);
+    const hue = parseOklchHue(parts[2]);
+    const alpha = slash.length > 1 ? parseAlphaComponent(slash[1]) : 1;
+    if (!Number.isFinite(lightness) || !Number.isFinite(chroma) ||
+      !Number.isFinite(hue) || !Number.isFinite(alpha)) {
+      return match;
+    }
+    const lchL = clampUnit(lightness);
+    const radians = hue * Math.PI / 180;
+    const a = chroma * Math.cos(radians);
+    const b = chroma * Math.sin(radians);
+    const l_ = lchL + 0.3963377774 * a + 0.2158037573 * b;
+    const m_ = lchL - 0.1055613458 * a - 0.0638541728 * b;
+    const s_ = lchL - 0.0894841775 * a - 1.2914855480 * b;
+    const l = l_ * l_ * l_;
+    const m = m_ * m_ * m_;
+    const s = s_ * s_ * s_;
+    const red = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+    const green = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+    const blue = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+    return formatRgbColor(linearToSrgb(red), linearToSrgb(green), linearToSrgb(blue), alpha);
+  });
+}
+
+function parseHexColor(hex) {
+  let value = hex.slice(1);
+  if (value.length === 3) {
+    value = value.split('').map(character => character + character).join('');
+  }
+  if (value.length !== 6) return null;
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16)
+  ];
+}
+
+// Adds a comma-separated RGB companion for every opaque hex color custom
+// property, so color-mix() opacity utilities can keep their alpha channel in
+// older engines with rgba(var(--name-rgb), alpha).
+function addColorVariableRgbValues(css) {
+  return css.replace(
+    /(^|[;{])(\s*)(--[A-Za-z0-9_-]+)(\s*:\s*)(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})(?=\s*[;}])/g,
+    (match, boundary, space, name, colon, hex) => {
+      if (/-rgb$/i.test(name)) return match;
+      const rgb = parseHexColor(hex);
+      if (!rgb) return match;
+      return boundary + space + name + colon + hex + ';' + name + '-rgb:' +
+        rgb[0] + ', ' + rgb[1] + ', ' + rgb[2];
+    }
+  );
+}
+
+function addColorMixFallbacks(css) {
+  let next = css.replace(
+    /color-mix\(\s*in\s+(?:oklab|lab|srgb)\s*,\s*var\(\s*(--[A-Za-z0-9_-]+)\s*\)\s*([\d.]+)\s*%\s*,\s*transparent\s*\)/gi,
+    (match, name, percent) => {
+      const alpha = parseFloat(percent) / 100;
+      if (!Number.isFinite(alpha)) return match;
+      return 'rgba(var(' + name + '-rgb), ' + (Math.round(clampUnit(alpha) * 1000) / 1000) + ')';
+    }
+  );
+  // Tailwind guards color-mix() declarations behind this @supports condition.
+  // Let the rewritten declarations apply in Chromium 87; declarations that
+  // could not be converted simply drop and leave the earlier fallback in place.
+  next = next.replace(
+    /@supports\s*\(\s*color\s*:\s*color-mix\(\s*in\s+(?:lab|oklab|srgb)[^)]*\)\s*\)/gi,
+    '@supports (color: red)'
+  );
+  return next;
+}
+
+// New viewport units fall back to their static equivalents.
+function normalizeViewportUnits(css) {
+  return css
+    .replace(/(\d*\.?\d+)(?:d|s|l)vh\b/gi, '$1vh')
+    .replace(/(\d*\.?\d+)(?:d|s|l)vw\b/gi, '$1vw');
 }
 
 function transformStylesheet(css) {
@@ -238,12 +405,26 @@ function transformStylesheet(css) {
   if (/@layer/i.test(next)) {
     next = unwrapCssLayers(next);
   }
-  if (next.indexOf(':where(.dark') !== -1) {
+  if (next.indexOf(':where(.dark') !== -1 || next.indexOf(':is(.dark') !== -1) {
     next = expandDarkVariantSelectors(next);
   }
-  if (next.indexOf('--tw-translate-x') !== -1) {
-    next = addTranslateFallback(next);
+  if (next.indexOf(':where(.space-y-') !== -1 || next.indexOf(':where(.dark\\:divide-') !== -1 ||
+    next.indexOf(':where(.divide-') !== -1) {
+    next = unwrapUtilityWhereSelectors(next);
   }
+  if (/oklch\(/i.test(next)) {
+    next = convertOklchColors(next);
+  }
+  if (next.indexOf('--') !== -1) {
+    next = addColorVariableRgbValues(next);
+  }
+  if (next.indexOf('color-mix(') !== -1) {
+    next = addColorMixFallbacks(next);
+  }
+  if (/[dsl]vh|[dsl]vw/i.test(next)) {
+    next = normalizeViewportUnits(next);
+  }
+  next = addTransformFallbacks(next);
   return next;
 }
 
@@ -412,6 +593,14 @@ function ensureAttached(state) {
   return updateFetchPatterns(state);
 }
 
+function transformHtmlInlineStyles(html) {
+  if (html.indexOf('<style') === -1) return html;
+  return html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (match, open, css, close) => {
+    const next = transformStylesheet(css);
+    return next === css ? match : open + next + close;
+  });
+}
+
 async function handleFetchRequest(state, params) {
   const contents = state.webContents;
   const resourceType = params.resourceType;
@@ -458,7 +647,8 @@ async function handleFetchRequest(state, params) {
           }
         }
       }
-      await fulfillRequest(state, params, originalBody(result));
+      const nextHtml = transformHtmlInlineStyles(html);
+      await fulfillRequest(state, params, nextHtml === html ? originalBody(result) : encodeBody(nextHtml));
       return;
     }
 
