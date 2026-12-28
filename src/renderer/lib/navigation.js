@@ -41,13 +41,125 @@ function getAddressBarWrapper() {
 
 const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
 
+function attachTabFaviconHandlers(webview) {
+  const sessionId = webview.dataset ? webview.dataset.session : '';
+  const tab = sessionId
+    ? document.querySelector('#nav-body-tabs .nav-tabs-tab[data-session="' + sessionId + '"]')
+    : null;
+  const faviconSlot = tab ? tab.querySelector('.nav-tabs-favicon') : null;
+  if (!tab || !faviconSlot) return;
+
+  let requestToken = 0;
+  let currentPageUrl = '';
+  let lastFaviconKey = '';
+
+  function getWebviewUrl() {
+    try {
+      return typeof webview.getURL === 'function' ? webview.getURL() : (webview.src || '');
+    } catch (error) {
+      return webview.src || '';
+    }
+  }
+
+  function clearFaviconImage() {
+    faviconSlot.classList.remove('has-favicon');
+    const existing = faviconSlot.querySelector('.nav-tabs-favicon-img');
+    if (existing) existing.remove();
+  }
+
+  function resetFavicon() {
+    requestToken++;
+    lastFaviconKey = '';
+    clearFaviconImage();
+  }
+
+  function showFaviconDataUrl(dataUrl, token) {
+    if (token !== requestToken || !webview.isConnected || !tab.isConnected) return;
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      clearFaviconImage();
+      return;
+    }
+    const existing = faviconSlot.querySelector('.nav-tabs-favicon-img');
+    if (existing && existing.src === dataUrl) {
+      faviconSlot.classList.add('has-favicon');
+      return;
+    }
+    const img = document.createElement('img');
+    img.className = 'nav-tabs-favicon-img';
+    img.alt = '';
+    img.draggable = false;
+    img.addEventListener('load', () => {
+      if (token !== requestToken || !webview.isConnected || !tab.isConnected) return;
+      const previous = faviconSlot.querySelector('.nav-tabs-favicon-img');
+      if (previous) previous.remove();
+      faviconSlot.appendChild(img);
+      faviconSlot.classList.add('has-favicon');
+    });
+    img.addEventListener('error', () => {
+      if (token !== requestToken) return;
+      clearFaviconImage();
+    });
+    img.src = dataUrl;
+  }
+
+  webview.addEventListener('did-navigate', event => {
+    const nextUrl = event && typeof event.url === 'string' ? event.url : getWebviewUrl();
+    if (nextUrl !== currentPageUrl) {
+      currentPageUrl = nextUrl;
+      resetFavicon();
+    } else {
+      // Allow reload to refresh or clear the favicon without flashing on unchanged pages.
+      lastFaviconKey = '';
+    }
+  });
+
+  webview.addEventListener('did-fail-load', event => {
+    if (!event || event.errorCode === -3 || event.isMainFrame === false) return;
+    currentPageUrl = '';
+    resetFavicon();
+  });
+
+  webview.addEventListener('page-favicon-updated', event => {
+    const pageUrl = currentPageUrl || getWebviewUrl();
+    if (!pageUrl || isStartPage(pageUrl)) {
+      resetFavicon();
+      return;
+    }
+    const favicons = event && Array.isArray(event.favicons)
+      ? event.favicons.filter(url => typeof url === 'string' && url.trim() !== '')
+      : [];
+    if (favicons.length === 0) {
+      resetFavicon();
+      return;
+    }
+    const key = pageUrl + '\n' + favicons.join('\n');
+    if (key === lastFaviconKey) return;
+    lastFaviconKey = key;
+    const token = ++requestToken;
+    ipcRenderer.invoke('fetch-favicon', { favicons, pageUrl })
+      .then(dataUrl => {
+        if (token !== requestToken || !webview.isConnected || !tab.isConnected) return;
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+          showFaviconDataUrl(dataUrl, token);
+        } else {
+          clearFaviconImage();
+        }
+      })
+      .catch(() => {
+        if (token === requestToken) {
+          clearFaviconImage();
+        }
+      });
+  });
+}
+
 // Creates the tab strip and the webviews. electron-navigation's last release
 // predates Electron 11, so a few things are patched right after its creation;
 // all of that is in this file.
 function init(nextHooks) {
   hooks = nextHooks;
   tabView = new (require('electron-navigation'))({
-    defaultFavicons: true,
+    defaultFavicons: false,
     // The "+" button opens the start page instead of google.com
     newTabParams: () => [getStartPageUrl(state.currentLocale), { icon: 'clean' }],
     changeTabCallback: () => {
@@ -59,11 +171,15 @@ function init(nextHooks) {
       const address = resolveAddress(url);
       if (!address) return null;
       hooks.newTabOpened();
+      // Keep every tab on the inline SVG container; page favicons are fetched
+      // via the main process and swapped in only after loading cleanly.
+      options.icon = 'clean';
       // Use the main-process context menu; the one bundled with
       // electron-navigation is incompatible with Electron 11.
       options.contextMenu = false;
       options.postTabOpenCallback = webview => {
         webview.setAttribute('plugins', '');
+        attachTabFaviconHandlers(webview);
         // Guest methods only work from dom-ready on, so this is the first
         // moment the mute state of a new tab can be read.
         webview.addEventListener('dom-ready', () => hooks.webviewReady());
@@ -114,8 +230,9 @@ function init(nextHooks) {
   // bypass electron-navigation's ReDoS-prone url-regex check.
   tabView._purifyUrl = url => url;
   // "clean" favicon mode makes electron-navigation load each page's favicon in
-  // the UI page (through color.js) to pick a tab color. Keep the inline SVG
-  // icon and avoid loading arbitrary remote images in the privileged UI.
+  // the UI page (through color.js) to pick a tab color. Disable it so remote
+  // URLs are never fetched by the UI; attachTabFaviconHandlers updates icons
+  // with validated data: URLs from the main process instead.
   tabView._setTabColor = () => { };
 
   // Failed webview loads also reject Electron's internal guest-view

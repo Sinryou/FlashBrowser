@@ -362,7 +362,32 @@ body.mac-platform #nav-body-tabs {
 }
 
 .nav-tabs-favicon {
-  margin: 6px
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  margin: 6px;
+}
+
+.nav-tabs-favicon:hover {
+  background-color: transparent;
+}
+
+.nav-tabs-favicon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.nav-tabs-favicon.has-favicon svg {
+  display: none;
+}
+
+.nav-tabs-favicon-img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
 }
 
 .nav-tabs-title {
