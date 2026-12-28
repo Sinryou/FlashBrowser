@@ -21,6 +21,7 @@ const {
   trackSwfRequests,
   forgetTab
 } = require('./web-request.js');
+const { attachWebCompat, prepareWebCompatCache } = require('./web-compat.js');
 const adblock = require('./adblock.js');
 const { handleBeforeInput } = require('./shortcuts.js');
 const { registerIpc } = require('./ipc.js');
@@ -172,6 +173,7 @@ function onReady() {
   window.webContents.on('before-input-event', handleBeforeInput);
   window.webContents.on('did-attach-webview', (_event, contents) => {
     const disposeContextMenu = attachContextMenu(contents);
+    attachWebCompat(contents);
     contents.on('before-input-event', handleBeforeInput);
     // Keep popup window creation blocked in the main process while still
     // letting the embedder <webview> receive "new-window" to open a tab.
@@ -209,9 +211,12 @@ function onReady() {
   const guestSession = getGuestSession();
   configureGuestSessionPermissions(guestSession);
 
-  // Inject the compatibility preload into guest pages (without touching the UI
+  // Inject the compatibility preloads into guest pages (without touching the UI
   // session) before the page's own scripts run.
-  guestSession.setPreloads([path.join(__dirname, '..', 'preload', 'flash-compat.js')]);
+  guestSession.setPreloads([
+    path.join(__dirname, '..', 'preload', 'flash-compat.js'),
+    path.join(__dirname, '..', 'preload', 'web-compat.js')
+  ]);
 
   // The UI reads the preferences once at startup and receives every change.
   // The color of the window follows the effective theme, which changes with
@@ -235,10 +240,13 @@ function onReady() {
   registerIpc();
   registerDownloads();
 
-  loadBrowserUi();
-
   // Response headers: the fallback Content Security Policy and the SWF sizes.
   trackSwfRequests(guestSession);
   installResponseHeadersHandler(guestSession, adblock.getBlocker);
   adblock.applyPreference();
+
+  // Stylesheets and scripts cached by an older version may predate the
+  // compatibility layer, so wait for the one-time cache refresh before the
+  // UI starts loading pages.
+  prepareWebCompatCache(guestSession).then(() => loadBrowserUi());
 }

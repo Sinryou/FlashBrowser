@@ -5,6 +5,17 @@ All notable changes to FlashBrowser will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Compatibility layer for modern pages running in Chromium 87: guest pages get polyfills for newer JavaScript APIs (`Object.hasOwn`, `Array.prototype.at`, `Promise.withResolvers`, and related ES2021+ methods), CSS cascade layers (`@layer`) are unwrapped (including the common Tailwind CSS 4 dark-mode variant and translate utility fallback), and simple import maps declared in a document are resolved before module scripts run. Pages built with modern tools such as Tailwind CSS 4 and Nuxt/Vite, including BrowserInsight and BrowserScan, now keep their styles and scripts.
+- The page cache is refreshed once after this compatibility layer is introduced or updated, so stylesheets and scripts cached by an older version are fetched through it again.
+
+### Fixed
+
+- Pages whose main stylesheet is wrapped in CSS `@layer` (for example `browserinsight.net/zh/kernel-check`) no longer render without styles, and pages whose modules rely on an import map or newer JavaScript built-ins (for example `browserscan.net/zh/browser-checker`) no longer fail to render after startup.
+
 ## [1.0.1] - 2026-12-27
 
 ### Added

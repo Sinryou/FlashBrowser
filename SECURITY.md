@@ -61,7 +61,8 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
 1. **Session & Privilege Isolation**
    - The browser UI runs in a dedicated `app-ui` session partition, separate from the default session used by web pages, so guest preloads, ad blockers, request hooks, and page permissions do not apply to the UI
    - `will-attach-webview` strips `preload`, `preloadURL`, and custom `partition` from every guest `<webview>` and forces `nodeIntegration: false`, `nodeIntegrationInSubFrames: false`, and `enableRemoteModule: false`
-   - The compatibility preload (`flash-compat.js`) is attached only to the guest session, never to the UI session
+   - The compatibility preloads (`flash-compat.js` and `web-compat.js`) are attached only to the guest session, never to the UI session
+   - The modern web compatibility layer rewrites stylesheet and module responses only for guest `webContents` through the DevTools protocol, preserves response headers (including CSP), and does not give pages any additional privileges
 
 2. **Navigation, Popup & IPC Boundaries**
    - The browser UI blocks navigation and redirects away from its local `browser.html` page and blocks `new-window`

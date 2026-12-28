@@ -81,6 +81,8 @@
 
 **浏览器标识**：网页看到的 User-Agent 与 Chrome 87 一致（UA 缩减后的格式，例如 Linux 上是 `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.0.0 Safari/537.36`），不包含 Electron 字样，以免 Flash 站点把它当成不支持的浏览器。
 
+**现代网页兼容**：为了让 Chromium 87 能正常打开使用较新前端工具构建的页面，浏览器会向每个网页注入少量较新的 JavaScript API（如 `Object.hasOwn`、`Array.prototype.at`、`Promise.withResolvers` 等），并解开样式表中的 `@layer` 包装、支持页面里的简单 Import Map；升级到包含此兼容层的版本后首次启动会刷新一次页面缓存，避免继续使用旧缓存中的原始样式表或脚本。
+
 **Linux 桌面快捷方式**：首次运行打包的 AppImage 时，会在 `~/.local/share/applications/` 创建 `FlashBrowser.desktop`，并在 `~/.local/share/icons/hicolor/512x512/apps/` 安装应用图标，同时刷新图标缓存与桌面数据库。已经存在的文件不会被修改或覆盖。
 
 ## 开发
@@ -110,6 +112,7 @@ src/
 │   ├── ipc.js                   界面与主进程之间的全部 IPC
 │   ├── downloads.js             所有下载的统一管理：进度列表、保存位置、取消，以及退出前的清理
 │   ├── web-request.js           请求处理：记录页面里的 SWF（供“保存 SWF”）与回退 CSP
+│   ├── web-compat.js            现代网页兼容：解开 CSS @layer、支持简单 Import Map 并处理缓存刷新
 │   ├── adblock.js               广告拦截引擎的加载与开关
 │   ├── menu.js                  应用菜单与页面右键菜单
 │   ├── shortcuts.js             键盘快捷键
@@ -118,7 +121,7 @@ src/
 │   ├── desktop-integration.js   Linux AppImage 首次运行的桌面快捷方式与图标安装
 │   ├── user-agent.js            网页看到的浏览器标识：Chrome 87 的缩减格式 User-Agent
 │   └── store.js                 用户数据目录里 JSON 文件的读写
-├── preload/               注入到每个网页的兼容脚本 flash-compat.js
+├── preload/               注入到每个网页的兼容脚本：flash-compat.js（Flash 兼容）与 web-compat.js（现代 JS API 补丁）
 ├── renderer/              浏览器界面
 │   ├── browser.html             界面的标记
 │   ├── boot.js                  界面页面唯一的脚本：加载 lib/index.js
