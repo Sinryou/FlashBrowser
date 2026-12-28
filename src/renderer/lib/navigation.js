@@ -168,6 +168,7 @@ function init(nextHooks) {
   document.getElementById('nav-body-tabs').addEventListener('click', event => {
     const closeButton = event.target && event.target.closest ? event.target.closest('.nav-tabs-close') : null;
     if (!closeButton) return;
+    hooks.tabClosed();
     if (document.querySelectorAll('.nav-tabs-tab').length === 0) {
       openStartPageInNewTab();
     }
