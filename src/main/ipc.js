@@ -3,11 +3,13 @@ const { ipcMain, dialog } = require('electron');
 const { preferences, t } = require('./preferences.js');
 const {
   getMainWindow,
+  getGuestSession,
   toggleFullScreen,
   exitFullScreen
 } = require('./browser-window.js');
 const adblock = require('./adblock.js');
 const { isSwfUrl, getRecordedSwfUrl } = require('./web-request.js');
+const { fetchFaviconDataUrl } = require('./favicon.js');
 const { clearCacheAndRestart } = require('./shortcuts.js');
 const { applyLocaleChrome } = require('./menu.js');
 const { downloadUrl, cancelDownload, cancelAllDownloads } = require('./downloads.js');
@@ -83,6 +85,15 @@ function registerIpc() {
         return;
       }
       listener(event, ...args);
+    });
+  };
+  const handleIpc = (channel, listener) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isTrustedSender(event)) {
+        console.warn('Ignoring IPC from untrusted sender:', channel);
+        return null;
+      }
+      return listener(event, ...args);
     });
   };
 
@@ -169,6 +180,12 @@ function registerIpc() {
   });
   onIpc('cancel-all-downloads', () => {
     cancelAllDownloads();
+  });
+
+  handleIpc('fetch-favicon', (_event, info = {}) => {
+    const favicons = info && Array.isArray(info.favicons) ? info.favicons : [];
+    const pageUrl = info && typeof info.pageUrl === 'string' ? info.pageUrl : '';
+    return fetchFaviconDataUrl(favicons, pageUrl, getGuestSession());
   });
 }
 
