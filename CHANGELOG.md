@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compatibility layer for modern pages running in Chromium 87: guest pages get polyfills for newer JavaScript APIs (`Object.hasOwn`, `Array.prototype.at`, `Promise.withResolvers`, and related ES2021+ methods), CSS cascade layers (`@layer`) are unwrapped, modern CSS gets old-browser fallbacks (`oklch()` colors are converted to sRGB, `color-mix()` opacity utilities keep their alpha through RGB companion custom properties, both Tailwind CSS 4 dark-variant selector forms, simple `space-y`/`divide` `:where()` wrappers, `dvh`/`svh` viewport units and the `translate` utility are lowered), and simple import maps declared in a document are resolved before module scripts run. Pages built with modern tools such as Tailwind CSS 4 and Nuxt/Vite, including BrowserInsight, BrowserScan and DevKitLab, now keep their styles and scripts.
 - The page cache is refreshed once after this compatibility layer is introduced or updated, so stylesheets and scripts cached by an older version are fetched through it again.
 
+### Changed
+
+- Closing any tab (including clicking a tab's close button or closing tabs via the tab context menu) now also closes the settings overlay when it is open.
+
 ### Fixed
 
+- Tab favicons now display reliably across tabs: the main process fetches and validates candidate favicons through the guest session (`src/main/favicon.js`) and hands them to the browser UI as `data:` URLs (`img-src 'self' data:` in `browser.html`), while `navigation.js` keeps a uniform fallback globe SVG across all tab-creation paths, resets icons on main-frame navigation/load failure, and falls back cleanly when an icon cannot be loaded.
 - Pages whose main stylesheet is wrapped in CSS `@layer` (for example `browserinsight.net/zh/kernel-check`) no longer render without styles, pages whose modules rely on an import map or newer JavaScript built-ins (for example `browserscan.net/zh/browser-checker`) no longer fail to render after startup, and pages whose Tailwind CSS 4 theme uses `oklch()`/`color-mix()` colors (for example `devkitlab.com/zh/tools/browser-compat-detector/`) no longer show transparent backgrounds, invisible text or lost color transparency.
 
 ## [1.0.1] - 2026-12-27

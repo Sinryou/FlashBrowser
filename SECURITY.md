@@ -84,7 +84,7 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
    - Pages that send no CSP of their own get a fallback policy that keeps them to web sources (`http:`, `https:`, `data:`, `blob:`); pages that send their own CSP are left untouched
    - Scripts are **not** restricted: legacy Flash portals depend on inline scripts and `eval`, so the fallback policy allows both from any http(s) origin
    - This is defense in depth only. Chromium already refuses non-web sources such as local files from web pages, so in practice the fallback policy blocks nothing on its own. Do not rely on it to contain a malicious site
-   - The browser UI page itself, which has Node.js integration, carries a Content Security Policy of its own: it runs no script but `boot.js` and the modules in `lib/` that it loads, so an inline script, a remote script, or `eval` cannot run in it; it also loads only its own styles and images
+   - The browser UI page itself, which has Node.js integration, carries a Content Security Policy of its own: it runs no script but `boot.js` and the modules in `lib/` that it loads, so an inline script, a remote script, or `eval` cannot run in it; it allows only local styles and local or `data:` images (no remote `http:`/`https:` images are requested by the UI). Tab favicons are fetched and validated in the main process through the guest session before being handed to the UI as `data:` URLs
 
 6. **Error Handling**
    - Error handling around `remote` calls for window controls and find-in-page, as well as guest webview operations

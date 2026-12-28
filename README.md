@@ -110,6 +110,7 @@ src/
 │   ├── browser-window.js        窗口的创建、状态保存与全屏
 │   ├── preferences.js           偏好设置与收藏的读写、变更事件
 │   ├── ipc.js                   界面与主进程之间的全部 IPC
+│   ├── favicon.js               通过 guest 会话代理拉取、校验并转换标签页 Favicon
 │   ├── downloads.js             所有下载的统一管理：进度列表、保存位置、取消，以及退出前的清理
 │   ├── web-request.js           请求处理：记录页面里的 SWF（供“保存 SWF”）与回退 CSP
 │   ├── web-compat.js            现代网页兼容：解开 CSS @layer、降级现代 CSS/颜色、支持简单 Import Map 并处理缓存刷新
