@@ -24,7 +24,7 @@ const path = require('path');
 const CDP_PROTOCOL_VERSION = '1.3';
 // Increment this when the rewriting changes so that responses cached by an
 // older version of the browser are fetched again and rewritten.
-const CACHE_VERSION = '2';
+const CACHE_VERSION = '3';
 
 const DOCUMENT_PATTERN = { urlPattern: '*', resourceType: 'Document', requestStage: 'Response' };
 const STYLESHEET_PATTERN = { urlPattern: '*', resourceType: 'Stylesheet', requestStage: 'Response' };
@@ -217,35 +217,363 @@ function unwrapCssLayers(css) {
   return output;
 }
 
+function skipCssComment(css, index) {
+  const end = css.indexOf('*/', index + 2);
+  return end === -1 ? css.length : end + 2;
+}
+
+function skipCssString(css, index) {
+  const quote = css[index];
+  let cursor = index + 1;
+  while (cursor < css.length) {
+    if (css[cursor] === '\\') {
+      cursor += 2;
+      continue;
+    }
+    if (css[cursor] === quote) return cursor + 1;
+    cursor++;
+  }
+  return cursor;
+}
+
+function findMatchingBrace(css, openIndex) {
+  let depth = 1;
+  let cursor = openIndex + 1;
+  while (cursor < css.length) {
+    const current = css[cursor];
+    if (current === '\\') {
+      cursor += 2;
+      continue;
+    }
+    if (current === '/' && css[cursor + 1] === '*') {
+      cursor = skipCssComment(css, cursor);
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      cursor = skipCssString(css, cursor);
+      continue;
+    }
+    if (current === '{') {
+      depth++;
+    } else if (current === '}') {
+      depth--;
+      if (depth === 0) return cursor;
+    }
+    cursor++;
+  }
+  return css.length;
+}
+
+function findMatchingParen(text, openIndex) {
+  let depth = 1;
+  let cursor = openIndex + 1;
+  while (cursor < text.length) {
+    const current = text[cursor];
+    if (current === '\\') {
+      cursor += 2;
+      continue;
+    }
+    if (current === '/' && text[cursor + 1] === '*') {
+      cursor = skipCssComment(text, cursor);
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      cursor = skipCssString(text, cursor);
+      continue;
+    }
+    if (current === '(') {
+      depth++;
+    } else if (current === ')') {
+      depth--;
+      if (depth === 0) return cursor;
+    }
+    cursor++;
+  }
+  return -1;
+}
+
+const DECLARATION_AT_RULES = new Set([
+  'font-face', 'page', 'counter-style', 'property', 'viewport', 'font-palette-values'
+]);
+
+// Scans CSS blocks while keeping preludes (selectors and at-rule headers) apart
+// from declarations inside blocks. This keeps selector rewrites from changing
+// class names and value rewrites from changing selectors.
+function transformCssContent(css, inDeclarationBlock, handlers) {
+  let output = '';
+  let segmentStart = 0;
+  let index = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  while (index < css.length) {
+    const current = css[index];
+    if (current === '\\') {
+      index += 2;
+      continue;
+    }
+    if (current === '/' && css[index + 1] === '*') {
+      index = skipCssComment(css, index);
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      index = skipCssString(css, index);
+      continue;
+    }
+    if (current === '(') {
+      parenDepth++;
+      index++;
+      continue;
+    }
+    if (current === ')') {
+      if (parenDepth > 0) parenDepth--;
+      index++;
+      continue;
+    }
+    if (current === '[') {
+      bracketDepth++;
+      index++;
+      continue;
+    }
+    if (current === ']') {
+      if (bracketDepth > 0) bracketDepth--;
+      index++;
+      continue;
+    }
+    if (current === '{' && parenDepth === 0 && bracketDepth === 0) {
+      const prelude = css.slice(segmentStart, index);
+      const close = findMatchingBrace(css, index);
+      const inner = css.slice(index + 1, close);
+      const trimmed = prelude.trimStart();
+      if (trimmed.startsWith('@')) {
+        const atRule = /^@([A-Za-z-]+)/.exec(trimmed);
+        const declarationBlock = !!(atRule && DECLARATION_AT_RULES.has(atRule[1].toLowerCase()));
+        const transformed = handlers.atRule ? handlers.atRule(prelude) : prelude;
+        output += transformed + '{' + transformCssContent(inner, declarationBlock, handlers);
+      } else {
+        const transformed = handlers.selector ? handlers.selector(prelude) : prelude;
+        output += transformed + '{' + transformCssContent(inner, true, handlers);
+      }
+      if (close < css.length) output += '}';
+      index = close + 1;
+      segmentStart = Math.min(index, css.length);
+      continue;
+    }
+    if (current === ';' && parenDepth === 0 && bracketDepth === 0) {
+      const segment = css.slice(segmentStart, index);
+      let transformed = segment;
+      if (inDeclarationBlock && handlers.declaration && !/^\s*@/.test(segment)) {
+        transformed = handlers.declaration(segment);
+      }
+      output += transformed + ';';
+      segmentStart = index + 1;
+      index++;
+      continue;
+    }
+    index++;
+  }
+  const tail = css.slice(segmentStart);
+  if (tail && inDeclarationBlock && handlers.declaration && !/^\s*@/.test(tail)) {
+    output += handlers.declaration(tail);
+  } else {
+    output += tail;
+  }
+  return output;
+}
+
+function transformDeclarationSegment(segment, transformValue) {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let index = 0;
+  while (index < segment.length) {
+    const current = segment[index];
+    if (current === '\\') {
+      index += 2;
+      continue;
+    }
+    if (current === '/' && segment[index + 1] === '*') {
+      index = skipCssComment(segment, index);
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      index = skipCssString(segment, index);
+      continue;
+    }
+    if (current === '(') {
+      parenDepth++;
+    } else if (current === ')') {
+      if (parenDepth > 0) parenDepth--;
+    } else if (current === '[') {
+      bracketDepth++;
+    } else if (current === ']') {
+      if (bracketDepth > 0) bracketDepth--;
+    } else if (current === ':' && parenDepth === 0 && bracketDepth === 0) {
+      return segment.slice(0, index + 1) + transformValue(segment.slice(index + 1));
+    }
+    index++;
+  }
+  return segment;
+}
+
+function transformSelectorItem(item, transform) {
+  if (!item.trim()) return item;
+  const leading = /^\s*/.exec(item)[0];
+  const trailing = /\s*$/.exec(item)[0];
+  const core = item.slice(leading.length, item.length - trailing.length);
+  if (!core) return item;
+  const transformed = transform(core);
+  return transformed === core ? item : leading + transformed + trailing;
+}
+
+function transformSelectorList(prelude, transform) {
+  if (!transformedPreludeNeeded(prelude)) return prelude;
+  let output = '';
+  let changed = false;
+  let segmentStart = 0;
+  let index = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  while (index < prelude.length) {
+    const current = prelude[index];
+    if (current === '\\') {
+      index += 2;
+      continue;
+    }
+    if (current === '/' && prelude[index + 1] === '*') {
+      index = skipCssComment(prelude, index);
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      index = skipCssString(prelude, index);
+      continue;
+    }
+    if (current === '(') {
+      parenDepth++;
+    } else if (current === ')') {
+      if (parenDepth > 0) parenDepth--;
+    } else if (current === '[') {
+      bracketDepth++;
+    } else if (current === ']') {
+      if (bracketDepth > 0) bracketDepth--;
+    } else if (current === ',' && parenDepth === 0 && bracketDepth === 0) {
+      const item = prelude.slice(segmentStart, index);
+      const transformed = transformSelectorItem(item, transform);
+      if (transformed !== item) changed = true;
+      output += transformed + ',';
+      segmentStart = index + 1;
+    }
+    index++;
+  }
+  const tail = prelude.slice(segmentStart);
+  const transformedTail = transformSelectorItem(tail, transform);
+  if (transformedTail !== tail) changed = true;
+  output += transformedTail;
+  return changed ? output : prelude;
+}
+
+function transformedPreludeNeeded(prelude) {
+  return prelude.indexOf(':where(') !== -1 || /:is\(\s*\.dark\b/.test(prelude);
+}
+
+const UTILITY_IN_SELECTOR_PATTERN = /\.(?:(?:[A-Za-z0-9_-]+)\\:)*-?(?:space-[xy]|divide)(?:-|\\)/;
+const UTILITY_AT_SELECTOR_START_PATTERN = /^\.(?:(?:[A-Za-z0-9_-]+)\\:)*-?(?:space-[xy]|divide)(?:-|\\)/;
+
+// Tailwind CSS 4 wraps space-x/space-y/divide selectors in :where(). Chromium
+// 87 has no :where(), so the wrapper has to be removed or the whole rule drops.
+function unwrapUtilityWhereSelector(selector) {
+  const hasUtility = UTILITY_IN_SELECTOR_PATTERN.test(selector);
+  if (!hasUtility && selector.indexOf(':where(') === -1) return selector;
+  let result = selector;
+  for (let pass = 0; pass < 16; pass++) {
+    let output = '';
+    let changed = false;
+    let index = 0;
+    while (index < result.length) {
+      const current = result[index];
+      if (current === '\\') {
+        output += result.slice(index, Math.min(index + 2, result.length));
+        index += 2;
+        continue;
+      }
+      if (current === '/' && result[index + 1] === '*') {
+        const end = skipCssComment(result, index);
+        output += result.slice(index, end);
+        index = end;
+        continue;
+      }
+      if (current === '"' || current === "'") {
+        const end = skipCssString(result, index);
+        output += result.slice(index, end);
+        index = end;
+        continue;
+      }
+      if (result.startsWith(':where(', index)) {
+        const open = index + ':where'.length;
+        const close = findMatchingParen(result, open);
+        if (close !== -1) {
+          const inner = result.slice(open + 1, close);
+          const innerIsUtility = UTILITY_AT_SELECTOR_START_PATTERN.test(inner);
+          const isDarkMarker = /^\s*\.dark\s*,\s*\.dark\s*\*\s*$/.test(inner);
+          const inUtilitySelector = hasUtility && !inner.trimStart().startsWith('.');
+          if (!isDarkMarker && (innerIsUtility || inUtilitySelector)) {
+            output += inner;
+            index = close + 1;
+            changed = true;
+            continue;
+          }
+        }
+      }
+      output += result[index];
+      index++;
+    }
+    result = output;
+    if (!changed) break;
+  }
+  return result;
+}
+
+function findDarkWhereMarker(selector) {
+  const pattern = /:where\(\s*\.dark\s*,\s*\.dark\s*\*\s*\)/g;
+  let match;
+  while ((match = pattern.exec(selector))) {
+    let backslashes = 0;
+    for (let index = match.index - 1; index >= 0 && selector[index] === '\\'; index--) {
+      backslashes++;
+    }
+    if (backslashes % 2 === 0) return match;
+  }
+  return null;
+}
+
 // Chromium 87 has no :where() or :is() either. Tailwind CSS 4 writes its dark
 // variant as S:where(.dark, .dark *) or S:is(.dark *), which drops every dark
 // utility. Expanding the simple class-selector forms restores them without
 // changing their specificity.
-function expandDarkVariantSelectors(css) {
-  let next = css.replace(
-    /(^|[},;{])(\s*)(\.dark\\:[^\s,{}]+?):where\(\.dark,\s*\.dark \*\)(?=\s*[,{])/g,
-    (match, boundary, space, selector) => boundary + space + '.dark ' + selector + ',' + selector + '.dark'
-  );
-  // The part after :is() stays on the selector:
-  // .dark\:hover\:border:is(.dark *):hover becomes .dark .dark\:hover\:border:hover.
-  next = next.replace(
-    /(^|[},;{])(\s*)([^{},]*?):is\(\s*\.dark\s+\*\s*\)/g,
-    (match, boundary, space, selector) => boundary + space + '.dark ' + selector
-  );
-  return next;
+function expandDarkVariantSelector(selector) {
+  if (/:is\(\s*\.dark\s+\*\s*\)/.test(selector)) {
+    const cleaned = selector.replace(/:is\(\s*\.dark\s+\*\s*\)/g, '');
+    if (cleaned.trim()) return '.dark ' + cleaned;
+    return selector;
+  }
+  const marker = findDarkWhereMarker(selector);
+  if (marker) {
+    const before = selector.slice(0, marker.index);
+    const after = selector.slice(marker.index + marker[0].length);
+    if (before.trim()) {
+      return '.dark ' + before + after + ',' + before + '.dark' + after;
+    }
+  }
+  return selector;
 }
 
-// Unwrap the simple :where() wrapper Tailwind CSS 4 puts around space-y and
-// divide utilities. Other :where() selectors keep their zero-specificity
-// behavior because they are not supported by Chromium 87 at all.
-function unwrapUtilityWhereSelectors(css) {
-  return css.replace(/:where\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, (match, inner) => {
-    if (/^\.(?:dark\\:)?(?:space-y|divide)-/.test(inner)) {
-      return inner;
-    }
-    return match;
+function transformVariantSelectors(css) {
+  return transformCssContent(css, false, {
+    selector: prelude => transformSelectorList(prelude, selector => {
+      const unwrapped = unwrapUtilityWhereSelector(selector);
+      return expandDarkVariantSelector(unwrapped);
+    })
   });
 }
+
 
 // Tailwind CSS 4 uses the individual translate property (Chromium 104+).
 // Map its utility form to the older transform property. Scale and rotate are
@@ -393,11 +721,57 @@ function addColorMixFallbacks(css) {
   return next;
 }
 
-// New viewport units fall back to their static equivalents.
+// New viewport units fall back to their static equivalents. Only declaration
+// values are rewritten so arbitrary-value class selectors such as
+// .h-\[100dvh\] keep matching the DOM.
+function replaceViewportUnitsInChunk(chunk) {
+  return chunk.replace(/(\d*\.?\d+)(?:d|s|l)(vh|vw)\b/gi, (match, number, unit, offset, whole) => {
+    const previous = offset > 0 ? whole[offset - 1] : '';
+    if (/[A-Za-z0-9_]/.test(previous)) return match;
+    return number + unit.toLowerCase();
+  });
+}
+
+function normalizeViewportUnitsValue(value) {
+  let output = '';
+  let chunkStart = 0;
+  let index = 0;
+  while (index < value.length) {
+    const current = value[index];
+    if (current === '\\') {
+      output += replaceViewportUnitsInChunk(value.slice(chunkStart, index)) +
+        value.slice(index, Math.min(index + 2, value.length));
+      index += 2;
+      chunkStart = index;
+      continue;
+    }
+    if (current === '/' && value[index + 1] === '*') {
+      const end = skipCssComment(value, index);
+      output += replaceViewportUnitsInChunk(value.slice(chunkStart, index)) + value.slice(index, end);
+      index = end;
+      chunkStart = index;
+      continue;
+    }
+    if (current === '"' || current === "'") {
+      const end = skipCssString(value, index);
+      output += replaceViewportUnitsInChunk(value.slice(chunkStart, index)) + value.slice(index, end);
+      index = end;
+      chunkStart = index;
+      continue;
+    }
+    index++;
+  }
+  output += replaceViewportUnitsInChunk(value.slice(chunkStart));
+  return output;
+}
+
 function normalizeViewportUnits(css) {
-  return css
-    .replace(/(\d*\.?\d+)(?:d|s|l)vh\b/gi, '$1vh')
-    .replace(/(\d*\.?\d+)(?:d|s|l)vw\b/gi, '$1vw');
+  return transformCssContent(css, false, {
+    atRule: prelude => /^\s*@(?:media|container|supports)\b/i.test(prelude)
+      ? normalizeViewportUnitsValue(prelude)
+      : prelude,
+    declaration: segment => transformDeclarationSegment(segment, normalizeViewportUnitsValue)
+  });
 }
 
 function transformStylesheet(css) {
@@ -405,12 +779,8 @@ function transformStylesheet(css) {
   if (/@layer/i.test(next)) {
     next = unwrapCssLayers(next);
   }
-  if (next.indexOf(':where(.dark') !== -1 || next.indexOf(':is(.dark') !== -1) {
-    next = expandDarkVariantSelectors(next);
-  }
-  if (next.indexOf(':where(.space-y-') !== -1 || next.indexOf(':where(.dark\\:divide-') !== -1 ||
-    next.indexOf(':where(.divide-') !== -1) {
-    next = unwrapUtilityWhereSelectors(next);
+  if (next.indexOf(':where(') !== -1 || next.indexOf(':is(.dark') !== -1) {
+    next = transformVariantSelectors(next);
   }
   if (/oklch\(/i.test(next)) {
     next = convertOklchColors(next);
@@ -421,7 +791,7 @@ function transformStylesheet(css) {
   if (next.indexOf('color-mix(') !== -1) {
     next = addColorMixFallbacks(next);
   }
-  if (/[dsl]vh|[dsl]vw/i.test(next)) {
+  if (/[dsl]v[hw]/i.test(next)) {
     next = normalizeViewportUnits(next);
   }
   next = addTransformFallbacks(next);
