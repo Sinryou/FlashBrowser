@@ -7,12 +7,14 @@ const { installResponseHeadersHandler } = require('./web-request.js');
 
 const CACHE_FILE = 'adblock-engine.bin';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 15000;
 
 // The engine with the filter lists. It is loaded the first time blocking is
 // turned on, never at startup.
 let adblocker = null;
-let loadPromise = null;
+let activeLoad = null;
 let refreshPromise = null;
+let preferenceSeq = 0;
 // The engine that is filtering the requests of the session, null while blocking is off.
 let sessionBlocker = null;
 let state = { enabled: false, status: 'disabled', message: '' };
@@ -34,10 +36,86 @@ function getCachePath() {
   return path.join(app.getPath('userData'), CACHE_FILE);
 }
 
-async function fetchAdblockerFromNetwork() {
+// Minimal AbortSignal/AbortController compatible with node-fetch@2 under Node 12.
+class AbortSignal {
+  constructor() {
+    this.aborted = false;
+    this._listeners = new Set();
+  }
+
+  addEventListener(type, listener) {
+    if (type === 'abort' && typeof listener === 'function') {
+      this._listeners.add(listener);
+    }
+  }
+
+  removeEventListener(type, listener) {
+    if (type === 'abort') {
+      this._listeners.delete(listener);
+    }
+  }
+}
+
+function createAbortError(message = 'The operation was aborted.') {
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
+}
+
+function createAbortController() {
+  const signal = new AbortSignal();
+  return {
+    signal,
+    abort() {
+      if (signal.aborted) return;
+      signal.aborted = true;
+      for (const listener of Array.from(signal._listeners)) {
+        try {
+          listener();
+        } catch (error) {
+          // Ignore listener errors while aborting.
+        }
+      }
+    }
+  };
+}
+
+function createTimeoutFetch(baseFetch, parentSignal, timeoutMs = FETCH_TIMEOUT_MS) {
+  return (url, init = {}) => {
+    if (parentSignal && parentSignal.aborted) {
+      return Promise.reject(createAbortError());
+    }
+    const controller = createAbortController();
+    let timedOut = false;
+    const onParentAbort = () => controller.abort();
+    if (parentSignal) {
+      parentSignal.addEventListener('abort', onParentAbort);
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    return Promise.resolve()
+      .then(() => baseFetch(url, { ...init, signal: controller.signal }))
+      .catch((error) => {
+        if (timedOut) {
+          throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+        }
+        throw error;
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        if (parentSignal) {
+          parentSignal.removeEventListener('abort', onParentAbort);
+        }
+      });
+  };
+}
+
+async function fetchAdblockerFromNetwork(signal) {
   const { ElectronBlocker } = require('@cliqz/adblocker-electron');
   const { fetch } = require('cross-fetch');
-  return ElectronBlocker.fromPrebuiltAdsAndTracking(fetch);
+  return ElectronBlocker.fromPrebuiltAdsAndTracking(createTimeoutFetch(fetch, signal));
 }
 
 // The serialized engine, written through a temporary file so that an interrupted
@@ -100,7 +178,8 @@ function refreshCacheInBackground() {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     try {
-      const blocker = await fetchAdblockerFromNetwork();
+      const controller = createAbortController();
+      const blocker = await fetchAdblockerFromNetwork(controller.signal);
       await saveCache(blocker);
       // The new lists also replace the engine in use, so that they take effect
       // now rather than at the next start.
@@ -117,32 +196,56 @@ function refreshCacheInBackground() {
   return refreshPromise;
 }
 
+function cancelActiveLoad() {
+  if (!activeLoad) return;
+  activeLoad.cancelled = true;
+  activeLoad.controller.abort();
+  activeLoad = null;
+}
+
 async function loadAdblocker() {
   if (adblocker) return adblocker;
-  if (!loadPromise) {
-    loadPromise = (async () => {
+  if (!activeLoad || activeLoad.cancelled) {
+    const controller = createAbortController();
+    const entry = {
+      controller,
+      cancelled: false,
+      promise: null
+    };
+    entry.promise = (async () => {
       const cached = await readCache();
+      if (entry.cancelled) {
+        throw createAbortError();
+      }
       if (cached) {
         if (cached.stale) {
           refreshCacheInBackground();
         }
         return cached.blocker;
       }
-      const blocker = await fetchAdblockerFromNetwork();
+      const blocker = await fetchAdblockerFromNetwork(controller.signal);
+      if (entry.cancelled) {
+        throw createAbortError();
+      }
       await saveCache(blocker);
       return blocker;
     })();
+    activeLoad = entry;
   }
+  const currentEntry = activeLoad;
   try {
-    const blocker = await loadPromise;
-    // A refresh that finished in the meantime already provided newer lists.
-    if (!adblocker) {
+    const blocker = await currentEntry.promise;
+    if (activeLoad === currentEntry) {
+      activeLoad = null;
+    }
+    if (!currentEntry.cancelled && !adblocker) {
       adblocker = blocker;
     }
-    loadPromise = null;
-    return adblocker;
+    return blocker;
   } catch (error) {
-    loadPromise = null;
+    if (activeLoad === currentEntry) {
+      activeLoad = null;
+    }
     throw error;
   }
 }
@@ -179,7 +282,9 @@ function setSessionBlocker(blocker) {
 // Brings the session in line with the stored preference and reports the outcome
 // to the UI. Safe to call again while an earlier call is still loading.
 async function applyPreference() {
+  const seq = ++preferenceSeq;
   if (!preferences.getAdblockEnabled()) {
+    cancelActiveLoad();
     if (sessionBlocker) {
       try {
         setSessionBlocker(null);
@@ -193,14 +298,16 @@ async function applyPreference() {
   updateState({ enabled: true, status: 'loading', message: '' });
   try {
     await loadAdblocker();
-    if (!preferences.getAdblockEnabled()) {
-      updateState({ enabled: false, status: 'disabled', message: '' });
+    if (seq !== preferenceSeq || !preferences.getAdblockEnabled()) {
       return;
     }
     if (!getMainWindow()) return;
     setSessionBlocker(adblocker);
     updateState({ enabled: true, status: 'enabled', message: '' });
   } catch (error) {
+    if (seq !== preferenceSeq || !preferences.getAdblockEnabled()) {
+      return;
+    }
     console.error('Failed to initialize ad blocker:', error);
     updateState({
       enabled: true,

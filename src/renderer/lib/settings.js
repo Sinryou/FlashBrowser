@@ -257,7 +257,6 @@ function renderAdblockStatus() {
   }
   const reported = lastAdblockState;
   adblockToggle.checked = !!reported.enabled;
-  adblockToggle.disabled = reported.status === 'loading';
   if (reported.status === 'loading') {
     adblockStatus.textContent = t('adblock.loading');
   } else if (reported.status === 'error') {
