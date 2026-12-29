@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-29
+
 ### Added
 
 - Compatibility layer for modern pages running in Chromium 87: guest pages get polyfills for newer JavaScript APIs (`Object.hasOwn`, `Array.prototype.at`, `Promise.withResolvers`, and related ES2021+ methods), CSS cascade layers (`@layer`) are unwrapped, modern CSS gets old-browser fallbacks (`oklch()` colors are converted to sRGB, `color-mix()` opacity utilities keep their alpha through RGB companion custom properties, both Tailwind CSS 4 dark-variant selector forms (including pseudo-class suffixes), `space-x`/`space-y`/`divide` `:where()` wrappers (including responsive variants), `dvh`/`svh` viewport units and the `translate` utility are lowered), and simple import maps declared in a document are resolved before module scripts run. Pages built with modern tools such as Tailwind CSS 4 and Nuxt/Vite, including BrowserInsight, BrowserScan and DevKitLab, now keep their styles and scripts.
