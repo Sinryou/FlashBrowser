@@ -14,17 +14,32 @@ const { clearCacheAndRestart } = require('./shortcuts.js');
 const { applyLocaleChrome } = require('./menu.js');
 const { downloadUrl, cancelDownload, cancelAllDownloads } = require('./downloads.js');
 
-// Downloads an SWF into the downloads directory. A file the server did not
-// give the extension gets it, so it opens with the Flash Player.
+const DYNAMIC_SCRIPT_EXTENSION = /^\.(?:php\d*|asp|aspx|jsp|jspx|cgi|pl|py|rb|do|action|ashx|asmx|cfm|fcgi)$/i;
+
+// Downloads an SWF into the downloads directory. A file whose URL or server
+// suggested name lacks a .swf extension (for example, dynamic endpoints such as
+// play.php?id=123 returning application/x-shockwave-flash) gets .swf so it
+// opens with Flash Player.
+function normalizeSwfFilename(suggested, url, mimeType) {
+  const filename = suggested || 'download.swf';
+  const isSwfResource = isSwfUrl(url) || /shockwave-flash|futuresplash/i.test(mimeType || '');
+  if (!isSwfResource) {
+    return filename;
+  }
+  const ext = path.extname(filename);
+  if (ext.toLowerCase() === '.swf') {
+    return filename;
+  }
+  if (DYNAMIC_SCRIPT_EXTENSION.test(ext)) {
+    const stem = filename.slice(0, -ext.length);
+    return (stem || 'download') + '.swf';
+  }
+  return filename + '.swf';
+}
+
 function downloadSwf(targetWindow, url) {
   downloadUrl(targetWindow, url, {
-    name: (suggested, item) => {
-      const filename = suggested || 'download.swf';
-      if (!path.extname(filename) && (isSwfUrl(url) || /shockwave-flash|futuresplash/i.test(item.getMimeType()))) {
-        return filename + '.swf';
-      }
-      return filename;
-    }
+    name: (suggested, item) => normalizeSwfFilename(suggested, url, item.getMimeType())
   });
 }
 
