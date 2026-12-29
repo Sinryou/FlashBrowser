@@ -1055,16 +1055,17 @@ async function handleFetchRequest(state, params) {
         } catch (error) {
           origin = '';
         }
+        const frameId = typeof params.frameId === 'string' ? params.frameId : '';
         if (origin) {
           const mapping = parseImportMap(html, url);
           if (mapping) {
-            state.importMaps.set(origin, mapping);
+            state.importMaps.set(frameId, { origin: origin, mapping: mapping });
             if (!state.scriptOrigins.has(origin)) {
               state.scriptOrigins.add(origin);
               await updateFetchPatterns(state);
             }
           } else {
-            state.importMaps.delete(origin);
+            state.importMaps.delete(frameId);
           }
         }
       }
@@ -1105,8 +1106,9 @@ async function handleFetchRequest(state, params) {
       } catch (error) {
         origin = '';
       }
-      const mapping = origin ? state.importMaps.get(origin) : null;
-      if (!mapping) {
+      const frameId = typeof params.frameId === 'string' ? params.frameId : '';
+      const frameMap = origin ? state.importMaps.get(frameId) : null;
+      if (!frameMap || frameMap.origin !== origin) {
         await continueRequest(state, params.requestId);
         return;
       }
@@ -1120,7 +1122,7 @@ async function handleFetchRequest(state, params) {
         await continueRequest(state, params.requestId);
         return;
       }
-      const next = rewriteImportSpecifiers(source, mapping);
+      const next = rewriteImportSpecifiers(source, frameMap.mapping);
       if (next === source) {
         await continueRequest(state, params.requestId);
       } else {
