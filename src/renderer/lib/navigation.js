@@ -41,6 +41,37 @@ function getAddressBarWrapper() {
 
 const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
 
+function guardWebviewBeforeReady(webview, initialAddress) {
+  let isReady = false;
+  webview.addEventListener('dom-ready', () => {
+    isReady = true;
+  }, { once: true });
+
+  const wrapMethod = (methodName, fallback) => {
+    const original = typeof webview[methodName] === 'function' ? webview[methodName] : null;
+    if (!original) return;
+    webview[methodName] = function (...args) {
+      if (!webview.isConnected) {
+        return typeof fallback === 'function' ? fallback() : fallback;
+      }
+      try {
+        return original.apply(this, args);
+      } catch (error) {
+        return typeof fallback === 'function' ? fallback() : fallback;
+      }
+    };
+  };
+
+  wrapMethod('getURL', () => webview.getAttribute('src') || webview.src || initialAddress || '');
+  wrapMethod('canGoBack', false);
+  wrapMethod('canGoForward', false);
+  wrapMethod('isLoading', () => webview.isConnected && !isReady);
+  wrapMethod('goBack', undefined);
+  wrapMethod('goForward', undefined);
+  wrapMethod('reload', undefined);
+  wrapMethod('stop', undefined);
+}
+
 function attachTabTitleHandlers(webview, initialAddress) {
   const sessionId = webview.dataset ? webview.dataset.session : '';
   const tab = sessionId
@@ -237,6 +268,7 @@ function init(nextHooks) {
       options.contextMenu = false;
       options.postTabOpenCallback = webview => {
         webview.setAttribute('plugins', '');
+        guardWebviewBeforeReady(webview, address);
         attachTabTitleHandlers(webview, address);
         attachTabFaviconHandlers(webview);
         // Guest methods only work from dom-ready on, so this is the first
@@ -293,6 +325,26 @@ function init(nextHooks) {
   // URLs are never fetched by the UI; attachTabFaviconHandlers updates icons
   // with validated data: URLs from the main process instead.
   tabView._setTabColor = () => { };
+
+  // Guard electron-navigation's URL and toolbar updates against tabs whose
+  // <webview> has not emitted dom-ready yet (for example, rapid tab switches
+  // or closing another tab right after opening multiple tabs).
+  const originalUpdateUrl = tabView._updateUrl.bind(tabView);
+  tabView._updateUrl = url => {
+    try {
+      originalUpdateUrl(url);
+    } catch (error) {
+      // Fallback safely when the active webview is not ready yet.
+    }
+  };
+  const originalUpdateCtrls = tabView._updateCtrls.bind(tabView);
+  tabView._updateCtrls = () => {
+    try {
+      originalUpdateCtrls();
+    } catch (error) {
+      // Ignore transient errors while a webview is still attaching.
+    }
+  };
 
   // Failed webview loads also reject Electron's internal guest-view
   // promise. The did-fail-load handler above already shows the error page.
