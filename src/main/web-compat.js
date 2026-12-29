@@ -884,12 +884,6 @@ function decodeResponseBody(result) {
   return Buffer.from(body, result && result.base64Encoded ? 'base64' : 'utf8').toString('utf8');
 }
 
-function originalBody(result) {
-  if (result && result.base64Encoded) return result.body || '';
-  const body = result && result.body ? result.body : '';
-  return Buffer.from(body, 'utf8').toString('base64');
-}
-
 function encodeBody(text) {
   return Buffer.from(text, 'utf8').toString('base64');
 }
@@ -1018,7 +1012,11 @@ async function handleFetchRequest(state, params) {
         }
       }
       const nextHtml = transformHtmlInlineStyles(html);
-      await fulfillRequest(state, params, nextHtml === html ? originalBody(result) : encodeBody(nextHtml));
+      if (nextHtml === html) {
+        await continueRequest(state, params.requestId);
+      } else {
+        await fulfillRequest(state, params, encodeBody(nextHtml));
+      }
       return;
     }
 
@@ -1026,7 +1024,11 @@ async function handleFetchRequest(state, params) {
       const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
       const css = decodeResponseBody(result);
       const next = transformStylesheet(css);
-      await fulfillRequest(state, params, next === css ? originalBody(result) : encodeBody(next));
+      if (next === css) {
+        await continueRequest(state, params.requestId);
+      } else {
+        await fulfillRequest(state, params, encodeBody(next));
+      }
       return;
     }
 
@@ -1045,7 +1047,11 @@ async function handleFetchRequest(state, params) {
       const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
       const source = decodeResponseBody(result);
       const next = rewriteImportSpecifiers(source, mapping);
-      await fulfillRequest(state, params, next === source ? originalBody(result) : encodeBody(next));
+      if (next === source) {
+        await continueRequest(state, params.requestId);
+      } else {
+        await fulfillRequest(state, params, encodeBody(next));
+      }
       return;
     }
 
