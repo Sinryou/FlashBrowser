@@ -1,6 +1,5 @@
 // Find in page (Ctrl+F). The find bar of electron-find is attached to the
 // webview of the active tab and follows tab switches, theme, and chrome height.
-const { remote } = require('electron');
 const { state } = require('./state.js');
 const { getActiveWebview } = require('./navigation.js');
 
@@ -28,6 +27,7 @@ const FIND_THEMES = {
 };
 
 let findInPage = null;
+let findInPageTarget = null;
 let findInPageWebview = null;
 let findInPageWebContentsId = null;
 let findInPageTheme = null;
@@ -36,6 +36,39 @@ let findOpen = false;
 let currentFindBox = null;
 let closeButtonElement = null;
 let closeButtonListener = null;
+
+// Adapts a <webview> element to the WebContents interface expected by
+// electron-find without holding remote proxies or leaking found-in-page
+// listeners across destroy() cycles.
+function createWebviewFindTarget(webview) {
+  const listeners = new Set();
+  const handleFoundInPage = event => {
+    if (!event || !event.result) return;
+    for (const listener of Array.from(listeners)) {
+      listener(event, event.result);
+    }
+  };
+  webview.addEventListener('found-in-page', handleFoundInPage);
+  return {
+    on(eventName, listener) {
+      if (eventName === 'found-in-page' && typeof listener === 'function') {
+        listeners.add(listener);
+      }
+    },
+    findInPage(text, options) {
+      if (!webview.isConnected) return 0;
+      return webview.findInPage(text, options);
+    },
+    stopFindInPage(action) {
+      if (!webview.isConnected) return;
+      webview.stopFindInPage(action);
+    },
+    dispose() {
+      listeners.clear();
+      webview.removeEventListener('found-in-page', handleFoundInPage);
+    }
+  };
+}
 
 function getOffsetTop() {
   const views = document.getElementById('nav-body-views');
@@ -77,6 +110,10 @@ function destroy() {
   detachCloseListener();
   findOpen = false;
   if (!findInPage) {
+    if (findInPageTarget) {
+      findInPageTarget.dispose();
+      findInPageTarget = null;
+    }
     currentFindBox = null;
     return;
   }
@@ -90,6 +127,10 @@ function destroy() {
       box.parentNode.removeChild(box);
     }
   } finally {
+    if (findInPageTarget) {
+      findInPageTarget.dispose();
+      findInPageTarget = null;
+    }
     findInPage = null;
     findInPageWebview = null;
     findInPageWebContentsId = null;
@@ -145,14 +186,17 @@ function createFindInPageForActiveWebview() {
       return findInPage;
     }
     destroy();
-    const guestContents = remote.webContents.fromId(webContentsId);
-    if (!guestContents) return null;
+    if (typeof webview.findInPage !== 'function' || typeof webview.stopFindInPage !== 'function') {
+      return null;
+    }
+    const target = createWebviewFindTarget(webview);
     const FindInPage = require('electron-find').FindInPage;
-    findInPage = new FindInPage(guestContents, {
+    findInPage = new FindInPage(target, {
       parentElement: document.getElementById('nav-body-views'),
       offsetTop,
       ...FIND_THEMES[theme]
     });
+    findInPageTarget = target;
     findInPageWebview = webview;
     findInPageWebContentsId = webContentsId;
     findInPageTheme = theme;
