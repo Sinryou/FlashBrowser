@@ -80,7 +80,7 @@ function createAbortController() {
   };
 }
 
-function createTimeoutFetch(baseFetch, parentSignal, timeoutMs = FETCH_TIMEOUT_MS) {
+function createTimeoutFetch(baseFetch, ResponseCtor, parentSignal, timeoutMs = FETCH_TIMEOUT_MS) {
   return (url, init = {}) => {
     if (parentSignal && parentSignal.aborted) {
       return Promise.reject(createAbortError());
@@ -97,6 +97,20 @@ function createTimeoutFetch(baseFetch, parentSignal, timeoutMs = FETCH_TIMEOUT_M
     }, timeoutMs);
     return Promise.resolve()
       .then(() => baseFetch(url, { ...init, signal: controller.signal }))
+      .then(async response => {
+        // node-fetch resolves fetch() as soon as the response headers arrive,
+        // so consume the body while the timeout and cancellation still apply.
+        const body = await response.buffer();
+        if (parentSignal && parentSignal.aborted) {
+          throw createAbortError();
+        }
+        return new ResponseCtor(body, {
+          url: response.url,
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers
+        });
+      })
       .catch((error) => {
         if (timedOut) {
           throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
@@ -114,8 +128,8 @@ function createTimeoutFetch(baseFetch, parentSignal, timeoutMs = FETCH_TIMEOUT_M
 
 async function fetchAdblockerFromNetwork(signal) {
   const { ElectronBlocker } = require('@cliqz/adblocker-electron');
-  const { fetch } = require('cross-fetch');
-  return ElectronBlocker.fromPrebuiltAdsAndTracking(createTimeoutFetch(fetch, signal));
+  const { fetch, Response } = require('cross-fetch');
+  return ElectronBlocker.fromPrebuiltAdsAndTracking(createTimeoutFetch(fetch, Response, signal));
 }
 
 // The serialized engine, written through a temporary file so that an interrupted
