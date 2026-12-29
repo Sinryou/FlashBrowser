@@ -18,10 +18,12 @@
 // import map.
 
 const { app } = require('electron');
+const { TextDecoder } = require('util');
 const fs = require('fs');
 const path = require('path');
 
 const CDP_PROTOCOL_VERSION = '1.3';
+const utf8Validator = new TextDecoder('utf-8', { fatal: true });
 // Increment this when the rewriting changes so that responses cached by an
 // older version of the browser are fetched again and rewritten.
 const CACHE_VERSION = '3';
@@ -879,9 +881,55 @@ function stripBodyHeaders(headers) {
   return headers.filter(header => header && !/^(content-encoding|content-length|transfer-encoding)$/i.test(header.name || ''));
 }
 
+function getResponseCharset(headers) {
+  const contentType = getResponseHeader(headers, 'content-type');
+  const match = /;\s*charset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^;\s]*))/i.exec(contentType);
+  if (!match) return '';
+  return (match[1] || match[2] || match[3] || '').trim().toLowerCase();
+}
+
+function isUtf8Charset(charset) {
+  return !charset || /^(?:utf-?8|us-ascii|ascii)$/i.test(charset);
+}
+
+function htmlDeclaresNonUtf8Charset(html) {
+  const head = html.slice(0, 4096);
+  const metaTags = head.match(/<meta\b[^>]*>/gi) || [];
+  for (const tag of metaTags) {
+    const direct = /\bcharset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'/>]+))/i.exec(tag);
+    if (direct) {
+      const charset = (direct[1] || direct[2] || direct[3] || '').trim();
+      if (charset) return !isUtf8Charset(charset);
+    }
+    if (/http-equiv\s*=\s*(?:"content-type"|'content-type'|content-type(?=[\s/>]))/i.test(tag)) {
+      const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'/>]+))/i.exec(tag);
+      if (content) {
+        const value = content[1] || content[2] || content[3] || '';
+        const charset = /charset\s*=\s*([^;\s"']+)/i.exec(value);
+        if (charset) return !isUtf8Charset(charset[1]);
+      }
+    }
+  }
+  return false;
+}
+
+function cssDeclaresNonUtf8Charset(css) {
+  const start = css.slice(0, 256).replace(/^\uFEFF/, '');
+  const match = /^\s*@charset\s+(?:"([^"]*)"|'([^']*)')\s*;/i.exec(start);
+  if (!match) return false;
+  return !isUtf8Charset((match[1] || match[2] || '').trim());
+}
+
 function decodeResponseBody(result) {
   const body = result && result.body ? result.body : '';
-  return Buffer.from(body, result && result.base64Encoded ? 'base64' : 'utf8').toString('utf8');
+  if (!result || !result.base64Encoded) return body;
+  const buffer = Buffer.from(body, 'base64');
+  try {
+    utf8Validator.decode(buffer);
+  } catch (error) {
+    return null;
+  }
+  return buffer.toString('utf8');
 }
 
 function encodeBody(text) {
@@ -989,8 +1037,17 @@ async function handleFetchRequest(state, params) {
         await continueRequest(state, params.requestId);
         return;
       }
+      const headerCharset = getResponseCharset(params.responseHeaders);
+      if (!isUtf8Charset(headerCharset)) {
+        await continueRequest(state, params.requestId);
+        return;
+      }
       const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
       const html = decodeResponseBody(result);
+      if (html === null || (!headerCharset && htmlDeclaresNonUtf8Charset(html))) {
+        await continueRequest(state, params.requestId);
+        return;
+      }
       if (/^https?:/i.test(url)) {
         let origin = '';
         try {
@@ -1021,8 +1078,17 @@ async function handleFetchRequest(state, params) {
     }
 
     if (resourceType === 'Stylesheet') {
+      const headerCharset = getResponseCharset(params.responseHeaders);
+      if (!isUtf8Charset(headerCharset)) {
+        await continueRequest(state, params.requestId);
+        return;
+      }
       const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
       const css = decodeResponseBody(result);
+      if (css === null || (!headerCharset && cssDeclaresNonUtf8Charset(css))) {
+        await continueRequest(state, params.requestId);
+        return;
+      }
       const next = transformStylesheet(css);
       if (next === css) {
         await continueRequest(state, params.requestId);
@@ -1044,8 +1110,16 @@ async function handleFetchRequest(state, params) {
         await continueRequest(state, params.requestId);
         return;
       }
+      if (!isUtf8Charset(getResponseCharset(params.responseHeaders))) {
+        await continueRequest(state, params.requestId);
+        return;
+      }
       const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
       const source = decodeResponseBody(result);
+      if (source === null) {
+        await continueRequest(state, params.requestId);
+        return;
+      }
       const next = rewriteImportSpecifiers(source, mapping);
       if (next === source) {
         await continueRequest(state, params.requestId);
