@@ -41,6 +41,64 @@ function getAddressBarWrapper() {
 
 const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
 
+function attachTabTitleHandlers(webview, initialAddress) {
+  const sessionId = webview.dataset ? webview.dataset.session : '';
+  const tab = sessionId
+    ? document.querySelector('#nav-body-tabs .nav-tabs-tab[data-session="' + sessionId + '"]')
+    : null;
+  const titleElement = tab ? tab.querySelector('.nav-tabs-title') : null;
+  if (!titleElement) return;
+
+  const isLocalNonStartPage = url => /^file:\/\//i.test(url || '') && !isStartPage(url);
+
+  if (isLocalNonStartPage(initialAddress)) {
+    const label = t('tabs.localFile');
+    titleElement.textContent = label;
+    titleElement.title = label;
+    titleElement.dataset.localFallback = '1';
+  }
+
+  webview.addEventListener('did-navigate', event => {
+    const nextUrl = event && typeof event.url === 'string' ? event.url : '';
+    if (!nextUrl) return;
+    if (isLocalNonStartPage(nextUrl)) {
+      const label = t('tabs.localFile');
+      titleElement.textContent = label;
+      titleElement.title = label;
+      titleElement.dataset.localFallback = '1';
+    } else {
+      delete titleElement.dataset.localFallback;
+    }
+  });
+
+  webview.addEventListener('page-title-updated', event => {
+    let pageTitle = event && typeof event.title === 'string' ? event.title : '';
+    if (!pageTitle && typeof webview.getTitle === 'function') {
+      try {
+        pageTitle = webview.getTitle();
+      } catch (error) {
+        pageTitle = '';
+      }
+    }
+    if (pageTitle && pageTitle.trim()) {
+      delete titleElement.dataset.localFallback;
+      return;
+    }
+    let currentUrl = '';
+    try {
+      currentUrl = typeof webview.getURL === 'function' ? webview.getURL() : (webview.src || '');
+    } catch (error) {
+      currentUrl = webview.src || '';
+    }
+    if (isLocalNonStartPage(currentUrl)) {
+      const label = t('tabs.localFile');
+      titleElement.textContent = label;
+      titleElement.title = label;
+      titleElement.dataset.localFallback = '1';
+    }
+  });
+}
+
 function attachTabFaviconHandlers(webview) {
   const sessionId = webview.dataset ? webview.dataset.session : '';
   const tab = sessionId
@@ -179,6 +237,7 @@ function init(nextHooks) {
       options.contextMenu = false;
       options.postTabOpenCallback = webview => {
         webview.setAttribute('plugins', '');
+        attachTabTitleHandlers(webview, address);
         attachTabFaviconHandlers(webview);
         // Guest methods only work from dom-ready on, so this is the first
         // moment the mute state of a new tab can be read.
@@ -307,9 +366,10 @@ function openStartPageInNewTab() {
   tabView.newTab(getStartPageUrl(state.currentLocale), { icon: 'clean' });
 }
 
-// A local file gets the "Local file" title until the page reports its own.
+// A local file gets the "Local file" title until the page reports its own;
+// options.title must stay "default" so electron-navigation keeps updating it.
 function openFileInNewTab(url) {
-  tabView.newTab(url, /^file:\/\//i.test(url) ? { title: t('tabs.localFile') } : {});
+  tabView.newTab(url);
 }
 
 // ---- Menu of the tabs ----
@@ -444,6 +504,11 @@ function refreshTooltips() {
     const element = document.querySelector(selector);
     if (element) element.title = t(key);
   }
+  const localLabel = t('tabs.localFile');
+  document.querySelectorAll('#nav-body-tabs .nav-tabs-title[data-local-fallback="1"]').forEach(element => {
+    element.textContent = localLabel;
+    element.title = localLabel;
+  });
 }
 
 module.exports = {
