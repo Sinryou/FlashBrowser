@@ -9,6 +9,8 @@ const path = require('path');
 const DESKTOP_FILE_NAME = 'FlashBrowser.desktop';
 const ICON_FILE_NAME = 'FlashBrowser.png';
 const ICON_NAME = 'FlashBrowser';
+const DESKTOP_MANAGED_MARKER = 'X-FlashBrowser-Managed=true';
+const DESKTOP_APP_ID_MARKER = 'X-FlashBrowser-AppId=pm.flash.browser';
 
 // Returns true for anything already present at the path, including a directory
 // or a dangling symlink. Unknown errors also count as present so an existing
@@ -47,7 +49,9 @@ function buildDesktopEntry({ appName, appImagePath, version }) {
     `Icon=${ICON_NAME}`,
     'Terminal=false',
     'Categories=Network;',
-    `StartupWMClass=${appName}`
+    `StartupWMClass=${appName}`,
+    DESKTOP_MANAGED_MARKER,
+    DESKTOP_APP_ID_MARKER
   ];
   if (version) {
     lines.push(`X-AppImage-Version=${version}`);
@@ -147,11 +151,79 @@ function refreshDesktopCaches(applicationsDir, iconThemeDir) {
   }
 }
 
-// Creates the missing desktop entry and icon in ~/.local/share. Existing files
-// are left completely untouched, even if their contents do not match what
-// would be written now. The exclusive flags make the check race-safe as well.
+function isManagedDesktopEntry(content) {
+  const lines = new Set(content.split(/\r?\n/).map(line => line.trim()));
+  return lines.has(DESKTOP_MANAGED_MARKER) && lines.has(DESKTOP_APP_ID_MARKER);
+}
+
+function readDesktopEntryState(desktopPath) {
+  try {
+    const stat = fs.lstatSync(desktopPath);
+    if (!stat.isFile()) {
+      return { exists: true, managed: false, content: null };
+    }
+    const content = fs.readFileSync(desktopPath, 'utf8');
+    return { exists: true, managed: isManagedDesktopEntry(content), content };
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      return { exists: false, managed: false, content: null };
+    }
+    return { exists: true, managed: false, content: null };
+  }
+}
+
+let temporaryFileCounter = 0;
+
+function temporarySiblingPath(filePath) {
+  temporaryFileCounter++;
+  return `${filePath}.${process.pid}.${Date.now()}.${temporaryFileCounter}.tmp`;
+}
+
+function writeFileAtomically(filePath, content) {
+  const tempPath = temporarySiblingPath(filePath);
+  try {
+    fs.writeFileSync(tempPath, content, {
+      encoding: 'utf8',
+      mode: 0o644,
+      flag: 'wx'
+    });
+    fs.renameSync(tempPath, filePath);
+  } catch (error) {
+    try {
+      fs.unlinkSync(tempPath);
+    } catch (cleanupError) {
+      // Nothing left to clean up.
+    }
+    throw error;
+  }
+}
+
+function copyFileAtomically(sourcePath, targetPath) {
+  const tempPath = temporarySiblingPath(targetPath);
+  try {
+    fs.copyFileSync(sourcePath, tempPath, fs.constants.COPYFILE_EXCL);
+    fs.renameSync(tempPath, targetPath);
+  } catch (error) {
+    try {
+      fs.unlinkSync(tempPath);
+    } catch (cleanupError) {
+      // Nothing left to clean up.
+    }
+    throw error;
+  }
+}
+
+// Creates the desktop entry and icon when missing. An existing desktop entry is
+// only updated when it carries both ownership markers written by this app; any
+// other file at the same path is left completely untouched. Updating a managed
+// entry also refreshes the icon file in place under the same icon name.
 function installLinuxDesktopIntegration({ homeDir, appImagePath, iconSourcePath, appName, version }) {
-  const result = { desktopCreated: false, iconCreated: false };
+  const result = {
+    desktopCreated: false,
+    desktopUpdated: false,
+    iconCreated: false,
+    iconUpdated: false
+  };
   if (!homeDir || !appImagePath || !appName) {
     return result;
   }
@@ -162,24 +234,25 @@ function installLinuxDesktopIntegration({ homeDir, appImagePath, iconSourcePath,
   const desktopPath = path.join(applicationsDir, DESKTOP_FILE_NAME);
   const iconPath = path.join(iconsDir, ICON_FILE_NAME);
   const iconThemeDir = path.join(dataDir, 'icons', 'hicolor');
+  const desktopState = readDesktopEntryState(desktopPath);
 
-  if (!pathExists(iconPath)) {
-    if (iconSourcePath) {
-      try {
-        fs.mkdirSync(iconsDir, { recursive: true });
-        fs.copyFileSync(iconSourcePath, iconPath, fs.constants.COPYFILE_EXCL);
-        result.iconCreated = true;
-      } catch (error) {
-        if (error.code !== 'EEXIST') {
-          console.warn(`Failed to install desktop icon (${iconPath}):`, error);
+  if (!desktopState.exists) {
+    if (!pathExists(iconPath)) {
+      if (iconSourcePath) {
+        try {
+          fs.mkdirSync(iconsDir, { recursive: true });
+          fs.copyFileSync(iconSourcePath, iconPath, fs.constants.COPYFILE_EXCL);
+          result.iconCreated = true;
+        } catch (error) {
+          if (error.code !== 'EEXIST') {
+            console.warn(`Failed to install desktop icon (${iconPath}):`, error);
+          }
         }
+      } else {
+        console.warn('Desktop icon source not found; skipping icon installation.');
       }
-    } else {
-      console.warn('Desktop icon source not found; skipping icon installation.');
     }
-  }
 
-  if (!pathExists(desktopPath)) {
     try {
       fs.mkdirSync(applicationsDir, { recursive: true });
       const content = buildDesktopEntry({ appName, appImagePath, version });
@@ -194,9 +267,33 @@ function installLinuxDesktopIntegration({ homeDir, appImagePath, iconSourcePath,
         console.warn(`Failed to install desktop entry (${desktopPath}):`, error);
       }
     }
+  } else if (desktopState.managed) {
+    const content = buildDesktopEntry({ appName, appImagePath, version });
+    if (content !== desktopState.content) {
+      try {
+        writeFileAtomically(desktopPath, content);
+        result.desktopUpdated = true;
+      } catch (error) {
+        console.warn(`Failed to update desktop entry (${desktopPath}):`, error);
+      }
+    }
+
+    if (result.desktopUpdated) {
+      if (iconSourcePath) {
+        try {
+          fs.mkdirSync(iconsDir, { recursive: true });
+          copyFileAtomically(iconSourcePath, iconPath);
+          result.iconUpdated = true;
+        } catch (error) {
+          console.warn(`Failed to update desktop icon (${iconPath}):`, error);
+        }
+      } else {
+        console.warn('Desktop icon source not found; skipping icon update.');
+      }
+    }
   }
 
-  if (result.desktopCreated || result.iconCreated) {
+  if (result.desktopCreated || result.desktopUpdated || result.iconCreated || result.iconUpdated) {
     refreshDesktopCaches(applicationsDir, iconThemeDir);
   }
 

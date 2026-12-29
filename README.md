@@ -83,7 +83,7 @@
 
 **现代网页兼容**：为了让 Chromium 87 能正常打开使用较新前端工具构建的页面，浏览器会向每个网页注入少量较新的 JavaScript API（如 `Object.hasOwn`、`Array.prototype.at`、`Promise.withResolvers` 等），解开样式表中的 `@layer` 包装，并把常见的现代 CSS 降级为旧浏览器可用的形式（如 `oklch()` 颜色转 sRGB、`color-mix()` 透明度、Tailwind 4 暗色变体选择器、`space-y`/`divide` 的 `:where()` 包装、`dvh`/`svh` 单位和 `translate` 工具类），同时支持页面里的简单 Import Map；升级到包含此兼容层的版本后首次启动会刷新一次页面缓存，避免继续使用旧缓存中的原始样式表或脚本。
 
-**Linux 桌面快捷方式**：首次运行打包的 AppImage 时，会在 `~/.local/share/applications/` 创建 `FlashBrowser.desktop`，并在 `~/.local/share/icons/hicolor/512x512/apps/` 安装应用图标，同时刷新图标缓存与桌面数据库。已经存在的文件不会被修改或覆盖。
+**Linux 桌面快捷方式**：首次运行打包的 AppImage 时，会在 `~/.local/share/applications/` 创建 `FlashBrowser.desktop`，并在 `~/.local/share/icons/hicolor/512x512/apps/` 安装应用图标，同时刷新图标缓存与桌面数据库。只有带本应用所有权标记的 `FlashBrowser.desktop` 会在后续启动时更新，更新时同步更新同名图标文件；其他已存在的同名文件不会被修改或覆盖。
 
 ## 开发
 
