@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Local file tabs opened via `openFileInNewTab` now keep updating their title when the page reports one (or when navigating to another page or switching UI language) instead of remaining stuck on `"Local file"`.
+- Switching to or closing a tab whose `<webview>` has not emitted `dom-ready` yet no longer throws uncaught exceptions when reading the URL or updating navigation controls.
+- Find-in-page (`src/renderer/lib/find.js`) now adapts the active `<webview>` element directly and removes its `found-in-page` listener on `destroy()`, preventing listener and `remote` proxy leaks across tab switches and theme changes.
+- Ad blocker initialization (`src/main/adblock.js`, `src/renderer/lib/settings.js`) now enforces a request timeout when downloading filter lists and keeps the settings toggle interactive so users can cancel while loading.
+- Saving an SWF from a dynamic endpoint (such as `play.php?id=123` serving `application/x-shockwave-flash`) now saves with a `.swf` extension instead of keeping the server script extension.
 - Tab favicons now display reliably across tabs: the main process fetches and validates candidate favicons through the guest session (`src/main/favicon.js`) and hands them to the browser UI as `data:` URLs (`img-src 'self' data:` in `browser.html`), while `navigation.js` keeps a uniform fallback globe SVG across all tab-creation paths, resets icons on main-frame navigation/load failure, and falls back cleanly when an icon cannot be loaded.
 - Pages whose main stylesheet is wrapped in CSS `@layer` (for example `browserinsight.net/zh/kernel-check`) no longer render without styles, pages whose modules rely on an import map or newer JavaScript built-ins (for example `browserscan.net/zh/browser-checker`) no longer fail to render after startup, and pages whose Tailwind CSS 4 theme uses `oklch()`/`color-mix()` colors (for example `devkitlab.com/zh/tools/browser-compat-detector/`) no longer show transparent backgrounds, invisible text or lost color transparency.
 

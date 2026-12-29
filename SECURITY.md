@@ -28,7 +28,7 @@ To support PPAPI Flash Player plugins and legacy UI dependencies, the following 
 | `plugins: true` | Browser UI window | Enables PPAPI plugin support | Required for Pepper Flash Player |
 | `nodeIntegration: true` | Browser UI only | Enables Node.js in UI renderer | Required by `electron-navigation` and UI CommonJS modules; explicitly disabled on guest `<webview>` pages |
 | `contextIsolation: false` | Browser UI only | Disables context isolation in UI | Required for `electron-navigation` and UI script integration |
-| `enableRemoteModule: true` | Browser UI only | Allows UI access to `remote` | Required by `electron-navigation`, `electron-find` (`remote.webContents.fromId`), and title-bar window controls; explicitly disabled on guest `<webview>` pages |
+| `enableRemoteModule: true` | Browser UI only | Allows UI access to `remote` | Required by `electron-navigation` and title-bar window controls; explicitly disabled on guest `<webview>` pages |
 
 *(Flash plugin registration itself runs solely in the main process via `app.commandLine.appendSwitch`, and all preferences, favorites, homepage, downloads, and ad-blocker operations use IPC rather than `remote`.)*
 
@@ -87,7 +87,7 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
    - The browser UI page itself, which has Node.js integration, carries a Content Security Policy of its own: it runs no script but `boot.js` and the modules in `lib/` that it loads, so an inline script, a remote script, or `eval` cannot run in it; it allows only local styles and local or `data:` images (no remote `http:`/`https:` images are requested by the UI). Tab favicons are fetched and validated in the main process through the guest session before being handed to the UI as `data:` URLs
 
 6. **Error Handling**
-   - Error handling around `remote` calls for window controls and find-in-page, as well as guest webview operations
+   - Error handling around `remote` calls for window controls, find-in-page, and guest webview operations
    - Main-process error handling for IPC, downloads, and Flash plugin loading failure detection
 
 ### Configuration Hardening
