@@ -1,5 +1,6 @@
 const path = require('path');
 const { ipcMain, dialog } = require('electron');
+const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
 const { preferences, t } = require('./preferences.js');
 const {
   getMainWindow,
@@ -160,7 +161,7 @@ function registerIpc() {
     const activeUrl = info && typeof info.url === 'string' ? info.url : null;
     const url = (webContentsId !== null && getRecordedSwfUrl(webContentsId)) ||
       (activeUrl && isSwfUrl(activeUrl) ? activeUrl : null);
-    if (!url || !/^(https?:|file:)/i.test(url)) {
+    if (!url || (!isHttpUrl(url) && !isFileUrl(url))) {
       console.warn('No SWF URL found for the current tab');
       const window = getMainWindow();
       if (window) {

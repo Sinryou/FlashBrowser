@@ -48,6 +48,14 @@
   // Validates and serializes a well-formed http(s) or file URL that can actually
   // be opened; a matching protocol prefix alone is not enough ("http://" or
   // "https://exa mple.com" must be rejected just like resolveAddress does).
+  function isHttpUrl(value) {
+    return typeof value === 'string' && /^https?:\/\//i.test(value);
+  }
+
+  function isFileUrl(value) {
+    return typeof value === 'string' && /^file:\/\//i.test(value);
+  }
+
   function normalizeAllowedAddress(value) {
     if (typeof value !== 'string') return null;
     const text = value.trim();
@@ -182,6 +190,8 @@
 
   return {
     SEARCH_ENGINE_IDS,
+    isHttpUrl,
+    isFileUrl,
     normalizeAllowedAddress,
     isAllowedAddress,
     normalizeSearchEngine,

@@ -6,6 +6,7 @@ const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { net, nativeImage } = require('electron');
 const { getHeaderValue } = require('./header-utils.js');
+const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
 
 const MAX_CANDIDATES = 8;
 const MAX_FAVICON_BYTES = 512 * 1024;
@@ -239,7 +240,7 @@ function normalizeDataImageUrl(candidate) {
 }
 
 function getRefererOrigin(pageUrl) {
-  if (typeof pageUrl !== 'string' || !/^https?:\/\//i.test(pageUrl)) return '';
+  if (!isHttpUrl(pageUrl)) return '';
   try {
     const parsed = new URL(pageUrl);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
@@ -432,7 +433,7 @@ function fetchSingleCandidate(candidate, pageUrl, refererOrigin, guestSession) {
   }
 
   if (parsed.protocol === 'file:') {
-    if (typeof pageUrl !== 'string' || !/^file:\/\//i.test(pageUrl)) {
+    if (!isFileUrl(pageUrl)) {
       return Promise.resolve(null);
     }
     return fetchLocalFileFavicon(parsed.href);

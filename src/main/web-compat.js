@@ -21,6 +21,7 @@ const { app } = require('electron');
 const { TextDecoder } = require('util');
 const fs = require('fs');
 const path = require('path');
+const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
 
 const CDP_PROTOCOL_VERSION = '1.3';
 const utf8Validator = new TextDecoder('utf-8', { fatal: true });
@@ -1023,7 +1024,7 @@ async function handleFetchRequest(state, params) {
     // their original handling. The browser serves cached transformed bodies
     // from its cache without pausing here again.
     if (!state.attached || contents.isDestroyed() ||
-      !/^(?:https?|file):/i.test(url) ||
+      (!isHttpUrl(url) && !isFileUrl(url)) ||
       (status !== 200 && status !== 203)) {
       await continueRequest(state, params.requestId);
       return;
@@ -1048,7 +1049,7 @@ async function handleFetchRequest(state, params) {
         await continueRequest(state, params.requestId);
         return;
       }
-      if (/^https?:/i.test(url)) {
+      if (isHttpUrl(url)) {
         let origin = '';
         try {
           origin = new URL(url).origin;

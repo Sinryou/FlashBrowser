@@ -1,7 +1,7 @@
 const { ipcRenderer } = require('electron');
 const os = require('os');
 const { state, t, getStartPageUrl, isStartPage } = require('./state.js');
-const { SEARCH_ENGINE_IDS, resolveAddress: resolveSharedAddress } = require('../../shared/url-utils.js');
+const { SEARCH_ENGINE_IDS, isFileUrl, resolveAddress: resolveSharedAddress } = require('../../shared/url-utils.js');
 const contextMenu = require('./context-menu.js');
 
 // The folder that "~" stands for in an address.
@@ -90,7 +90,7 @@ function attachTabTitleHandlers(webview, initialAddress) {
   const titleElement = tab ? tab.querySelector('.nav-tabs-title') : null;
   if (!titleElement) return;
 
-  const isLocalNonStartPage = url => /^file:\/\//i.test(url || '') && !isStartPage(url);
+  const isLocalNonStartPage = url => isFileUrl(url) && !isStartPage(url);
 
   if (isLocalNonStartPage(initialAddress)) {
     applyLocalTitleFallback(titleElement);

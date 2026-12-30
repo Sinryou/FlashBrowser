@@ -2,6 +2,7 @@
 // on, and the fallback Content Security Policy.
 
 const { getHeaderValues, hasHeader } = require('./header-utils.js');
+const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
 
 const MAX_SWFS_PER_TAB = 50;
 // Below this threshold a known-size SWF is likely a tiny tracker or shim rather
@@ -30,7 +31,7 @@ function getContentLength(details) {
 // from being replaced by tiny tracker/shim SWFs.
 function recordSwf(details, headersReceived) {
   if (!details || typeof details.webContentsId !== 'number') return;
-  if (!/^(https?:|file:)/i.test(details.url || '')) return;
+  if (!isHttpUrl(details.url) && !isFileUrl(details.url)) return;
   const id = details.webContentsId;
   const url = details.url;
   const isMainFrame = details.resourceType === 'mainFrame';
@@ -142,7 +143,7 @@ function handleResponseHeaders(details, callback) {
   }
   const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
   const hasCsp = hasHeader(responseHeaders, 'content-security-policy');
-  if (isDocument && !hasCsp && !isSwfUrl(details.url) && /^https?:\/\//i.test(details.url || '')) {
+  if (isDocument && !hasCsp && !isSwfUrl(details.url) && isHttpUrl(details.url)) {
     const nextHeaders = { ...responseHeaders };
     nextHeaders['Content-Security-Policy'] = [FALLBACK_CSP];
     callback({ responseHeaders: nextHeaders });
