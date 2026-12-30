@@ -73,61 +73,32 @@ function unwrapCssLayers(css) {
   let index = 0;
   const length = css.length;
   while (index < length) {
+    const skipped = skipCssToken(css, index);
+    if (skipped !== index) {
+      output += css.slice(index, skipped);
+      index = skipped;
+      continue;
+    }
     const character = css[index];
-    if (character === '\\') {
-      output += css.slice(index, Math.min(index + 2, length));
-      index += 2;
-      continue;
-    }
-    if (character === '/' && css[index + 1] === '*') {
-      const end = css.indexOf('*/', index + 2);
-      const next = end === -1 ? length : end + 2;
-      output += css.slice(index, next);
-      index = next;
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      let next = index + 1;
-      while (next < length) {
-        if (css[next] === '\\') {
-          next += 2;
-          continue;
-        }
-        if (css[next] === character) {
-          next++;
-          break;
-        }
-        next++;
-      }
-      output += css.slice(index, next);
-      index = next;
-      continue;
-    }
     if (character === '@' &&
       css.slice(index, index + 6).toLowerCase() === '@layer' &&
       !/[a-z0-9_-]/i.test(css[index + 6] || '')) {
       let next = index + 6;
       let parentheses = 0;
-      let quote = null;
       while (next < length) {
+        const skippedHeader = skipCssToken(css, next);
+        if (skippedHeader !== next) {
+          next = skippedHeader;
+          continue;
+        }
         const current = css[next];
-        if (quote) {
-          if (current === '\\') {
-            next += 2;
-            continue;
-          }
-          if (current === quote) quote = null;
-          next++;
-          continue;
+        if (current === '(') {
+          parentheses++;
+        } else if (current === ')') {
+          if (parentheses > 0) parentheses--;
+        } else if (parentheses === 0 && (current === '{' || current === ';')) {
+          break;
         }
-        if (current === '"' || current === "'") {
-          quote = current;
-          next++;
-          continue;
-        }
-        if (current === '(') parentheses++;
-        else if (current === ')') parentheses--;
-        else if (parentheses === 0 && (current === '{' || current === ';')) break;
         next++;
       }
       if (next >= length) {
@@ -139,79 +110,17 @@ function unwrapCssLayers(css) {
         continue;
       }
       // Copy the contents of the block without its @layer wrapper.
-      let depth = 1;
-      let cursor = next + 1;
-      let blockQuote = null;
-      while (cursor < length && depth > 0) {
-        const current = css[cursor];
-        if (blockQuote) {
-          if (current === '\\') {
-            cursor += 2;
-            continue;
-          }
-          if (current === blockQuote) blockQuote = null;
-          cursor++;
-          continue;
-        }
-        if (current === '/' && css[cursor + 1] === '*') {
-          const end = css.indexOf('*/', cursor + 2);
-          cursor = end === -1 ? length : end + 2;
-          continue;
-        }
-        if (current === '"' || current === "'") {
-          blockQuote = current;
-          cursor++;
-          continue;
-        }
-        if (current === '\\') {
-          cursor += 2;
-          continue;
-        }
-        if (current === '{') depth++;
-        else if (current === '}') depth--;
-        cursor++;
-      }
-      const inner = css.slice(next + 1, depth === 0 ? cursor - 1 : cursor);
+      const close = findMatchingBrace(css, next);
+      const inner = css.slice(next + 1, close);
       output += unwrapCssLayers(inner);
-      index = cursor;
+      index = close < length ? close + 1 : close;
       continue;
     }
     if (character === '{') {
-      let depth = 1;
-      let cursor = index + 1;
-      let blockQuote = null;
-      while (cursor < length && depth > 0) {
-        const current = css[cursor];
-        if (blockQuote) {
-          if (current === '\\') {
-            cursor += 2;
-            continue;
-          }
-          if (current === blockQuote) blockQuote = null;
-          cursor++;
-          continue;
-        }
-        if (current === '/' && css[cursor + 1] === '*') {
-          const end = css.indexOf('*/', cursor + 2);
-          cursor = end === -1 ? length : end + 2;
-          continue;
-        }
-        if (current === '"' || current === "'") {
-          blockQuote = current;
-          cursor++;
-          continue;
-        }
-        if (current === '\\') {
-          cursor += 2;
-          continue;
-        }
-        if (current === '{') depth++;
-        else if (current === '}') depth--;
-        cursor++;
-      }
-      const inner = css.slice(index + 1, depth === 0 ? cursor - 1 : cursor);
-      output += '{' + unwrapCssLayers(inner) + (depth === 0 ? '}' : '');
-      index = cursor;
+      const close = findMatchingBrace(css, index);
+      const inner = css.slice(index + 1, close);
+      output += '{' + unwrapCssLayers(inner) + (close < length ? '}' : '');
+      index = close < length ? close + 1 : close;
       continue;
     }
     output += character;
@@ -239,23 +148,26 @@ function skipCssString(css, index) {
   return cursor;
 }
 
+// Advances past an escape, a comment, or a string. Returns index unchanged for
+// every other character so callers keep handling the surrounding CSS syntax.
+function skipCssToken(css, index) {
+  const character = css[index];
+  if (character === '\\') return Math.min(index + 2, css.length);
+  if (character === '/' && css[index + 1] === '*') return skipCssComment(css, index);
+  if (character === '"' || character === "'") return skipCssString(css, index);
+  return index;
+}
+
 function findMatchingBrace(css, openIndex) {
   let depth = 1;
   let cursor = openIndex + 1;
   while (cursor < css.length) {
+    const skipped = skipCssToken(css, cursor);
+    if (skipped !== cursor) {
+      cursor = skipped;
+      continue;
+    }
     const current = css[cursor];
-    if (current === '\\') {
-      cursor += 2;
-      continue;
-    }
-    if (current === '/' && css[cursor + 1] === '*') {
-      cursor = skipCssComment(css, cursor);
-      continue;
-    }
-    if (current === '"' || current === "'") {
-      cursor = skipCssString(css, cursor);
-      continue;
-    }
     if (current === '{') {
       depth++;
     } else if (current === '}') {
@@ -271,19 +183,12 @@ function findMatchingParen(text, openIndex) {
   let depth = 1;
   let cursor = openIndex + 1;
   while (cursor < text.length) {
+    const skipped = skipCssToken(text, cursor);
+    if (skipped !== cursor) {
+      cursor = skipped;
+      continue;
+    }
     const current = text[cursor];
-    if (current === '\\') {
-      cursor += 2;
-      continue;
-    }
-    if (current === '/' && text[cursor + 1] === '*') {
-      cursor = skipCssComment(text, cursor);
-      continue;
-    }
-    if (current === '"' || current === "'") {
-      cursor = skipCssString(text, cursor);
-      continue;
-    }
     if (current === '(') {
       depth++;
     } else if (current === ')') {
@@ -309,19 +214,12 @@ function transformCssContent(css, inDeclarationBlock, handlers) {
   let parenDepth = 0;
   let bracketDepth = 0;
   while (index < css.length) {
+    const skipped = skipCssToken(css, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
     const current = css[index];
-    if (current === '\\') {
-      index += 2;
-      continue;
-    }
-    if (current === '/' && css[index + 1] === '*') {
-      index = skipCssComment(css, index);
-      continue;
-    }
-    if (current === '"' || current === "'") {
-      index = skipCssString(css, index);
-      continue;
-    }
     if (current === '(') {
       parenDepth++;
       index++;
@@ -388,19 +286,12 @@ function transformDeclarationSegment(segment, transformValue) {
   let bracketDepth = 0;
   let index = 0;
   while (index < segment.length) {
+    const skipped = skipCssToken(segment, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
     const current = segment[index];
-    if (current === '\\') {
-      index += 2;
-      continue;
-    }
-    if (current === '/' && segment[index + 1] === '*') {
-      index = skipCssComment(segment, index);
-      continue;
-    }
-    if (current === '"' || current === "'") {
-      index = skipCssString(segment, index);
-      continue;
-    }
     if (current === '(') {
       parenDepth++;
     } else if (current === ')') {
@@ -436,19 +327,12 @@ function transformSelectorList(prelude, transform) {
   let parenDepth = 0;
   let bracketDepth = 0;
   while (index < prelude.length) {
+    const skipped = skipCssToken(prelude, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
     const current = prelude[index];
-    if (current === '\\') {
-      index += 2;
-      continue;
-    }
-    if (current === '/' && prelude[index + 1] === '*') {
-      index = skipCssComment(prelude, index);
-      continue;
-    }
-    if (current === '"' || current === "'") {
-      index = skipCssString(prelude, index);
-      continue;
-    }
     if (current === '(') {
       parenDepth++;
     } else if (current === ')') {
@@ -491,22 +375,10 @@ function unwrapUtilityWhereSelector(selector) {
     let changed = false;
     let index = 0;
     while (index < result.length) {
-      const current = result[index];
-      if (current === '\\') {
-        output += result.slice(index, Math.min(index + 2, result.length));
-        index += 2;
-        continue;
-      }
-      if (current === '/' && result[index + 1] === '*') {
-        const end = skipCssComment(result, index);
-        output += result.slice(index, end);
-        index = end;
-        continue;
-      }
-      if (current === '"' || current === "'") {
-        const end = skipCssString(result, index);
-        output += result.slice(index, end);
-        index = end;
+      const skipped = skipCssToken(result, index);
+      if (skipped !== index) {
+        output += result.slice(index, skipped);
+        index = skipped;
         continue;
       }
       if (result.startsWith(':where(', index)) {
@@ -740,25 +612,11 @@ function normalizeViewportUnitsValue(value) {
   let chunkStart = 0;
   let index = 0;
   while (index < value.length) {
-    const current = value[index];
-    if (current === '\\') {
+    const skipped = skipCssToken(value, index);
+    if (skipped !== index) {
       output += replaceViewportUnitsInChunk(value.slice(chunkStart, index)) +
-        value.slice(index, Math.min(index + 2, value.length));
-      index += 2;
-      chunkStart = index;
-      continue;
-    }
-    if (current === '/' && value[index + 1] === '*') {
-      const end = skipCssComment(value, index);
-      output += replaceViewportUnitsInChunk(value.slice(chunkStart, index)) + value.slice(index, end);
-      index = end;
-      chunkStart = index;
-      continue;
-    }
-    if (current === '"' || current === "'") {
-      const end = skipCssString(value, index);
-      output += replaceViewportUnitsInChunk(value.slice(chunkStart, index)) + value.slice(index, end);
-      index = end;
+        value.slice(index, skipped);
+      index = skipped;
       chunkStart = index;
       continue;
     }
