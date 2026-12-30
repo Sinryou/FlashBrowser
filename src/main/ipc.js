@@ -1,5 +1,5 @@
 const path = require('path');
-const { ipcMain, dialog } = require('electron');
+const { app, ipcMain, dialog } = require('electron');
 const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
 const { preferences, t } = require('./preferences.js');
 const {
@@ -115,6 +115,9 @@ function registerIpc() {
 
   onIpc('get-preferences', (event) => {
     event.returnValue = preferences.getSnapshot();
+  });
+  onIpc('get-app-info', (event) => {
+    event.returnValue = { version: app.getVersion() };
   });
   onIpc('set-language', (_event, language) => {
     preferences.setLanguage(language);

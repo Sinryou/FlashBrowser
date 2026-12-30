@@ -19,6 +19,7 @@ let themeInputs = [];
 let bookmarksBarToggle = null;
 let adblockToggle = null;
 let adblockStatus = null;
+let aboutVersion = null;
 // The last state the main process reported; null until the first report.
 let lastAdblockState = null;
 
@@ -32,6 +33,18 @@ function init() {
   bookmarksBarToggle = document.getElementById('bookmarks-bar-toggle');
   adblockToggle = document.getElementById('adblock-toggle');
   adblockStatus = document.getElementById('adblock-status');
+  aboutVersion = document.getElementById('about-version');
+
+  const appInfo = ipcRenderer.sendSync('get-app-info') || {};
+  aboutVersion.textContent = typeof appInfo.version === 'string' ? appInfo.version : '';
+  for (const link of document.querySelectorAll('.about-link')) {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      const url = link.href;
+      close();
+      getTabView().newTab(url);
+    });
+  }
 
   // ---- Showing and hiding the page ----
 

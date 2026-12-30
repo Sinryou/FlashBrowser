@@ -44,7 +44,11 @@ const MESSAGES = {
       searchEngineBaidu: 'Baidu',
       searchEngineBing: 'Bing',
       remove: 'Remove',
-      noFavorites: 'No favorites saved yet'
+      noFavorites: 'No favorites saved yet',
+      about: 'About',
+      version: 'Version',
+      license: 'License',
+      repository: 'Repository (Maintainer: Sinryou)'
     },
     toolbar: {
       favorite: 'Set as Favorite',
@@ -223,7 +227,11 @@ const MESSAGES = {
       searchEngineBaidu: '百度',
       searchEngineBing: '必应',
       remove: '移除',
-      noFavorites: '暂无收藏'
+      noFavorites: '暂无收藏',
+      about: '关于',
+      version: '版本',
+      license: '许可证',
+      repository: '仓库（维护者：Sinryou）'
     },
     toolbar: {
       favorite: '设为收藏',

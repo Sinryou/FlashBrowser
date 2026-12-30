@@ -61,6 +61,13 @@
             </svg>
             <span data-i18n="overlay.favorites">Favorites</span>
           </a>
+          <a class="settings-nav-item" href="#settings-about">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" />
+            </svg>
+            <span data-i18n="overlay.about">About</span>
+          </a>
         </nav>
         <main class="settings-content">
           <section class="settings-section" id="settings-general">
@@ -190,6 +197,38 @@
               </div>
               <div class="settings-divider"></div>
               <div id="favorites-list"></div>
+            </div>
+          </section>
+          <section class="settings-section" id="settings-about">
+            <h2 class="settings-section-title" data-i18n="overlay.about">About</h2>
+            <div class="settings-card">
+              <div class="settings-row about-app-row">
+                <img class="about-app-icon" src="assets/icon.png" alt="" width="48" height="48">
+                <div class="settings-row-info">
+                  <div class="about-app-name">Flash Browser</div>
+                  <div class="about-version">
+                    <span data-i18n="overlay.version">Version</span>
+                    <span id="about-version" class="about-version-number"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="settings-divider"></div>
+              <div class="settings-row">
+                <div class="settings-row-info">
+                  <div class="settings-row-title" data-i18n="overlay.license">License</div>
+                  <div class="settings-row-description">MIT License</div>
+                  <div class="settings-row-description">Copyright (c) 2021 DarkAlias, 2021-2026 radubirsan, 2026
+                    Sinryou</div>
+                </div>
+              </div>
+              <div class="settings-divider"></div>
+              <div class="settings-row">
+                <div class="settings-row-info">
+                  <div class="settings-row-title" data-i18n="overlay.repository">Repository (Maintainer: Sinryou)</div>
+                  <a class="about-link" id="about-repository-link"
+                    href="https://github.com/Sinryou/FlashBrowser">https://github.com/Sinryou/FlashBrowser</a>
+                </div>
+              </div>
             </div>
           </section>
         </main>

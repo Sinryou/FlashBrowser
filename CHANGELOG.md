@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An About section in the settings shows the app icon, browser version, the MIT License and copyright notice, and a repository row naming the current maintainer (Sinryou) with a link that opens the repository in a new tab.
+
 ## [1.0.3] - 2026-12-31
 
 ### Changed
