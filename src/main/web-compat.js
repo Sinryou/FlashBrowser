@@ -24,7 +24,9 @@ const path = require('path');
 const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
 
 const CDP_PROTOCOL_VERSION = '1.3';
-const utf8Validator = new TextDecoder('utf-8', { fatal: true });
+// ignoreBOM keeps a leading byte order mark in the decoded text, matching
+// Buffer#toString; fatal rejects malformed UTF-8 instead of replacing it.
+const utf8Validator = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 // Increment this when the rewriting changes so that responses cached by an
 // older version of the browser are fetched again and rewritten.
 const CACHE_VERSION = '3';
@@ -784,11 +786,10 @@ function decodeResponseBody(result) {
   if (!result || !result.base64Encoded) return body;
   const buffer = Buffer.from(body, 'base64');
   try {
-    utf8Validator.decode(buffer);
+    return utf8Validator.decode(buffer);
   } catch (error) {
     return null;
   }
-  return buffer.toString('utf8');
 }
 
 function encodeBody(text) {
