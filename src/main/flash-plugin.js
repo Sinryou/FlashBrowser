@@ -60,8 +60,24 @@ function getCachedOrReadFlashVersion(pluginPath) {
   return version;
 }
 
+// Flash Player's unsandboxed PPAPI module starts by running
+// `%COMSPEC% /c echo NOT SANDBOXED`. When the app is started from Explorer,
+// the plugin process has no console, so Windows opens a visible console window
+// for that short-lived cmd.exe and it flashes on screen. Pointing COMSPEC at a
+// file that exists but is not a runnable program makes that spawn fail before
+// any process is created. The CRT retries with cmd.exe only when COMSPEC is
+// missing or cannot be found (ENOENT/EACCES), not when it exists but cannot be
+// executed (ENOEXEC), so a DLL in System32 is used here.
+function suppressFlashConsoleEcho() {
+  if (process.platform !== 'win32') return;
+  const systemRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
+  process.env.COMSPEC = path.join(systemRoot, 'System32', 'kernel32.dll');
+}
+
 // Registers the Flash plugin with Chromium. Has to run before the app is ready.
 function configureFlashPlugin() {
+  // The plugin process inherits this environment when it is started.
+  suppressFlashConsoleEcho();
   const pluginName = getPluginName();
   // SECURITY NOTE: Load PPAPI Flash plugin with error handling
   if (pluginName) {

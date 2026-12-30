@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Starting the packaged Windows build from Explorer no longer flashes a console window when a Flash page loads for the first time. Flash Player's unsandboxed plugin runs `%COMSPEC% /c echo NOT SANDBOXED`; `COMSPEC` is now pointed at an existing non-executable file so that spawn fails without falling back to `cmd.exe`.
+
 ## [1.0.2] - 2026-12-29
 
 ### Added
