@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-31
+
+### Changed
+
+- Internal cleanup: the browser UI shares its active-webview lookup and tab/local-title helpers, the main process shares case-insensitive response-header and URL scheme helpers, and the web compatibility layer uses one CSS token-skipping helper across its scanners.
+
 ### Fixed
 
 - Starting the packaged Windows build from Explorer no longer flashes a console window when a Flash page loads for the first time. Flash Player's unsandboxed plugin runs `%COMSPEC% /c echo NOT SANDBOXED`; `COMSPEC` is now pointed at an existing non-executable file so that spawn fails without falling back to `cmd.exe`.
+- The web compatibility layer now decodes intercepted UTF-8 response bodies once instead of decoding them twice, preserving a leading byte order mark in the returned text.
+- CSS `@layer` preludes that contain comments or escaped characters are now handled correctly when unwrapping cascade layers.
 
 ## [1.0.2] - 2026-12-29
 
