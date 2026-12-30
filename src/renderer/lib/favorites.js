@@ -2,7 +2,7 @@
 // inline autocomplete of favorites as the user types in the address bar.
 const { ipcRenderer } = require('electron');
 const { state, t, isStartPage, normalizeAllowedAddress } = require('./state.js');
-const { getAddressBar, getAddressBarWrapper } = require('./navigation.js');
+const { getAddressBar, getAddressBarWrapper, getActiveWebview } = require('./navigation.js');
 const { ICONS } = require('./icons.js');
 const { showToast } = require('./toast.js');
 
@@ -47,7 +47,7 @@ function getCurrentFavoriteUrl() {
     const normalized = normalizeAllowedAddress(value);
     return normalized && !isStartPage(normalized) ? normalized : null;
   };
-  const webview = document.querySelector('#nav-body-views .nav-views-view.active');
+  const webview = getActiveWebview();
   let url = '';
   if (webview) {
     try {

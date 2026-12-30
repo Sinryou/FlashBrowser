@@ -41,6 +41,18 @@ function getAddressBarWrapper() {
 
 const getActiveWebview = () => document.querySelector('#nav-body-views .nav-views-view.active');
 
+function getTabBySession(sessionId) {
+  return sessionId
+    ? document.querySelector('#nav-body-tabs .nav-tabs-tab[data-session="' + sessionId + '"]')
+    : null;
+}
+
+function applyLocalTitleFallback(titleElement, label = t('tabs.localFile')) {
+  titleElement.textContent = label;
+  titleElement.title = label;
+  titleElement.dataset.localFallback = '1';
+}
+
 function guardWebviewBeforeReady(webview, initialAddress) {
   let isReady = false;
   webview.addEventListener('dom-ready', () => {
@@ -74,29 +86,21 @@ function guardWebviewBeforeReady(webview, initialAddress) {
 
 function attachTabTitleHandlers(webview, initialAddress) {
   const sessionId = webview.dataset ? webview.dataset.session : '';
-  const tab = sessionId
-    ? document.querySelector('#nav-body-tabs .nav-tabs-tab[data-session="' + sessionId + '"]')
-    : null;
+  const tab = getTabBySession(sessionId);
   const titleElement = tab ? tab.querySelector('.nav-tabs-title') : null;
   if (!titleElement) return;
 
   const isLocalNonStartPage = url => /^file:\/\//i.test(url || '') && !isStartPage(url);
 
   if (isLocalNonStartPage(initialAddress)) {
-    const label = t('tabs.localFile');
-    titleElement.textContent = label;
-    titleElement.title = label;
-    titleElement.dataset.localFallback = '1';
+    applyLocalTitleFallback(titleElement);
   }
 
   webview.addEventListener('did-navigate', event => {
     const nextUrl = event && typeof event.url === 'string' ? event.url : '';
     if (!nextUrl) return;
     if (isLocalNonStartPage(nextUrl)) {
-      const label = t('tabs.localFile');
-      titleElement.textContent = label;
-      titleElement.title = label;
-      titleElement.dataset.localFallback = '1';
+      applyLocalTitleFallback(titleElement);
     } else {
       delete titleElement.dataset.localFallback;
     }
@@ -122,19 +126,14 @@ function attachTabTitleHandlers(webview, initialAddress) {
       currentUrl = webview.src || '';
     }
     if (isLocalNonStartPage(currentUrl)) {
-      const label = t('tabs.localFile');
-      titleElement.textContent = label;
-      titleElement.title = label;
-      titleElement.dataset.localFallback = '1';
+      applyLocalTitleFallback(titleElement);
     }
   });
 }
 
 function attachTabFaviconHandlers(webview) {
   const sessionId = webview.dataset ? webview.dataset.session : '';
-  const tab = sessionId
-    ? document.querySelector('#nav-body-tabs .nav-tabs-tab[data-session="' + sessionId + '"]')
-    : null;
+  const tab = getTabBySession(sessionId);
   const faviconSlot = tab ? tab.querySelector('.nav-tabs-favicon') : null;
   if (!tab || !faviconSlot) return;
 
@@ -558,8 +557,7 @@ function refreshTooltips() {
   }
   const localLabel = t('tabs.localFile');
   document.querySelectorAll('#nav-body-tabs .nav-tabs-title[data-local-fallback="1"]').forEach(element => {
-    element.textContent = localLabel;
-    element.title = localLabel;
+    applyLocalTitleFallback(element, localLabel);
   });
 }
 
