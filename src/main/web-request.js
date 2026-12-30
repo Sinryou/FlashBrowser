@@ -1,6 +1,8 @@
 // Request handling of the browser session: the records that "Save SWF" is based
 // on, and the fallback Content Security Policy.
 
+const { getHeaderValues, hasHeader } = require('./header-utils.js');
+
 const MAX_SWFS_PER_TAB = 50;
 // Below this threshold a known-size SWF is likely a tiny tracker or shim rather
 // than the main game when another SWF on the page arrived without content-length.
@@ -16,11 +18,9 @@ function isSwfUrl(url) {
 }
 
 function getContentLength(details) {
-  const headers = details.responseHeaders || {};
-  const name = Object.keys(headers).find(key => key.toLowerCase() === 'content-length');
-  if (!name) return -1;
-  const value = Array.isArray(headers[name]) ? headers[name][0] : headers[name];
-  const length = parseInt(value, 10);
+  const values = getHeaderValues(details.responseHeaders || {}, 'content-length');
+  if (values.length === 0) return -1;
+  const length = parseInt(values[0], 10);
   return Number.isFinite(length) ? length : -1;
 }
 
@@ -136,19 +136,12 @@ const FALLBACK_CSP = [
 
 function handleResponseHeaders(details, callback) {
   const responseHeaders = details.responseHeaders || {};
-  const headerNames = Object.keys(responseHeaders);
-  let contentType = '';
-  for (const name of headerNames) {
-    if (name.toLowerCase() === 'content-type') {
-      contentType = (responseHeaders[name] || []).join(';').toLowerCase();
-      break;
-    }
-  }
+  const contentType = getHeaderValues(responseHeaders, 'content-type').join(';').toLowerCase();
   if (isSwfUrl(details.url) || contentType.includes('application/x-shockwave-flash') || contentType.includes('application/futuresplash')) {
     recordSwf(details, true);
   }
   const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
-  const hasCsp = headerNames.some(name => name.toLowerCase() === 'content-security-policy');
+  const hasCsp = hasHeader(responseHeaders, 'content-security-policy');
   if (isDocument && !hasCsp && !isSwfUrl(details.url) && /^https?:\/\//i.test(details.url || '')) {
     const nextHeaders = { ...responseHeaders };
     nextHeaders['Content-Security-Policy'] = [FALLBACK_CSP];

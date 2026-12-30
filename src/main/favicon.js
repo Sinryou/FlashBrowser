@@ -5,6 +5,7 @@
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { net, nativeImage } = require('electron');
+const { getHeaderValue } = require('./header-utils.js');
 
 const MAX_CANDIDATES = 8;
 const MAX_FAVICON_BYTES = 512 * 1024;
@@ -41,15 +42,6 @@ const inflightFetches = new Map();
 function normalizeContentType(value) {
   if (typeof value !== 'string') return '';
   return value.split(';')[0].trim().toLowerCase();
-}
-
-function getHeaderValue(headers, name) {
-  if (!headers || typeof headers !== 'object') return '';
-  const lower = name.toLowerCase();
-  const key = Object.keys(headers).find(entry => entry.toLowerCase() === lower);
-  if (!key) return '';
-  const raw = headers[key];
-  return Array.isArray(raw) ? String(raw[0] || '') : String(raw || '');
 }
 
 function getCachedFavicon(key) {
