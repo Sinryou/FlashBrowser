@@ -1,4 +1,4 @@
-const { app, dialog } = require('electron');
+const { app } = require('electron');
 const { spawn } = require('child_process');
 const { t } = require('./preferences.js');
 const {
@@ -9,6 +9,7 @@ const {
   sendToWindow
 } = require('./browser-window.js');
 const { cancelAllDownloadsForExit } = require('./downloads.js');
+const { confirmDialog } = require('./confirm-dialog.js');
 
 // Keyboard shortcuts of the browser window and of every page in it (the same
 // function is attached to each webContents). Shortcuts that act on the page are
@@ -109,22 +110,15 @@ async function clearCacheAndRestart() {
   isClearingCache = true;
   try {
     // Restarting closes every tab, so the action is confirmed first.
-    let confirmed = false;
-    try {
-      const { response } = await dialog.showMessageBox(window, {
-        type: 'question',
-        buttons: [t('dialog.cancel'), t('dialog.clearCacheConfirm')],
-        defaultId: 1,
-        cancelId: 0,
-        noLink: true,
-        message: t('dialog.clearCacheTitle'),
-        detail: t('dialog.clearCacheDetail')
-      });
-      confirmed = response === 1;
-    } catch (error) {
-      console.error('Failed to ask for confirmation:', error);
-      return;
-    }
+    const confirmed = await confirmDialog(window, {
+      type: 'question',
+      buttons: [t('dialog.cancel'), t('dialog.clearCacheConfirm')],
+      defaultId: 1,
+      cancelId: 0,
+      noLink: true,
+      message: t('dialog.clearCacheTitle'),
+      detail: t('dialog.clearCacheDetail')
+    });
     if (!confirmed) {
       return;
     }

@@ -14,6 +14,7 @@ const { fetchFaviconDataUrl } = require('./favicon.js');
 const { clearCacheAndRestart } = require('./shortcuts.js');
 const { applyLocaleChrome } = require('./menu.js');
 const { downloadUrl, cancelDownload, cancelAllDownloads } = require('./downloads.js');
+const { confirmDialog } = require('./confirm-dialog.js');
 
 const DYNAMIC_SCRIPT_EXTENSION = /^\.(?:php\d*|asp|aspx|jsp|jspx|cgi|pl|py|rb|do|action|ashx|asmx|cfm|fcgi)$/i;
 
@@ -65,22 +66,15 @@ async function clearFavorites() {
   }
   isClearingFavorites = true;
   try {
-    let confirmed = false;
-    try {
-      const { response } = await dialog.showMessageBox(window, {
-        type: 'warning',
-        buttons: [t('dialog.cancel'), t('overlay.clearFavoritesAction')],
-        defaultId: 0,
-        cancelId: 0,
-        noLink: true,
-        message: t('dialog.clearFavoritesTitle'),
-        detail: t('dialog.clearFavoritesDetail', { count: favorites.length })
-      });
-      confirmed = response === 1;
-    } catch (error) {
-      console.error('Failed to ask for confirmation:', error);
-      return;
-    }
+    const confirmed = await confirmDialog(window, {
+      type: 'warning',
+      buttons: [t('dialog.cancel'), t('overlay.clearFavoritesAction')],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      message: t('dialog.clearFavoritesTitle'),
+      detail: t('dialog.clearFavoritesDetail', { count: favorites.length })
+    });
     if (confirmed) {
       preferences.removeAllFavorites();
     }

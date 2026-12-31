@@ -123,6 +123,7 @@ src/
 │   │   └── static-blocks.js     类静态初始化块降级
 │   ├── adblock.js               广告拦截引擎的加载与开关
 │   ├── menu.js                  应用菜单与页面右键菜单
+│   ├── confirm-dialog.js        需要用户确认的操作对话框（取消即放弃），供 ipc.js 与 shortcuts.js 使用
 │   ├── shortcuts.js             键盘快捷键
 │   ├── flash-plugin.js          Flash 插件的路径与运行参数
 │   ├── flashversion.js          从插件文件读取版本号
