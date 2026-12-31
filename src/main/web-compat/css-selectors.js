@@ -131,6 +131,19 @@ function skipCssAttribute(selector, index) {
   return selector.length;
 }
 
+// Whitespace, a combinator, or a comma of a selector list: what ends a
+// compound selector.
+function isCombinator(character) {
+  return /\s/.test(character) || character === '>' || character === '+' ||
+    character === '~' || character === ',';
+}
+
+// What a simple selector of a compound selector starts with.
+function isSimpleSelectorStart(character) {
+  return character === '.' || character === '#' || character === '[' ||
+    character === ':' || character === '*';
+}
+
 function skipCssIdentifier(text, index) {
   while (index < text.length) {
     const character = text[index];
@@ -138,12 +151,7 @@ function skipCssIdentifier(text, index) {
       index = Math.min(index + 2, text.length);
       continue;
     }
-    if (character === '.' || character === '#' || character === '[' ||
-      character === ':' || character === '*' || character === '>' ||
-      character === '+' || character === '~' || character === ',' ||
-      /\s/.test(character)) {
-      break;
-    }
+    if (isCombinator(character) || isSimpleSelectorStart(character)) break;
     index++;
   }
   return index;
@@ -159,8 +167,7 @@ function splitCompoundSelector(selector) {
   while (index < input.length) {
     const start = index;
     const character = input[index];
-    if (/\s/.test(character) || character === '>' || character === '+' ||
-      character === '~' || character === ',') {
+    if (isCombinator(character)) {
       return null;
     }
     if (character === '.') {
@@ -185,22 +192,9 @@ function splitCompoundSelector(selector) {
     } else if (character === '*') {
       index++;
     } else {
-      const typeStart = index;
-      while (index < input.length) {
-        const current = input[index];
-        if (current === '\\') {
-          index = Math.min(index + 2, input.length);
-          continue;
-        }
-        if (current === '.' || current === '#' || current === '[' ||
-          current === ':' || current === '*' || current === '>' ||
-          current === '+' || current === '~' || current === ',' ||
-          /\s/.test(current)) {
-          break;
-        }
-        index++;
-      }
-      if (index === typeStart) return null;
+      // A type selector; unlike the others it ends at the next simple selector.
+      index = skipCssIdentifier(input, index);
+      if (index === start) return null;
     }
     parts.push(input.slice(start, index));
   }
@@ -227,8 +221,7 @@ function findSelectorBoundary(selector) {
       index = close === -1 ? selector.length : close + 1;
       continue;
     }
-    if (/\s/.test(character) || character === '>' || character === '+' ||
-      character === '~' || character === ',') {
+    if (isCombinator(character)) {
       boundary = index + 1;
     }
     index++;
@@ -251,7 +244,7 @@ function splitSelectorBeforePseudo(before) {
 }
 
 function splitSelectorAfterPseudo(after) {
-  if (!after || /^[\s>+~,]/.test(after)) {
+  if (!after || isCombinator(after[0])) {
     return { attached: '', rest: after || '' };
   }
   let index = 0;
@@ -271,8 +264,7 @@ function splitSelectorAfterPseudo(after) {
       index = close === -1 ? after.length : close + 1;
       continue;
     }
-    if (/\s/.test(character) || character === '>' || character === '+' ||
-      character === '~' || character === ',') {
+    if (isCombinator(character)) {
       break;
     }
     index++;

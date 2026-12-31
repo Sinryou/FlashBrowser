@@ -158,11 +158,49 @@ function ensureAttached(state) {
   return updateFetchPatterns(state);
 }
 
+// The origin of an address, or '' when it has none.
+function getOrigin(url) {
+  try {
+    return new URL(url).origin;
+  } catch (error) {
+    return '';
+  }
+}
+
+// The body of the paused response as text, or null when the response has to
+// be left alone: its charset is not UTF-8, its body is not valid UTF-8, or
+// declaresOtherCharset, which HTML and CSS bodies pass, finds that the text
+// names another charset although the headers send none. Throws when the body
+// cannot be fetched.
+async function readResponseBody(state, params, declaresOtherCharset) {
+  const headerCharset = getResponseCharset(params.responseHeaders);
+  if (!isUtf8Charset(headerCharset)) return null;
+  const result = await state.webContents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
+  const text = decodeResponseBody(result);
+  if (text === null) return null;
+  if (!headerCharset && declaresOtherCharset && declaresOtherCharset(text)) return null;
+  return text;
+}
+
+// Lets the rewritten response through, or the original one when the
+// rewriting changed nothing.
+async function respondWithText(state, params, original, rewritten) {
+  if (rewritten === original) {
+    await continueRequest(state, params.requestId);
+  } else {
+    await fulfillRequest(state, params, encodeBody(rewritten));
+  }
+}
+
 async function handleFetchRequest(state, params) {
   const contents = state.webContents;
   const resourceType = params.resourceType;
   const status = params.responseStatusCode;
   const url = params.request && params.request.url ? params.request.url : '';
+  // What finds the import map a script is rewritten with: the origin of its
+  // address and the frame its response belongs to.
+  const origin = getOrigin(url);
+  const frameId = typeof params.frameId === 'string' ? params.frameId : '';
   try {
     // Redirects, empty responses, partial content and cached responses keep
     // their original handling. The browser serves cached transformed bodies
@@ -182,109 +220,61 @@ async function handleFetchRequest(state, params) {
         await continueRequest(state, params.requestId);
         return;
       }
-      const headerCharset = getResponseCharset(params.responseHeaders);
-      if (!isUtf8Charset(headerCharset)) {
+      const html = await readResponseBody(state, params, htmlDeclaresNonUtf8Charset);
+      if (html === null) {
         await continueRequest(state, params.requestId);
         return;
       }
-      const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
-      const html = decodeResponseBody(result);
-      if (html === null || (!headerCharset && htmlDeclaresNonUtf8Charset(html))) {
-        await continueRequest(state, params.requestId);
-        return;
-      }
-      if (isHttpUrl(url)) {
-        let origin = '';
-        try {
-          origin = new URL(url).origin;
-        } catch (error) {
-          origin = '';
-        }
-        const frameId = typeof params.frameId === 'string' ? params.frameId : '';
-        if (origin) {
-          const mapping = parseImportMap(html, url);
-          if (mapping) {
-            const scriptOrigins = new Set(mapping.origins);
-            scriptOrigins.add(origin);
-            state.importMaps.set(frameId, {
-              mapping: mapping,
-              scriptOrigins: scriptOrigins
-            });
-            let changed = false;
-            for (const scriptOrigin of scriptOrigins) {
-              if (!scriptOrigin || scriptOrigin === 'null' ||
-                state.scriptOrigins.has(scriptOrigin)) {
-                continue;
-              }
-              state.scriptOrigins.add(scriptOrigin);
-              changed = true;
+      if (isHttpUrl(url) && origin) {
+        const mapping = parseImportMap(html, url);
+        if (mapping) {
+          const scriptOrigins = new Set(mapping.origins);
+          scriptOrigins.add(origin);
+          state.importMaps.set(frameId, {
+            mapping: mapping,
+            scriptOrigins: scriptOrigins
+          });
+          let changed = false;
+          for (const scriptOrigin of scriptOrigins) {
+            if (!scriptOrigin || scriptOrigin === 'null' ||
+              state.scriptOrigins.has(scriptOrigin)) {
+              continue;
             }
-            if (changed) await updateFetchPatterns(state);
-          } else {
-            state.importMaps.delete(frameId);
+            state.scriptOrigins.add(scriptOrigin);
+            changed = true;
           }
+          if (changed) await updateFetchPatterns(state);
+        } else {
+          state.importMaps.delete(frameId);
         }
       }
-      const nextHtml = transformHtmlInlineStyles(html);
-      if (nextHtml === html) {
-        await continueRequest(state, params.requestId);
-      } else {
-        await fulfillRequest(state, params, encodeBody(nextHtml));
-      }
+      await respondWithText(state, params, html, transformHtmlInlineStyles(html));
       return;
     }
 
     if (resourceType === 'Stylesheet') {
-      const headerCharset = getResponseCharset(params.responseHeaders);
-      if (!isUtf8Charset(headerCharset)) {
+      const css = await readResponseBody(state, params, cssDeclaresNonUtf8Charset);
+      if (css === null) {
         await continueRequest(state, params.requestId);
         return;
       }
-      const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
-      const css = decodeResponseBody(result);
-      if (css === null || (!headerCharset && cssDeclaresNonUtf8Charset(css))) {
-        await continueRequest(state, params.requestId);
-        return;
-      }
-      const next = transformStylesheet(css);
-      if (next === css) {
-        await continueRequest(state, params.requestId);
-      } else {
-        await fulfillRequest(state, params, encodeBody(next));
-      }
+      await respondWithText(state, params, css, transformStylesheet(css));
       return;
     }
 
     if (resourceType === 'Script') {
-      let origin = '';
-      try {
-        origin = new URL(url).origin;
-      } catch (error) {
-        origin = '';
-      }
-      const frameId = typeof params.frameId === 'string' ? params.frameId : '';
       const frameMap = origin ? state.importMaps.get(frameId) : null;
       if (!frameMap || !frameMap.scriptOrigins.has(origin)) {
         await continueRequest(state, params.requestId);
         return;
       }
-      if (!isUtf8Charset(getResponseCharset(params.responseHeaders))) {
-        await continueRequest(state, params.requestId);
-        return;
-      }
-      const result = await contents.debugger.sendCommand('Fetch.getResponseBody', { requestId: params.requestId });
-      const source = decodeResponseBody(result);
+      const source = await readResponseBody(state, params);
       if (source === null) {
         await continueRequest(state, params.requestId);
         return;
       }
-      const rewritten = rewriteImportSpecifiers(source, frameMap.mapping);
-      const next = transformStaticBlocks(rewritten);
-      if (next === source) {
-        await continueRequest(state, params.requestId);
-      } else {
-        await fulfillRequest(state, params, encodeBody(next));
-      }
+      const rewritten = transformStaticBlocks(rewriteImportSpecifiers(source, frameMap.mapping));
+      await respondWithText(state, params, source, rewritten);
       return;
     }
 
