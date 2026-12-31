@@ -111,7 +111,16 @@ src/
 │   ├── favicon.js               通过 guest 会话代理拉取、校验并转换标签页 Favicon
 │   ├── downloads.js             所有下载的统一管理：进度列表、保存位置、取消，以及退出前的清理
 │   ├── web-request.js           请求处理：记录页面里的 SWF（供“保存 SWF”）与回退 CSP
-│   ├── web-compat.js            现代网页兼容：解开 CSS @layer、降级现代 CSS/颜色/选择器/媒体查询、支持 Import Map 与类静态块并处理缓存刷新
+│   ├── web-compat/              现代网页兼容：index.js 是入口并处理缓存刷新，其余模块各管一块
+│   │   ├── interceptor.js       通过 DevTools 协议拦截并改写文档、样式表和脚本的响应
+│   │   ├── stylesheet.js        样式表改写流程与 HTML 内联样式
+│   │   ├── css-tokens.js        CSS 扫描基元：跳过注释/字符串/转义、匹配括号、按块遍历
+│   │   ├── css-layers.js        解开 CSS @layer
+│   │   ├── css-selectors.js     降级 :is()/:where()/:not() 与 Tailwind 的选择器
+│   │   ├── css-values.js        颜色函数、视口单位与 translate 的回退
+│   │   ├── css-queries.js       媒体查询范围语法与 @container
+│   │   ├── import-maps.js       Import Map 解析与裸说明符改写
+│   │   └── static-blocks.js     类静态初始化块降级
 │   ├── adblock.js               广告拦截引擎的加载与开关
 │   ├── menu.js                  应用菜单与页面右键菜单
 │   ├── shortcuts.js             键盘快捷键

@@ -21,7 +21,7 @@ const {
   trackSwfRequests,
   forgetTab
 } = require('./web-request.js');
-const { attachWebCompat, prepareWebCompatCache } = require('./web-compat.js');
+const { attachWebCompat, prepareWebCompatCache } = require('./web-compat/index.js');
 const adblock = require('./adblock.js');
 const { handleBeforeInput } = require('./shortcuts.js');
 const { registerIpc } = require('./ipc.js');
