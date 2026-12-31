@@ -146,3 +146,65 @@
     });
   }
 })();
+
+// GitHub's client-side router and Turbo navigation update the URL and replace
+// the page through scripted navigation. In Chromium 87 that stalls after the
+// URL changes because GitHub queries CSS4 selector lists such as
+// `:not([a], [b])` and `:modal` through the DOM APIs. For anonymous browsing,
+// let ordinary left-clicks on same-origin GitHub links perform a normal
+// full-document navigation instead, which the compatibility layer already
+// handles like a directly opened URL.
+(function () {
+  const host = window.location.hostname;
+  if (window.top !== window || (host !== 'github.com' && host !== 'www.github.com')) {
+    return;
+  }
+
+  function findAnchor(event) {
+    const target = event.target;
+    if (target && typeof target.closest === 'function') {
+      const anchor = target.closest('a[href]');
+      if (anchor) return anchor;
+    }
+    if (typeof event.composedPath === 'function') {
+      for (const node of event.composedPath()) {
+        if (node && node.nodeType === 1 && typeof node.tagName === 'string' &&
+          node.tagName.toLowerCase() === 'a' && node.hasAttribute('href')) {
+          return node;
+        }
+      }
+    }
+    return null;
+  }
+
+  window.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const anchor = findAnchor(event);
+    if (!anchor) return;
+    if (anchor.hasAttribute('download')) return;
+    if (anchor.target && anchor.target.toLowerCase() !== '_self') return;
+    const rawHref = anchor.getAttribute('href');
+    if (!rawHref || rawHref.trim() === '' || rawHref.startsWith('#')) return;
+    let url;
+    try {
+      url = new URL(anchor.href, window.location.href);
+    } catch (error) {
+      return;
+    }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.origin !== window.location.origin) {
+      return;
+    }
+    // Same-document hash links keep their native behavior.
+    if (url.hash && url.pathname === window.location.pathname &&
+      url.search === window.location.search) {
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    window.location.assign(url.href);
+  }, true);
+})();
