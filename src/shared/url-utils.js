@@ -45,9 +45,8 @@
     ? process.platform === 'win32'
     : /^Win/.test(navigator.platform);
 
-  // Validates and serializes a well-formed http(s) or file URL that can actually
-  // be opened; a matching protocol prefix alone is not enough ("http://" or
-  // "https://exa mple.com" must be rejected just like resolveAddress does).
+  // Whether the value carries the prefix of an http(s) URL. The address itself
+  // is not checked here; normalizeAllowedAddress() does that.
   function isHttpUrl(value) {
     return typeof value === 'string' && /^https?:\/\//i.test(value);
   }
@@ -56,6 +55,9 @@
     return typeof value === 'string' && /^file:\/\//i.test(value);
   }
 
+  // Validates and serializes a well-formed http(s) or file URL that can actually
+  // be opened; a matching protocol prefix alone is not enough ("http://" or
+  // "https://exa mple.com" must be rejected just like resolveAddress does).
   function normalizeAllowedAddress(value) {
     if (typeof value !== 'string') return null;
     const text = value.trim();

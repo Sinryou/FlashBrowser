@@ -111,6 +111,7 @@ src/
 │   ├── favicon.js               通过 guest 会话代理拉取、校验并转换标签页 Favicon
 │   ├── downloads.js             所有下载的统一管理：进度列表、保存位置、取消，以及退出前的清理
 │   ├── web-request.js           请求处理：记录页面里的 SWF（供“保存 SWF”）与回退 CSP
+│   ├── header-utils.js          不区分大小写地读取 Electron 的响应头，供 web-request.js 与 favicon.js 使用
 │   ├── web-compat/              现代网页兼容：index.js 是入口并处理缓存刷新，其余模块各管一块
 │   │   ├── interceptor.js       通过 DevTools 协议拦截并改写文档、样式表和脚本的响应
 │   │   ├── stylesheet.js        样式表改写流程与 HTML 内联样式

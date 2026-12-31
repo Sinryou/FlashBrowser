@@ -123,7 +123,8 @@ function createMainWindow(initialOpenUrls = []) {
     autoHideMenuBar: true,
     backgroundColor: preferences.getThemeBackgroundColor(),
     webPreferences: {
-      // electron-navigation needs Node.js and the remote module in the page.
+      // electron-navigation and the window controls (window-controls.js) need
+      // Node.js and the remote module in the page.
       // Run the UI in a dedicated partition so guest preloads, adblockers,
       // and webRequest hooks stay scoped to the guest session.
       partition: UI_PARTITION,
