@@ -10,8 +10,11 @@
 //   forms, approximate @container queries and the translate utility property)
 //   get old-browser fallbacks.
 // - Import maps are read from the document and simple bare specifiers in
-//   module scripts are resolved to their mapped URLs, because Chromium 87
-//   does not support import maps.
+//   module scripts are resolved to their mapped URLs (including scripts on
+//   cross-origin asset hosts), because Chromium 87 does not support import
+//   maps.
+// - Class static initialization blocks (`static {}`) are lowered to static
+//   field initializers, because Chromium 87 predates static blocks.
 //
 // The rewriting is done at the network layer through the DevTools protocol,
 // on the guest page's own webContents. Documents and stylesheets are always
@@ -20,6 +23,7 @@
 
 const { app } = require('electron');
 const { TextDecoder } = require('util');
+const acorn = require('acorn');
 const fs = require('fs');
 const path = require('path');
 const { isHttpUrl, isFileUrl } = require('../shared/url-utils.js');
@@ -30,7 +34,7 @@ const CDP_PROTOCOL_VERSION = '1.3';
 const utf8Validator = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 // Increment this when the rewriting changes so that responses cached by an
 // older version of the browser are fetched again and rewritten.
-const CACHE_VERSION = '4';
+const CACHE_VERSION = '5';
 
 const DOCUMENT_PATTERN = { urlPattern: '*', resourceType: 'Document', requestStage: 'Response' };
 const STYLESHEET_PATTERN = { urlPattern: '*', resourceType: 'Stylesheet', requestStage: 'Response' };
@@ -1306,6 +1310,12 @@ function parseImportMap(html, documentUrl) {
   }
   const exact = [];
   const prefix = [];
+  const origins = new Set();
+  try {
+    origins.add(new URL(documentUrl).origin);
+  } catch (error) {
+    // The caller only parses maps for HTTP(S) documents; leave origins empty otherwise.
+  }
   for (const key of Object.keys(parsed.imports)) {
     const target = parsed.imports[key];
     if (typeof target !== 'string') continue;
@@ -1314,6 +1324,12 @@ function parseImportMap(html, documentUrl) {
       resolved = new URL(target, documentUrl).href;
     } catch (error) {
       continue;
+    }
+    try {
+      const targetOrigin = new URL(resolved).origin;
+      if (targetOrigin && targetOrigin !== 'null') origins.add(targetOrigin);
+    } catch (error) {
+      // Keep the mapping even if its origin could not be parsed.
     }
     if (key.endsWith('/')) {
       if (!resolved.endsWith('/')) resolved += '/';
@@ -1325,7 +1341,7 @@ function parseImportMap(html, documentUrl) {
   exact.sort((a, b) => b.key.length - a.key.length);
   prefix.sort((a, b) => b.key.length - a.key.length);
   if (exact.length === 0 && prefix.length === 0) return null;
-  return { exact: exact, prefix: prefix };
+  return { exact: exact, prefix: prefix, origins: origins };
 }
 
 function rewriteImportSpecifiers(source, mapping) {
@@ -1344,6 +1360,71 @@ function rewriteImportSpecifiers(source, mapping) {
         return match;
       }
     });
+  }
+  return result;
+}
+
+// ---- Class static blocks ----
+
+// Chromium 87 predates class static initialization blocks. A static field
+// initializer runs at the same point in class definition order and already
+// binds `this` to the class and permits `super` and private names, so the
+// block body can run in an arrow IIFE assigned to a uniquely named field.
+function transformStaticBlocks(source) {
+  if (!/\bstatic\s*\{/.test(source)) return source;
+  let ast;
+  try {
+    ast = acorn.parse(source, {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      allowHashBang: true
+    });
+  } catch (moduleError) {
+    try {
+      ast = acorn.parse(source, {
+        ecmaVersion: 2022,
+        sourceType: 'script',
+        allowHashBang: true,
+        allowReturnOutsideFunction: true
+      });
+    } catch (scriptError) {
+      return source;
+    }
+  }
+  const blocks = [];
+  const stack = [ast];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (node.type === 'StaticBlock') {
+      blocks.push(node);
+      continue;
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'type' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const child of value) {
+          if (child && typeof child.type === 'string') stack.push(child);
+        }
+      } else if (value && typeof value.type === 'string') {
+        stack.push(value);
+      }
+    }
+  }
+  if (blocks.length === 0) return source;
+  blocks.sort((a, b) => b.start - a.start);
+  let baseName = '__fbStaticBlock';
+  while (source.indexOf(baseName) !== -1) baseName += '_';
+  let result = source;
+  let counter = 0;
+  for (const block of blocks) {
+    const open = source.indexOf('{', block.start);
+    if (open === -1 || open >= block.end) continue;
+    const body = source.slice(open + 1, block.end - 1);
+    const replacement = 'static ' + baseName + counter + ' = (() => {' + body + '})();';
+    result = result.slice(0, block.start) + replacement + result.slice(block.end);
+    counter++;
   }
   return result;
 }
@@ -1543,11 +1624,22 @@ async function handleFetchRequest(state, params) {
         if (origin) {
           const mapping = parseImportMap(html, url);
           if (mapping) {
-            state.importMaps.set(frameId, { origin: origin, mapping: mapping });
-            if (!state.scriptOrigins.has(origin)) {
-              state.scriptOrigins.add(origin);
-              await updateFetchPatterns(state);
+            const scriptOrigins = new Set(mapping.origins);
+            scriptOrigins.add(origin);
+            state.importMaps.set(frameId, {
+              mapping: mapping,
+              scriptOrigins: scriptOrigins
+            });
+            let changed = false;
+            for (const scriptOrigin of scriptOrigins) {
+              if (!scriptOrigin || scriptOrigin === 'null' ||
+                state.scriptOrigins.has(scriptOrigin)) {
+                continue;
+              }
+              state.scriptOrigins.add(scriptOrigin);
+              changed = true;
             }
+            if (changed) await updateFetchPatterns(state);
           } else {
             state.importMaps.delete(frameId);
           }
@@ -1592,7 +1684,7 @@ async function handleFetchRequest(state, params) {
       }
       const frameId = typeof params.frameId === 'string' ? params.frameId : '';
       const frameMap = origin ? state.importMaps.get(frameId) : null;
-      if (!frameMap || frameMap.origin !== origin) {
+      if (!frameMap || !frameMap.scriptOrigins.has(origin)) {
         await continueRequest(state, params.requestId);
         return;
       }
@@ -1606,7 +1698,8 @@ async function handleFetchRequest(state, params) {
         await continueRequest(state, params.requestId);
         return;
       }
-      const next = rewriteImportSpecifiers(source, frameMap.mapping);
+      const rewritten = rewriteImportSpecifiers(source, frameMap.mapping);
+      const next = transformStaticBlocks(rewritten);
       if (next === source) {
         await continueRequest(state, params.requestId);
       } else {

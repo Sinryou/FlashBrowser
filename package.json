@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@cliqz/adblocker-electron": "1.27.3",
+    "acorn": "^8.19.2",
     "cross-fetch": "^4.1.0",
     "electron-context-menu": "^3.6.1",
     "electron-find": "^1.0.7",

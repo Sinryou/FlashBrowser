@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web compatibility layer now converts modern media-query range syntax (such as `width>=768px` and `width<=calc(48rem - .02px)`), `resolution>=...`, lowers general `:is()`/`:where()` selectors and compound/list `:not()` selectors to forms Chromium 87 accepts, and approximates common `@container` rules with viewport media queries. GitHub repository pages such as `https://github.com/Sinryou/FlashBrowser` keep their desktop and mobile layout; the one-time page cache refresh runs again for stylesheets cached before this change.
+- Anonymous loading of GitHub repository data now works as well: Import Map rewriting also applies to cross-origin asset scripts (GitHub serves its modules from `github.githubassets.com`), and class static initialization blocks (`static {}`) are lowered to static field initializers so Chromium 87 can execute modules such as `core`, `codespaces`, `repositories` and `react-core`. File commit summaries, relative times and sidebar data (Releases, Packages, Contributors) load instead of remaining skeleton placeholders. Login and account actions are not added; the cache version is bumped so previously cached scripts are fetched again.
 
 ## [1.0.3] - 2026-12-31
 
