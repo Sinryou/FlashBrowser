@@ -128,6 +128,7 @@ src/
 │   ├── flashversion.js          从插件文件读取版本号
 │   ├── desktop-integration.js   Linux AppImage 首次运行的桌面快捷方式与图标安装
 │   ├── user-agent.js            网页看到的浏览器标识：Chrome 87 的缩减格式 User-Agent
+│   ├── atomic-file.js           先写临时文件再改名的原子写入，供 store.js、adblock.js、desktop-integration.js 使用
 │   └── store.js                 用户数据目录里 JSON 文件的读写
 ├── preload/               注入到每个网页的兼容脚本：flash-compat.js（Flash 兼容）与 web-compat.js（现代 JS API 补丁）
 ├── renderer/              浏览器界面

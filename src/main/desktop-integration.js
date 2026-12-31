@@ -3,6 +3,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { writeFileAtomic, copyFileAtomic } = require('./atomic-file.js');
 
 // These match the desktop entry and icon names electron-builder puts inside
 // the AppImage, so desktop environments associate the shortcut with the app.
@@ -172,47 +173,6 @@ function readDesktopEntryState(desktopPath) {
   }
 }
 
-let temporaryFileCounter = 0;
-
-function temporarySiblingPath(filePath) {
-  temporaryFileCounter++;
-  return `${filePath}.${process.pid}.${Date.now()}.${temporaryFileCounter}.tmp`;
-}
-
-function writeFileAtomically(filePath, content) {
-  const tempPath = temporarySiblingPath(filePath);
-  try {
-    fs.writeFileSync(tempPath, content, {
-      encoding: 'utf8',
-      mode: 0o644,
-      flag: 'wx'
-    });
-    fs.renameSync(tempPath, filePath);
-  } catch (error) {
-    try {
-      fs.unlinkSync(tempPath);
-    } catch (cleanupError) {
-      // Nothing left to clean up.
-    }
-    throw error;
-  }
-}
-
-function copyFileAtomically(sourcePath, targetPath) {
-  const tempPath = temporarySiblingPath(targetPath);
-  try {
-    fs.copyFileSync(sourcePath, tempPath, fs.constants.COPYFILE_EXCL);
-    fs.renameSync(tempPath, targetPath);
-  } catch (error) {
-    try {
-      fs.unlinkSync(tempPath);
-    } catch (cleanupError) {
-      // Nothing left to clean up.
-    }
-    throw error;
-  }
-}
-
 // Creates the desktop entry and icon when missing. An existing desktop entry is
 // only updated when it carries both ownership markers written by this app; any
 // other file at the same path is left completely untouched. Updating a managed
@@ -271,7 +231,7 @@ function installLinuxDesktopIntegration({ homeDir, appImagePath, iconSourcePath,
     const content = buildDesktopEntry({ appName, appImagePath, version });
     if (content !== desktopState.content) {
       try {
-        writeFileAtomically(desktopPath, content);
+        writeFileAtomic(desktopPath, content, { encoding: 'utf8', mode: 0o644, flag: 'wx' });
         result.desktopUpdated = true;
       } catch (error) {
         console.warn(`Failed to update desktop entry (${desktopPath}):`, error);
@@ -282,7 +242,7 @@ function installLinuxDesktopIntegration({ homeDir, appImagePath, iconSourcePath,
       if (iconSourcePath) {
         try {
           fs.mkdirSync(iconsDir, { recursive: true });
-          copyFileAtomically(iconSourcePath, iconPath);
+          copyFileAtomic(iconSourcePath, iconPath);
           result.iconUpdated = true;
         } catch (error) {
           console.warn(`Failed to update desktop icon (${iconPath}):`, error);

@@ -1,6 +1,7 @@
 const { app } = require('electron');
-const path = require('path');
 const fs = require('fs');
+const path = require('path');
+const { writeFileAtomic, writeFileAtomicAsync } = require('./atomic-file.js');
 
 class Store {
   constructor(opts = {}) {
@@ -76,33 +77,19 @@ class Store {
       return;
     }
     this._pendingDeferred = false;
+    // The snapshot and its version are taken together, before the first await.
     const version = this._version;
-    const tmpPath = `${this.path}.${process.pid}.async.tmp`;
+    const json = JSON.stringify(this.data);
     this._asyncWriteInFlight = true;
     try {
-      const json = JSON.stringify(this.data);
       await fs.promises.mkdir(path.dirname(this.path), { recursive: true });
-      await fs.promises.writeFile(tmpPath, json);
-      if (this._version !== version) {
-        // A newer synchronous or deferred mutation won the race; drop this
-        // stale snapshot instead of overwriting the newer data.
-        try {
-          await fs.promises.unlink(tmpPath);
-        } catch (cleanupError) {
-          // Nothing to clean up.
-        }
-        return;
-      }
-      // Rename synchronously: no await separates the version check from the
-      // rename, so a newer write cannot be overtaken by this snapshot.
-      fs.renameSync(tmpPath, this.path);
+      // The snapshot is only renamed into place when no newer synchronous or
+      // deferred mutation happened while its temporary file was written; the
+      // helper checks that right before the rename, with no await in between,
+      // so a newer write cannot be overtaken by this snapshot.
+      await writeFileAtomicAsync(this.path, json, () => this._version === version);
     } catch (error) {
       console.error(`Failed to save store file (${this.path}):`, error);
-      try {
-        await fs.promises.unlink(tmpPath);
-      } catch (cleanupError) {
-        // Nothing to clean up.
-      }
     } finally {
       this._asyncWriteInFlight = false;
       if (this._pendingDeferred) {
@@ -112,18 +99,11 @@ class Store {
   }
 
   _persist() {
-    const tmpPath = `${this.path}.${process.pid}.sync.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.path), { recursive: true });
-      fs.writeFileSync(tmpPath, JSON.stringify(this.data));
-      fs.renameSync(tmpPath, this.path);
+      writeFileAtomic(this.path, JSON.stringify(this.data));
     } catch (error) {
       console.error(`Failed to save store file (${this.path}):`, error);
-      try {
-        fs.unlinkSync(tmpPath);
-      } catch (cleanupError) {
-        // Nothing to clean up.
-      }
     }
   }
 }

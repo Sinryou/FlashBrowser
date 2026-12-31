@@ -4,6 +4,7 @@ const { app, ipcMain } = require('electron');
 const { preferences } = require('./preferences.js');
 const { getMainWindow, getGuestSession, sendToWindow } = require('./browser-window.js');
 const { installResponseHeadersHandler } = require('./web-request.js');
+const { writeFileAtomicAsync } = require('./atomic-file.js');
 
 const CACHE_FILE = 'adblock-engine.bin';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -136,19 +137,11 @@ async function fetchAdblockerFromNetwork(signal) {
 // write cannot leave a corrupt cache behind.
 async function saveCache(blocker) {
   const cachePath = getCachePath();
-  const tmpPath = `${cachePath}.${process.pid}.tmp`;
   try {
-    const serialized = Buffer.from(blocker.serialize());
     await fs.promises.mkdir(path.dirname(cachePath), { recursive: true });
-    await fs.promises.writeFile(tmpPath, serialized);
-    await fs.promises.rename(tmpPath, cachePath);
+    await writeFileAtomicAsync(cachePath, Buffer.from(blocker.serialize()));
   } catch (error) {
     console.error('Failed to save ad blocker cache:', error);
-    try {
-      await fs.promises.unlink(tmpPath);
-    } catch (cleanupError) {
-      // Nothing to clean up.
-    }
   }
 }
 
