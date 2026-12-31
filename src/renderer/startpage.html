@@ -178,23 +178,15 @@
       id,
       name: TEXT.engines[id] || id
     }));
-    const STORAGE_KEY = 'searchEngine';
-
-    let engine = ENGINES[0];
+    // The browser passes the engine of the settings in the URL (see
+    // getStartPageUrl() of the browser UI). The fragment comes first because
+    // the buttons below put their choice there.
     const hashParams = new URLSearchParams(location.hash.slice(1));
     const queryParams = new URLSearchParams(location.search);
     const engineFromUrl = hashParams.get('engine') || queryParams.get('engine');
     // Addresses that start with "~" are taken from this folder.
     const HOME_DIR = queryParams.get('home') || '';
-    if (engineFromUrl) {
-      engine = ENGINES.find(e => e.id === engineFromUrl) || engine;
-    } else {
-      try {
-        engine = ENGINES.find(e => e.id === localStorage.getItem(STORAGE_KEY)) || engine;
-      } catch (error) {
-        // storage not available: keep the default
-      }
-    }
+    let engine = ENGINES.find(e => e.id === engineFromUrl) || ENGINES[0];
 
     function showSelection() {
       for (const other of ENGINES) other.button.setAttribute('aria-pressed', String(other === engine));
@@ -206,11 +198,6 @@
       e.button.textContent = e.name;
       e.button.onclick = () => {
         engine = e;
-        try {
-          localStorage.setItem(STORAGE_KEY, e.id);
-        } catch (error) {
-          // not remembered, works for this page only
-        }
         try {
           // Use the URL fragment so it works on file:// opaque origins and lets
           // the host sync the choice back to preferences via did-navigate-in-page.

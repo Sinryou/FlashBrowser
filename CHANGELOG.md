@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Anonymous loading of GitHub repository data now works as well: Import Map rewriting also applies to cross-origin asset scripts (GitHub serves its modules from `github.githubassets.com`), and class static initialization blocks (`static {}`) are lowered to static field initializers so Chromium 87 can execute modules such as `core`, `codespaces`, `repositories` and `react-core`. File commit summaries, relative times and sidebar data (Releases, Packages, Contributors) load instead of remaining skeleton placeholders. Login and account actions are not added; the cache version is bumped so previously cached scripts are fetched again.
 - Clicking same-origin links on GitHub now performs a normal full-document navigation instead of GitHub's client-side/Turbo navigation, which stalled in Chromium 87 after changing the URL because GitHub's router uses CSS4 selector lists such as `:not([a], [b])` and `:modal` through DOM APIs. In-page Releases and release tag links now load like directly opened URLs; modifier/middle clicks, new-tab targets, downloads, external links and same-document hash links keep their native behavior.
 
+### Removed
+
+- Dead code in the start page: the search engine was still read from and written to `localStorage`, although the browser always passes the engine of the settings in the URL of the start page and takes the choice back through the URL fragment, so that code never ran.
+
 ## [1.0.3] - 2026-12-31
 
 ### Changed
