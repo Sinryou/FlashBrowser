@@ -6,8 +6,9 @@
 // - CSS cascade layers (`@layer`) are unwrapped, because Chromium 87 drops
 //   every rule inside an unknown at-rule, and common modern CSS features
 //   (oklch() colors, color-mix() opacity utilities, dark variants, logical
-//   viewport units and the translate utility property) get old-browser
-//   fallbacks.
+//   viewport units, media-query range syntax, :is()/:where()/:not() selector
+//   forms, approximate @container queries and the translate utility property)
+//   get old-browser fallbacks.
 // - Import maps are read from the document and simple bare specifiers in
 //   module scripts are resolved to their mapped URLs, because Chromium 87
 //   does not support import maps.
@@ -29,7 +30,7 @@ const CDP_PROTOCOL_VERSION = '1.3';
 const utf8Validator = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 // Increment this when the rewriting changes so that responses cached by an
 // older version of the browser are fetched again and rewritten.
-const CACHE_VERSION = '3';
+const CACHE_VERSION = '4';
 
 const DOCUMENT_PATTERN = { urlPattern: '*', resourceType: 'Document', requestStage: 'Response' };
 const STYLESHEET_PATTERN = { urlPattern: '*', resourceType: 'Stylesheet', requestStage: 'Response' };
@@ -310,59 +311,6 @@ function transformDeclarationSegment(segment, transformValue) {
   return segment;
 }
 
-function transformSelectorItem(item, transform) {
-  if (!item.trim()) return item;
-  const leading = /^\s*/.exec(item)[0];
-  const trailing = /\s*$/.exec(item)[0];
-  const core = item.slice(leading.length, item.length - trailing.length);
-  if (!core) return item;
-  const transformed = transform(core);
-  return transformed === core ? item : leading + transformed + trailing;
-}
-
-function transformSelectorList(prelude, transform) {
-  if (!transformedPreludeNeeded(prelude)) return prelude;
-  let output = '';
-  let changed = false;
-  let segmentStart = 0;
-  let index = 0;
-  let parenDepth = 0;
-  let bracketDepth = 0;
-  while (index < prelude.length) {
-    const skipped = skipCssToken(prelude, index);
-    if (skipped !== index) {
-      index = skipped;
-      continue;
-    }
-    const current = prelude[index];
-    if (current === '(') {
-      parenDepth++;
-    } else if (current === ')') {
-      if (parenDepth > 0) parenDepth--;
-    } else if (current === '[') {
-      bracketDepth++;
-    } else if (current === ']') {
-      if (bracketDepth > 0) bracketDepth--;
-    } else if (current === ',' && parenDepth === 0 && bracketDepth === 0) {
-      const item = prelude.slice(segmentStart, index);
-      const transformed = transformSelectorItem(item, transform);
-      if (transformed !== item) changed = true;
-      output += transformed + ',';
-      segmentStart = index + 1;
-    }
-    index++;
-  }
-  const tail = prelude.slice(segmentStart);
-  const transformedTail = transformSelectorItem(tail, transform);
-  if (transformedTail !== tail) changed = true;
-  output += transformedTail;
-  return changed ? output : prelude;
-}
-
-function transformedPreludeNeeded(prelude) {
-  return prelude.indexOf(':where(') !== -1 || /:is\(\s*\.dark\b/.test(prelude);
-}
-
 const UTILITY_IN_SELECTOR_PATTERN = /\.(?:(?:[A-Za-z0-9_-]+)\\:)*-?(?:space-[xy]|divide)(?:-|\\)/;
 const UTILITY_AT_SELECTOR_START_PATTERN = /^\.(?:(?:[A-Za-z0-9_-]+)\\:)*-?(?:space-[xy]|divide)(?:-|\\)/;
 
@@ -442,12 +390,404 @@ function expandDarkVariantSelector(selector) {
   return selector;
 }
 
-function transformVariantSelectors(css) {
+// Splits a selector list on top-level commas, keeping each item as written.
+function splitSelectorList(text) {
+  const items = [];
+  let start = 0;
+  let index = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  while (index < text.length) {
+    const skipped = skipCssToken(text, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
+    const current = text[index];
+    if (current === '(') {
+      parenDepth++;
+    } else if (current === ')') {
+      if (parenDepth > 0) parenDepth--;
+    } else if (current === '[') {
+      bracketDepth++;
+    } else if (current === ']') {
+      if (bracketDepth > 0) bracketDepth--;
+    } else if (current === ',' && parenDepth === 0 && bracketDepth === 0) {
+      items.push(text.slice(start, index));
+      start = index + 1;
+    }
+    index++;
+  }
+  items.push(text.slice(start));
+  return items;
+}
+
+function skipCssAttribute(selector, index) {
+  let cursor = index + 1;
+  while (cursor < selector.length) {
+    const skipped = skipCssToken(selector, cursor);
+    if (skipped !== cursor) {
+      cursor = skipped;
+      continue;
+    }
+    if (selector[cursor] === ']') return cursor + 1;
+    cursor++;
+  }
+  return selector.length;
+}
+
+function skipCssIdentifier(text, index) {
+  while (index < text.length) {
+    const character = text[index];
+    if (character === '\\') {
+      index = Math.min(index + 2, text.length);
+      continue;
+    }
+    if (character === '.' || character === '#' || character === '[' ||
+      character === ':' || character === '*' || character === '>' ||
+      character === '+' || character === '~' || character === ',' ||
+      /\s/.test(character)) {
+      break;
+    }
+    index++;
+  }
+  return index;
+}
+
+// Splits one compound selector into its simple selectors. Returns null for
+// selectors that contain combinators or that cannot be parsed safely.
+function splitCompoundSelector(selector) {
+  const input = selector.trim();
+  if (!input) return null;
+  const parts = [];
+  let index = 0;
+  while (index < input.length) {
+    const start = index;
+    const character = input[index];
+    if (/\s/.test(character) || character === '>' || character === '+' ||
+      character === '~' || character === ',') {
+      return null;
+    }
+    if (character === '.') {
+      index = skipCssIdentifier(input, index + 1);
+      if (index === start + 1) return null;
+    } else if (character === '#') {
+      index = skipCssIdentifier(input, index + 1);
+      if (index === start + 1) return null;
+    } else if (character === '[') {
+      index = skipCssAttribute(input, index);
+      if (index === start + 1) return null;
+    } else if (character === ':') {
+      index++;
+      if (input[index] === ':') index++;
+      index = skipCssIdentifier(input, index);
+      if (input[index] === '(') {
+        const close = findMatchingParen(input, index);
+        if (close === -1) return null;
+        index = close + 1;
+      }
+      if (index <= start + 1) return null;
+    } else if (character === '*') {
+      index++;
+    } else {
+      const typeStart = index;
+      while (index < input.length) {
+        const current = input[index];
+        if (current === '\\') {
+          index = Math.min(index + 2, input.length);
+          continue;
+        }
+        if (current === '.' || current === '#' || current === '[' ||
+          current === ':' || current === '*' || current === '>' ||
+          current === '+' || current === '~' || current === ',' ||
+          /\s/.test(current)) {
+          break;
+        }
+        index++;
+      }
+      if (index === typeStart) return null;
+    }
+    parts.push(input.slice(start, index));
+  }
+  return parts.length > 0 ? parts : null;
+}
+
+// Returns the position just after the last top-level combinator or whitespace.
+function findSelectorBoundary(selector) {
+  let boundary = 0;
+  let index = 0;
+  while (index < selector.length) {
+    const skipped = skipCssToken(selector, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
+    const character = selector[index];
+    if (character === '[') {
+      index = skipCssAttribute(selector, index);
+      continue;
+    }
+    if (character === '(') {
+      const close = findMatchingParen(selector, index);
+      index = close === -1 ? selector.length : close + 1;
+      continue;
+    }
+    if (/\s/.test(character) || character === '>' || character === '+' ||
+      character === '~' || character === ',') {
+      boundary = index + 1;
+    }
+    index++;
+  }
+  return boundary;
+}
+
+function splitSelectorHeadAndSubject(selector) {
+  const trimmed = selector.trim();
+  const boundary = findSelectorBoundary(trimmed);
+  if (boundary === 0) return { head: '', subject: trimmed };
+  if (boundary >= trimmed.length) return { head: trimmed, subject: '' };
+  return { head: trimmed.slice(0, boundary), subject: trimmed.slice(boundary) };
+}
+
+function splitSelectorBeforePseudo(before) {
+  if (!before) return { head: '', attached: '' };
+  const boundary = findSelectorBoundary(before);
+  return { head: before.slice(0, boundary), attached: before.slice(boundary) };
+}
+
+function splitSelectorAfterPseudo(after) {
+  if (!after || /^[\s>+~,]/.test(after)) {
+    return { attached: '', rest: after || '' };
+  }
+  let index = 0;
+  while (index < after.length) {
+    const skipped = skipCssToken(after, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
+    const character = after[index];
+    if (character === '[') {
+      index = skipCssAttribute(after, index);
+      continue;
+    }
+    if (character === '(') {
+      const close = findMatchingParen(after, index);
+      index = close === -1 ? after.length : close + 1;
+      continue;
+    }
+    if (/\s/.test(character) || character === '>' || character === '+' ||
+      character === '~' || character === ',') {
+      break;
+    }
+    index++;
+  }
+  return { attached: after.slice(0, index), rest: after.slice(index) };
+}
+
+function mergeCompoundSelectors(...compounds) {
+  const parts = [];
+  for (const compound of compounds) {
+    if (!compound) continue;
+    const parsed = splitCompoundSelector(compound);
+    if (!parsed) return compounds.filter(Boolean).join('');
+    parts.push(...parsed);
+  }
+  const typeParts = [];
+  const otherParts = [];
+  const pseudoElements = [];
+  for (const part of parts) {
+    if (part.startsWith('::')) {
+      pseudoElements.push(part);
+    } else if (part[0] !== '.' && part[0] !== '#' && part[0] !== '[' && part[0] !== ':') {
+      typeParts.push(part);
+    } else {
+      otherParts.push(part);
+    }
+  }
+  const namedTypes = typeParts.filter(part => part !== '*');
+  const mergedTypes = namedTypes.length > 0 ? namedTypes : (typeParts.length > 0 ? ['*'] : []);
+  return mergedTypes.join('') + otherParts.join('') + pseudoElements.join('');
+}
+
+function replaceIsWhereOccurrence(before, alternative, after) {
+  const alt = alternative.trim();
+  const altSplit = splitSelectorHeadAndSubject(alt);
+  const beforeSplit = splitSelectorBeforePseudo(before);
+  if (altSplit.head && altSplit.subject && beforeSplit.attached) {
+    const afterSplit = splitSelectorAfterPseudo(after);
+    const merged = mergeCompoundSelectors(
+      beforeSplit.attached,
+      altSplit.subject,
+      afterSplit.attached
+    );
+    return beforeSplit.head + altSplit.head + merged + afterSplit.rest;
+  }
+  return before + alt + after;
+}
+
+function notSelectorNeedsLowering(inner) {
+  if (/:(?:is|where)\(/i.test(inner)) return true;
+  const conditions = splitSelectorList(inner);
+  if (conditions.length > 1) return true;
+  const parts = splitCompoundSelector(inner.trim());
+  return !!(parts && parts.length > 1);
+}
+
+function findModernSelectorPseudo(selector, fromIndex) {
+  let index = fromIndex;
+  while (index < selector.length) {
+    const skipped = skipCssToken(selector, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
+    const character = selector[index];
+    if (character === '[') {
+      index = skipCssAttribute(selector, index);
+      continue;
+    }
+    if (character === ':') {
+      let nameStart = index + 1;
+      if (selector[nameStart] === ':') nameStart++;
+      const match = /^[A-Za-z-]+/.exec(selector.slice(nameStart));
+      if (match) {
+        const name = match[0].toLowerCase();
+        const open = nameStart + match[0].length;
+        if ((name === 'is' || name === 'where' || name === 'not') &&
+          selector[open] === '(') {
+          const close = findMatchingParen(selector, open);
+          if (close !== -1) {
+            if (name === 'not' &&
+              !notSelectorNeedsLowering(selector.slice(open + 1, close))) {
+              index = close + 1;
+              continue;
+            }
+            return { type: name, start: index, open: open, close: close };
+          }
+        }
+      }
+    }
+    index++;
+  }
+  return null;
+}
+
+const MAX_SELECTOR_EXPANSION = 256;
+
+function notConditionOptions(condition) {
+  const trimmed = condition.trim();
+  const split = splitSelectorHeadAndSubject(trimmed);
+  if (!trimmed || (split.head && split.subject)) {
+    return [':not(' + trimmed + ')'];
+  }
+  const parts = splitCompoundSelector(trimmed);
+  if (!parts || parts.length === 0) return [':not(' + trimmed + ')'];
+  if (parts.length === 1) return [':not(' + parts[0] + ')'];
+  return parts.map(part => ':not(' + part + ')');
+}
+
+function expandNotSelector(selector, pseudo, depth) {
+  const inner = selector.slice(pseudo.open + 1, pseudo.close);
+  const conditions = splitSelectorList(inner).map(item => item.trim()).filter(Boolean);
+  if (conditions.length === 0) return [selector];
+  const expandedConditions = [];
+  for (const condition of conditions) {
+    const expanded = expandSelectorInternal(condition, depth + 1);
+    if (!expanded) return null;
+    for (const item of expanded) {
+      expandedConditions.push(item.trim());
+    }
+  }
+  let combos = [''];
+  for (const condition of expandedConditions) {
+    const options = notConditionOptions(condition);
+    const next = [];
+    for (const base of combos) {
+      for (const option of options) {
+        if (next.length >= MAX_SELECTOR_EXPANSION) return null;
+        next.push(base + option);
+      }
+    }
+    combos = next;
+  }
+  const before = selector.slice(0, pseudo.start);
+  const after = selector.slice(pseudo.close + 1);
+  const results = [];
+  for (const suffix of combos) {
+    const expanded = expandSelectorInternal(before + suffix + after, depth + 1);
+    if (!expanded) return null;
+    for (const item of expanded) {
+      if (results.length >= MAX_SELECTOR_EXPANSION) return null;
+      results.push(item);
+    }
+  }
+  return results;
+}
+
+function expandIsWhereSelector(selector, pseudo, depth) {
+  const inner = selector.slice(pseudo.open + 1, pseudo.close);
+  const alternatives = splitSelectorList(inner).map(item => item.trim()).filter(Boolean);
+  if (alternatives.length === 0) return [selector];
+  const before = selector.slice(0, pseudo.start);
+  const after = selector.slice(pseudo.close + 1);
+  const results = [];
+  for (const alternative of alternatives) {
+    const replaced = replaceIsWhereOccurrence(before, alternative, after);
+    const expanded = expandSelectorInternal(replaced, depth + 1);
+    if (!expanded) return null;
+    for (const item of expanded) {
+      if (results.length >= MAX_SELECTOR_EXPANSION) return null;
+      results.push(item);
+    }
+  }
+  return results;
+}
+
+function expandSelectorInternal(selector, depth) {
+  if (depth > 24) return null;
+  const pseudo = findModernSelectorPseudo(selector, 0);
+  if (!pseudo) return [selector];
+  if (pseudo.type === 'not') {
+    return expandNotSelector(selector, pseudo, depth);
+  }
+  return expandIsWhereSelector(selector, pseudo, depth);
+}
+
+function expandSelectorForLegacy(selector) {
+  return expandSelectorInternal(selector, 0);
+}
+
+function transformModernSelectors(css) {
   return transformCssContent(css, false, {
-    selector: prelude => transformSelectorList(prelude, selector => {
-      const unwrapped = unwrapUtilityWhereSelector(selector);
-      return expandDarkVariantSelector(unwrapped);
-    })
+    selector: prelude => {
+      if (!/:(?:is|where|not)\(/i.test(prelude)) return prelude;
+      const output = [];
+      for (const item of splitSelectorList(prelude)) {
+        const leading = /^\s*/.exec(item)[0];
+        const trailing = /\s*$/.exec(item)[0];
+        const core = item.slice(leading.length, item.length - trailing.length);
+        if (!core) {
+          output.push(item);
+          continue;
+        }
+        const unwrapped = unwrapUtilityWhereSelector(core);
+        const specialized = expandDarkVariantSelector(unwrapped);
+        for (const pieceItem of splitSelectorList(specialized)) {
+          const piece = pieceItem.trim();
+          if (!piece) continue;
+          const expanded = expandSelectorForLegacy(piece);
+          if (expanded === null) {
+            output.push(leading + piece + trailing);
+          } else {
+            for (const selector of expanded) {
+              output.push(leading + selector + trailing);
+            }
+          }
+        }
+      }
+      return output.join(',');
+    }
   });
 }
 
@@ -628,11 +968,294 @@ function normalizeViewportUnitsValue(value) {
   return output;
 }
 
-function normalizeViewportUnits(css) {
+// ---- Modern media and container queries ----
+
+const CSS_LENGTH_TO_PX = {
+  px: 1,
+  rem: 16,
+  em: 16,
+  pt: 96 / 72,
+  pc: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6
+};
+
+const MEDIA_RANGE_FEATURES = {
+  width: { property: 'width', kind: 'length' },
+  height: { property: 'height', kind: 'length' },
+  'inline-size': { property: 'width', kind: 'length' },
+  'block-size': { property: 'height', kind: 'length' },
+  'device-width': { property: 'device-width', kind: 'length' },
+  'device-height': { property: 'device-height', kind: 'length' },
+  'aspect-ratio': { property: 'aspect-ratio', kind: 'ratio' },
+  'device-aspect-ratio': { property: 'device-aspect-ratio', kind: 'ratio' },
+  resolution: { property: 'resolution', kind: 'resolution' },
+  color: { property: 'color', kind: 'number' },
+  'color-index': { property: 'color-index', kind: 'number' },
+  monochrome: { property: 'monochrome', kind: 'number' }
+};
+
+function formatCssNumber(value) {
+  const rounded = Math.round(value * 10000) / 10000;
+  return String(rounded === 0 ? 0 : rounded);
+}
+
+function formatPx(value) {
+  return formatCssNumber(value) + 'px';
+}
+
+// Evaluates simple calc()/length values so media queries do not keep rem
+// inside calc(), which Chromium 87's media query parser rejects.
+function evaluateMediaLength(value) {
+  const input = String(value).trim();
+  if (!input) return null;
+  let index = 0;
+
+  function skipWhitespace() {
+    while (index < input.length && /\s/.test(input[index])) index++;
+  }
+
+  function parseFactor() {
+    skipWhitespace();
+    let sign = 1;
+    if (input[index] === '+') {
+      index++;
+    } else if (input[index] === '-') {
+      sign = -1;
+      index++;
+    }
+    skipWhitespace();
+    let result;
+    if (input.slice(index, index + 4).toLowerCase() === 'calc' && input[index + 4] === '(') {
+      index += 5;
+      result = parseSum();
+      skipWhitespace();
+      if (result === null || input[index] !== ')') return null;
+      index++;
+    } else if (input[index] === '(') {
+      index++;
+      result = parseSum();
+      skipWhitespace();
+      if (result === null || input[index] !== ')') return null;
+      index++;
+    } else {
+      const match = /^(\d+\.?\d*|\.\d+)([a-z%]*)/i.exec(input.slice(index));
+      if (!match) return null;
+      index += match[0].length;
+      const number = parseFloat(match[1]);
+      const unit = (match[2] || '').toLowerCase();
+      if (!unit) {
+        if (number !== 0) return null;
+        result = 0;
+      } else if (Object.prototype.hasOwnProperty.call(CSS_LENGTH_TO_PX, unit)) {
+        result = number * CSS_LENGTH_TO_PX[unit];
+      } else {
+        return null;
+      }
+    }
+    return sign * result;
+  }
+
+  function parseSum() {
+    let value = parseFactor();
+    if (value === null) return null;
+    while (true) {
+      skipWhitespace();
+      const operator = input[index];
+      if (operator !== '+' && operator !== '-') break;
+      index++;
+      const right = parseFactor();
+      if (right === null) return null;
+      value = operator === '+' ? value + right : value - right;
+    }
+    return value;
+  }
+
+  const result = parseSum();
+  skipWhitespace();
+  if (result === null || index !== input.length) return null;
+  return result;
+}
+
+function normalizeResolutionValue(value, delta) {
+  const match = /^([+-]?(?:\d+\.?\d*|\.\d+))([a-z]*)$/i.exec(value.trim());
+  if (!match) return null;
+  const number = parseFloat(match[1]);
+  const unit = (match[2] || '').toLowerCase();
+  let dpi;
+  if (unit === 'dpi') {
+    dpi = number;
+  } else if (unit === 'dpcm') {
+    dpi = number * 2.54;
+  } else if (unit === 'dppx' || unit === 'x') {
+    dpi = number * 96;
+  } else {
+    return null;
+  }
+  return formatCssNumber(dpi + delta) + 'dpi';
+}
+
+function convertRangeFeature(inner) {
+  let index = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let opIndex = -1;
+  let operator = '';
+  while (index < inner.length) {
+    const skipped = skipCssToken(inner, index);
+    if (skipped !== index) {
+      index = skipped;
+      continue;
+    }
+    const current = inner[index];
+    if (current === '(') {
+      parenDepth++;
+    } else if (current === ')') {
+      if (parenDepth > 0) parenDepth--;
+    } else if (current === '[') {
+      bracketDepth++;
+    } else if (current === ']') {
+      if (bracketDepth > 0) bracketDepth--;
+    } else if (parenDepth === 0 && bracketDepth === 0) {
+      const pair = inner.slice(index, index + 2);
+      if (pair === '<=' || pair === '>=') {
+        if (opIndex !== -1) return null;
+        opIndex = index;
+        operator = pair;
+        index += 2;
+        continue;
+      }
+      if (current === '<' || current === '>') {
+        if (opIndex !== -1) return null;
+        opIndex = index;
+        operator = current;
+        index++;
+        continue;
+      }
+    }
+    index++;
+  }
+  if (opIndex === -1) return null;
+  const left = inner.slice(0, opIndex).trim();
+  const right = inner.slice(opIndex + operator.length).trim();
+  if (!left || !right) return null;
+  const leftKey = left.toLowerCase();
+  const rightKey = right.toLowerCase();
+  let feature;
+  let value;
+  if (MEDIA_RANGE_FEATURES[leftKey] && !MEDIA_RANGE_FEATURES[rightKey]) {
+    feature = leftKey;
+    value = right;
+  } else if (MEDIA_RANGE_FEATURES[rightKey] && !MEDIA_RANGE_FEATURES[leftKey]) {
+    feature = rightKey;
+    value = left;
+    if (operator === '<') operator = '>';
+    else if (operator === '>') operator = '<';
+    else if (operator === '<=') operator = '>=';
+    else if (operator === '>=') operator = '<=';
+  } else {
+    return null;
+  }
+  const definition = MEDIA_RANGE_FEATURES[feature];
+  let minMax;
+  let delta = 0;
+  if (operator === '>=') {
+    minMax = 'min';
+  } else if (operator === '<=') {
+    minMax = 'max';
+  } else if (operator === '>') {
+    minMax = 'min';
+    delta = definition.kind === 'length' ? 0.02 : 0.01;
+  } else if (operator === '<') {
+    minMax = 'max';
+    delta = definition.kind === 'length' ? -0.02 : -0.01;
+  } else {
+    return null;
+  }
+  let normalizedValue;
+  if (definition.kind === 'length') {
+    const px = evaluateMediaLength(value);
+    normalizedValue = px !== null ? formatPx(px + delta) : value;
+  } else if (definition.kind === 'resolution') {
+    const resolution = normalizeResolutionValue(value, delta);
+    normalizedValue = resolution !== null ? resolution : value;
+  } else if (definition.kind === 'number') {
+    const number = parseFloat(value);
+    normalizedValue = Number.isFinite(number) ? formatCssNumber(number + delta) : value;
+  } else {
+    normalizedValue = value;
+  }
+  return '(' + minMax + '-' + definition.property + ': ' + normalizedValue + ')';
+}
+
+function convertRangeQueriesInText(text) {
+  let output = '';
+  let index = 0;
+  while (index < text.length) {
+    const skipped = skipCssToken(text, index);
+    if (skipped !== index) {
+      output += text.slice(index, skipped);
+      index = skipped;
+      continue;
+    }
+    if (text[index] === '(') {
+      const close = findMatchingParen(text, index);
+      if (close === -1) {
+        output += text.slice(index);
+        break;
+      }
+      const inner = text.slice(index + 1, close);
+      const converted = convertRangeFeature(inner);
+      output += converted !== null
+        ? converted
+        : '(' + convertRangeQueriesInText(inner) + ')';
+      index = close + 1;
+      continue;
+    }
+    output += text[index];
+    index++;
+  }
+  return output;
+}
+
+function convertContainerQueryPrelude(prelude) {
+  const match = /^(\s*)@container\b\s*/i.exec(prelude);
+  if (!match) return prelude;
+  let query = prelude.slice(match[0].length).trim();
+  if (!query) return prelude;
+  if (/^style\b/i.test(query)) return prelude;
+  if (query[0] !== '(') {
+    const openIndex = query.indexOf('(');
+    if (openIndex === -1) return prelude;
+    const name = query.slice(0, openIndex);
+    if (!/^[A-Za-z_-][A-Za-z0-9_-]*\s*$/.test(name)) return prelude;
+    query = query.slice(openIndex);
+  }
+  if (!/\b(?:width|height|inline-size|block-size|aspect-ratio)\b/i.test(query)) {
+    return prelude;
+  }
+  return match[1] + '@media ' + convertRangeQueriesInText(query);
+}
+
+function normalizeAtRulePrelude(prelude) {
+  const trimmed = prelude.trimStart();
+  if (/^@media\b/i.test(trimmed)) {
+    return normalizeViewportUnitsValue(convertRangeQueriesInText(prelude));
+  }
+  if (/^@container\b/i.test(trimmed)) {
+    return normalizeViewportUnitsValue(convertContainerQueryPrelude(prelude));
+  }
+  if (/^@supports\b/i.test(trimmed)) {
+    return normalizeViewportUnitsValue(prelude);
+  }
+  return prelude;
+}
+
+function normalizeModernQueries(css) {
   return transformCssContent(css, false, {
-    atRule: prelude => /^\s*@(?:media|container|supports)\b/i.test(prelude)
-      ? normalizeViewportUnitsValue(prelude)
-      : prelude,
+    atRule: normalizeAtRulePrelude,
     declaration: segment => transformDeclarationSegment(segment, normalizeViewportUnitsValue)
   });
 }
@@ -642,8 +1265,8 @@ function transformStylesheet(css) {
   if (/@layer/i.test(next)) {
     next = unwrapCssLayers(next);
   }
-  if (next.indexOf(':where(') !== -1 || next.indexOf(':is(.dark') !== -1) {
-    next = transformVariantSelectors(next);
+  if (/:(?:is|where|not)\(/i.test(next)) {
+    next = transformModernSelectors(next);
   }
   if (/oklch\(/i.test(next)) {
     next = convertOklchColors(next);
@@ -654,8 +1277,9 @@ function transformStylesheet(css) {
   if (next.indexOf('color-mix(') !== -1) {
     next = addColorMixFallbacks(next);
   }
-  if (/[dsl]v[hw]/i.test(next)) {
-    next = normalizeViewportUnits(next);
+  const needsQueryRewrite = /@container\b/i.test(next) || /@media\b[^{]*[<>]/.test(next);
+  if (needsQueryRewrite || /[dsl]v[hw]/i.test(next)) {
+    next = normalizeModernQueries(next);
   }
   next = addTransformFallbacks(next);
   return next;

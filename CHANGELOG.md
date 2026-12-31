@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An About section in the settings shows the app icon, browser version, the MIT License and copyright notice, and a repository row naming the current maintainer (Sinryou) with a link that opens the repository in a new tab.
 
+### Changed
+
+- The web compatibility layer now converts modern media-query range syntax (such as `width>=768px` and `width<=calc(48rem - .02px)`), `resolution>=...`, lowers general `:is()`/`:where()` selectors and compound/list `:not()` selectors to forms Chromium 87 accepts, and approximates common `@container` rules with viewport media queries. GitHub repository pages such as `https://github.com/Sinryou/FlashBrowser` keep their desktop and mobile layout; the one-time page cache refresh runs again for stylesheets cached before this change.
+
 ## [1.0.3] - 2026-12-31
 
 ### Changed
