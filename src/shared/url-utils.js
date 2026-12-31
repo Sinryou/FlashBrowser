@@ -79,6 +79,13 @@
     return normalizeAllowedAddress(value) !== null;
   }
 
+  // Whether a navigation from currentUrl to targetUrl goes from a web page
+  // into a local file, which guest pages are not allowed to do (see the
+  // navigation guards in index.js of the main process).
+  function isDisallowedCrossSchemeNavigation(currentUrl, targetUrl) {
+    return isHttpUrl(currentUrl) && isFileUrl(targetUrl);
+  }
+
   function normalizeSearchEngine(value) {
     return Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, value) ? value : 'google';
   }
@@ -196,6 +203,7 @@
     isFileUrl,
     normalizeAllowedAddress,
     isAllowedAddress,
+    isDisallowedCrossSchemeNavigation,
     normalizeSearchEngine,
     getSearchUrl,
     resolveAddress

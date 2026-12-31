@@ -15,7 +15,7 @@ const {
   openUrlInWindow,
   takePendingOpenUrls
 } = require('./browser-window.js');
-const { isAllowedAddress, isHttpUrl, isFileUrl, normalizeAllowedAddress } = require('../shared/url-utils.js');
+const { isAllowedAddress, normalizeAllowedAddress, isDisallowedCrossSchemeNavigation } = require('../shared/url-utils.js');
 const {
   installResponseHeadersHandler,
   trackSwfRequests,
@@ -149,10 +149,6 @@ function configureGuestSessionPermissions(guestSession) {
     callback(isAllowedPermission(permission));
   });
   guestSession.setPermissionCheckHandler((_webContents, permission) => isAllowedPermission(permission));
-}
-
-function isDisallowedCrossSchemeNavigation(currentUrl, targetUrl) {
-  return isHttpUrl(currentUrl) && isFileUrl(targetUrl);
 }
 
 function onReady() {

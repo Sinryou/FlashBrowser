@@ -2,7 +2,11 @@ const { app, Menu } = require('electron');
 const contextMenu = require('electron-context-menu');
 const { preferences, t } = require('./preferences.js');
 const { getMainWindow, openUrlInWindow, toggleFullScreen } = require('./browser-window.js');
-const { getSearchUrl } = require('../shared/url-utils.js');
+const {
+  getSearchUrl,
+  isAllowedAddress,
+  isDisallowedCrossSchemeNavigation
+} = require('../shared/url-utils.js');
 const { saveImageAs } = require('./downloads.js');
 
 // Texts for the items of the page context menu, by the ids electron-context-menu
@@ -40,7 +44,7 @@ const SEARCH_LABEL_KEYS = {
 const contextMenuOptions = {
   showSaveImageAs: true,
   labels: {},
-  prepend: replaceActions
+  prepend: prependItems
 };
 
 // Searches the selected text with the search engine of the settings, in a new
@@ -51,10 +55,17 @@ function searchSelection(selectionText) {
   openUrlInWindow(getSearchUrl(query, preferences.getSearchEngine()));
 }
 
+// The "prepend" hook of electron-context-menu, run while the menu is
+// assembled: gives two of its items other actions, and returns the items that
+// go in front of the menu.
+function prependItems(defaultActions, props, win) {
+  replaceActions(defaultActions, props);
+  return linkItems(defaultActions, props, win);
+}
+
 // electron-context-menu offers no option to give one of its own items another
 // action, but its menu is made of the very objects its actions hand out, so
-// their actions are swapped while the menu is assembled. Nothing is put in
-// front of the menu.
+// their actions are swapped while the menu is assembled.
 function replaceActions(defaultActions, props) {
   const search = defaultActions.searchWithGoogle();
   search.label = t(SEARCH_LABEL_KEYS[preferences.getSearchEngine()]);
@@ -62,6 +73,27 @@ function replaceActions(defaultActions, props) {
   // The built-in action downloads through electron-dl, which expects a window
   // and fails on the page of a tab: no dialog, and nothing saved.
   defaultActions.saveImageAs().click = () => saveImageAs(props.srcURL);
+}
+
+// The item for a link, in a new tab of this browser: electron-context-menu
+// only copies and saves link addresses. It is offered for the links a click
+// could follow, so not for addresses of other schemes, and not for local
+// files linked from a web page (see the navigation guards in index.js).
+// win is the webContents of a page in a tab, or the window of the UI itself.
+function linkItems(defaultActions, props, win) {
+  const linkURL = props.linkURL;
+  const contents = win.webContents || win;
+  if (!linkURL || !isAllowedAddress(linkURL) ||
+      isDisallowedCrossSchemeNavigation(contents.getURL(), linkURL)) {
+    return [];
+  }
+  return [
+    {
+      label: t('contextMenu.openLinkInNewTab'),
+      click: () => openUrlInWindow(linkURL)
+    },
+    defaultActions.separator()
+  ];
 }
 
 // The menu of the browser UI itself is only for text: the fields the user can
