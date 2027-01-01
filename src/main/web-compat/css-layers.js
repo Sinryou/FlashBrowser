@@ -41,7 +41,6 @@ function unwrapCssLayers(css) {
         next++;
       }
       if (next >= length) {
-        index = length;
         break;
       }
       if (css[next] === ';') {

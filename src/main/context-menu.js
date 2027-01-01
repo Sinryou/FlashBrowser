@@ -111,7 +111,7 @@ function getMediaType(props) {
 // for local files linked from a web page (see the navigation guards in index.js).
 function canOpenLink(target, linkURL) {
   if (!linkURL || !isAllowedAddress(linkURL)) return false;
-  let currentUrl = '';
+  let currentUrl;
   try {
     currentUrl = typeof target.getURL === 'function' ? target.getURL() : '';
   } catch (error) {

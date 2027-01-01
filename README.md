@@ -87,7 +87,7 @@
 
 ### 前置条件
 
-- Node.js **22.12 至 26.0**（推荐使用 LTS 24，确切版本见 `.nvmrc`）。**Node.js 26.1 及更高版本无法安装 Electron 11**：其下载脚本在下载完前两个文件后就会停止，但退出码仍为 0，随后 `npm start` 会报错 “Electron failed to install correctly”。
+- Node.js **22.13 至 22.x，或 24.0 至 26.0**（推荐使用 LTS 24，确切版本见 `.nvmrc`）。**Node.js 26.1 及更高版本无法安装 Electron 11**：其下载脚本在下载完前两个文件后就会停止，但退出码仍为 0，随后 `npm start` 会报错 “Electron failed to install correctly”。
 - npm 8.3 或更高版本（项目在 `package.json` 中使用了 `overrides`）
 
 ### 安装与运行

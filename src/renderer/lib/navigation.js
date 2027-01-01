@@ -119,7 +119,7 @@ function attachTabTitleHandlers(webview, initialAddress) {
       delete titleElement.dataset.localFallback;
       return;
     }
-    let currentUrl = '';
+    let currentUrl;
     try {
       currentUrl = typeof webview.getURL === 'function' ? webview.getURL() : (webview.src || '');
     } catch (error) {

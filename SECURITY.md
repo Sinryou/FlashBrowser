@@ -49,7 +49,7 @@ As of the last update, the following known vulnerabilities exist:
 - **Mitigation:** Can be switched off again at any time
 
 #### Additional Dependencies
-- Total reported by `npm audit` on 2026-12-19: 19 (14 moderate, 5 high, 0 critical). The number changes as advisories are published or withdrawn
+- Total reported by `npm audit` on 2027-01-01: 19 (11 moderate, 8 high, 0 critical). The number changes as advisories are published or withdrawn
 - These are primarily Electron 11 itself, the install/build tooling, and transitive dependencies with no fixes available for Electron 11
 
 ## Security Improvements Implemented
@@ -92,7 +92,7 @@ Despite the constraints of Electron 11 being end-of-support, the following secur
 
 ### Configuration Hardening
 
-- Node.js engine version constraints (`>=22.12.0 <26.1.0`, see `.nvmrc`)
+- Node.js engine version constraints (`^22.13.0 || >=24.0.0 <26.1.0`, see `.nvmrc`)
 - Documented security trade-offs and isolation boundaries in code comments
 - Error logging for security-related failures
 
