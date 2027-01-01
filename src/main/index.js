@@ -21,7 +21,11 @@ const {
   trackSwfRequests,
   forgetTab
 } = require('./web-request.js');
-const { attachWebCompat, prepareWebCompatCache } = require('./web-compat/index.js');
+const {
+  attachWebCompat,
+  prepareWebCompatCache,
+  setSessionEnabled
+} = require('./web-compat/index.js');
 const adblock = require('./adblock.js');
 const { handleBeforeInput } = require('./shortcuts.js');
 const { registerIpc } = require('./ipc.js');
@@ -154,6 +158,9 @@ function configureGuestSessionPermissions(guestSession) {
 function onReady() {
   applyLocaleChrome();
   setupLinuxAppImageDesktopIntegration();
+  // The compatibility switch is read once: a change takes effect after a restart.
+  const webCompatEnabled = preferences.getWebCompatEnabled();
+  setSessionEnabled(webCompatEnabled);
 
   // Files from the command line, or handed over before the window was ready,
   // are opened by the UI in its initial tabs.
@@ -169,7 +176,9 @@ function onReady() {
   window.webContents.on('before-input-event', handleBeforeInput);
   window.webContents.on('did-attach-webview', (_event, contents) => {
     const disposeContextMenu = attachContextMenu(contents);
-    attachWebCompat(contents);
+    if (webCompatEnabled) {
+      attachWebCompat(contents);
+    }
     contents.on('before-input-event', handleBeforeInput);
     // Keep popup window creation blocked in the main process while still
     // letting the embedder <webview> receive "new-window" to open a tab.
@@ -211,7 +220,7 @@ function onReady() {
   // session) before the page's own scripts run.
   guestSession.setPreloads([
     path.join(__dirname, '..', 'preload', 'flash-compat.js'),
-    path.join(__dirname, '..', 'preload', 'web-compat.js')
+    ...(webCompatEnabled ? [path.join(__dirname, '..', 'preload', 'web-compat.js')] : [])
   ]);
 
   // The UI reads the preferences once at startup and receives every change.
@@ -241,8 +250,8 @@ function onReady() {
   installResponseHeadersHandler(guestSession, adblock.getBlocker);
   adblock.applyPreference();
 
-  // Stylesheets and scripts cached by an older version may predate the
-  // compatibility layer, so wait for the one-time cache refresh before the
-  // UI starts loading pages.
-  prepareWebCompatCache(guestSession).then(() => loadBrowserUi());
+  // Stylesheets and scripts cached by an older version or under the other
+  // compatibility mode may not match the current layer, so wait for the
+  // one-time cache refresh before the UI starts loading pages.
+  prepareWebCompatCache(guestSession, webCompatEnabled).then(() => loadBrowserUi());
 }

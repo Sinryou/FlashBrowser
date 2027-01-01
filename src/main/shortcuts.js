@@ -95,29 +95,30 @@ function handleBeforeInput(event, input) {
   sendToWindow('app-command', command);
 }
 
-let isClearingCache = false;
+let isRestarting = false;
 
-// The one shortcut the UI cannot carry out: clearing the cache ends the session,
-// so the browser restarts. Both the settings button and Ctrl+Shift+F10 end up here.
-async function clearCacheAndRestart() {
-  if (isClearingCache) {
+// Actions that end the session share the same confirmed restart: the cache is
+// cleared, downloads are cancelled, the window bounds are saved, and the app is
+// started again as a whole.
+async function confirmAndRestart(titleKey, detailKey, confirmKey) {
+  if (isRestarting) {
     return;
   }
   const window = getMainWindow();
   if (!window) {
     return;
   }
-  isClearingCache = true;
+  isRestarting = true;
   try {
     // Restarting closes every tab, so the action is confirmed first.
     const confirmed = await confirmDialog(window, {
       type: 'question',
-      buttons: [t('dialog.cancel'), t('dialog.clearCacheConfirm')],
+      buttons: [t('dialog.cancel'), t(confirmKey)],
       defaultId: 1,
       cancelId: 0,
       noLink: true,
-      message: t('dialog.clearCacheTitle'),
-      detail: t('dialog.clearCacheDetail')
+      message: t(titleKey),
+      detail: t(detailKey)
     });
     if (!confirmed) {
       return;
@@ -139,8 +140,20 @@ async function clearCacheAndRestart() {
     relaunch();
     app.exit();
   } finally {
-    isClearingCache = false;
+    isRestarting = false;
   }
+}
+
+// The one shortcut the UI cannot carry out: clearing the cache ends the session,
+// so the browser restarts. Both the settings button and Ctrl+Shift+F10 end up here.
+function clearCacheAndRestart() {
+  return confirmAndRestart('dialog.clearCacheTitle', 'dialog.clearCacheDetail', 'dialog.clearCacheConfirm');
+}
+
+// The modern web compatibility switch is read at startup: changing it restarts
+// the browser and refreshes the cache so responses are fetched for the new mode.
+function restartForWebCompatChange() {
+  return confirmAndRestart('dialog.webCompatRestartTitle', 'dialog.webCompatRestartDetail', 'dialog.webCompatRestartConfirm');
 }
 
 // What /bin/sh runs to start the AppImage again; the AppImage and the arguments
@@ -184,5 +197,6 @@ function relaunch() {
 
 module.exports = {
   handleBeforeInput,
-  clearCacheAndRestart
+  clearCacheAndRestart,
+  restartForWebCompatChange
 };

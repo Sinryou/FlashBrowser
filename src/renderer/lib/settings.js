@@ -17,6 +17,7 @@ let languageSelect = null;
 let searchEngineSelect = null;
 let themeInputs = [];
 let bookmarksBarToggle = null;
+let webCompatToggle = null;
 let adblockToggle = null;
 let adblockStatus = null;
 let aboutVersion = null;
@@ -31,6 +32,7 @@ function init() {
   searchEngineSelect = document.getElementById('search-engine-select');
   themeInputs = Array.from(document.querySelectorAll('input[name="theme"]'));
   bookmarksBarToggle = document.getElementById('bookmarks-bar-toggle');
+  webCompatToggle = document.getElementById('web-compat-toggle');
   adblockToggle = document.getElementById('adblock-toggle');
   adblockStatus = document.getElementById('adblock-status');
   aboutVersion = document.getElementById('about-version');
@@ -95,6 +97,9 @@ function init() {
     state.showBookmarksBar = !!event.target.checked;
     bookmarksBar.render();
     ipcRenderer.send('set-show-bookmarks-bar', state.showBookmarksBar);
+  });
+  webCompatToggle.addEventListener('change', event => {
+    ipcRenderer.send('set-web-compat-enabled', !!event.target.checked);
   });
 
   // ---- The ad blocker switch ----
@@ -256,11 +261,16 @@ function showBookmarksBarPreference() {
   bookmarksBarToggle.checked = state.showBookmarksBar;
 }
 
+function showWebCompatPreference() {
+  webCompatToggle.checked = state.webCompatEnabled;
+}
+
 function syncControls() {
   showLanguagePreference();
   showSearchEnginePreference();
   showThemePreference();
   showBookmarksBarPreference();
+  showWebCompatPreference();
 }
 
 function renderAdblockStatus() {
@@ -302,5 +312,6 @@ module.exports = {
   showSearchEnginePreference,
   showThemePreference,
   showBookmarksBarPreference,
+  showWebCompatPreference,
   refreshFavoritesIfOpen
 };

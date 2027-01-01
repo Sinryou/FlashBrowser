@@ -11,7 +11,8 @@ const {
 const adblock = require('./adblock.js');
 const { isSwfUrl, getRecordedSwfUrl } = require('./web-request.js');
 const { fetchFaviconDataUrl } = require('./favicon.js');
-const { clearCacheAndRestart } = require('./shortcuts.js');
+const { clearCacheAndRestart, restartForWebCompatChange } = require('./shortcuts.js');
+const { getSessionEnabled } = require('./web-compat/index.js');
 const { applyLocaleChrome } = require('./menu.js');
 const { downloadUrl, cancelDownload, cancelAllDownloads } = require('./downloads.js');
 const { confirmDialog } = require('./confirm-dialog.js');
@@ -184,6 +185,19 @@ function registerIpc() {
   });
   onIpc('set-adblock', (_event, enabled) => {
     adblock.setEnabled(enabled);
+  });
+
+  // The switch is stored at once, but the session keeps the mode it started
+  // with until the browser restarts. Going back to that mode needs no restart.
+  onIpc('set-web-compat-enabled', (_event, enabled) => {
+    const next = !!enabled;
+    if (next === preferences.getWebCompatEnabled()) {
+      return;
+    }
+    preferences.setWebCompatEnabled(next);
+    if (next !== getSessionEnabled()) {
+      restartForWebCompatChange();
+    }
   });
 
   // The downloads are cancelled by the list of the UI; the list hears about

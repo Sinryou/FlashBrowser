@@ -67,6 +67,7 @@ ipcRenderer.on('preferences-changed', (event, preferences) => {
   const next = applyPreferences(preferences);
   bookmarksBar.render();
   settings.showBookmarksBarPreference();
+  settings.showWebCompatPreference();
   const localeChanged = next.locale !== state.currentLocale;
   // The choice of the user and the theme it results in change apart: a change
   // of the OS appearance changes the latter while the preference follows it.

@@ -31,18 +31,32 @@ const { attachWebCompat } = require('./interceptor.js');
 // older version of the browser are fetched again and rewritten.
 const CACHE_VERSION = '5';
 
+// Whether the compatibility layer was started in the current session. Changing
+// the setting only takes effect after a restart, so this stays fixed until then.
+let sessionEnabled = true;
+
+function setSessionEnabled(enabled) {
+  sessionEnabled = !!enabled;
+}
+
+function getSessionEnabled() {
+  return sessionEnabled;
+}
+
 // ---- Cache invalidation ----
 
 // Older versions of the browser stored the original, untransformed responses
 // in the HTTP cache under URLs with long cache lifetimes (hashed Next.js
-// chunks, for example). A one-time cache clear after an update makes sure
-// those responses are fetched through the compatibility layer again.
-async function prepareWebCompatCache(guestSession) {
+// chunks, for example), and the compatibility switch changes whether responses
+// are rewritten at all. A one-time cache clear after an update or a mode change
+// makes sure responses are fetched through the layer in its current mode.
+async function prepareWebCompatCache(guestSession, enabled = true) {
   if (!guestSession) return;
   const markerPath = path.join(app.getPath('userData'), 'web-compat-cache-version');
+  const expected = `${CACHE_VERSION}:${enabled ? 'enabled' : 'disabled'}`;
   try {
     const current = (await fs.promises.readFile(markerPath, 'utf8')).trim();
-    if (current === CACHE_VERSION) return;
+    if (current === expected) return;
   } catch (error) {
     if (!error || error.code !== 'ENOENT') {
       console.warn('Failed to read web compatibility cache marker:', error);
@@ -51,7 +65,7 @@ async function prepareWebCompatCache(guestSession) {
   try {
     await guestSession.clearCache();
     await fs.promises.mkdir(path.dirname(markerPath), { recursive: true });
-    await fs.promises.writeFile(markerPath, CACHE_VERSION);
+    await fs.promises.writeFile(markerPath, expected);
   } catch (error) {
     console.warn('Failed to reset cache for the web compatibility layer:', error);
   }
@@ -59,5 +73,7 @@ async function prepareWebCompatCache(guestSession) {
 
 module.exports = {
   attachWebCompat,
-  prepareWebCompatCache
+  prepareWebCompatCache,
+  setSessionEnabled,
+  getSessionEnabled
 };

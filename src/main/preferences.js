@@ -28,6 +28,7 @@ class Preferences extends EventEmitter {
       defaults: {
         windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
         adblockEnabled: false,
+        webCompatEnabled: true,
         language: 'auto',
         theme: 'system',
         searchEngine: 'google',
@@ -46,7 +47,8 @@ class Preferences extends EventEmitter {
       theme: this.getTheme(),
       effectiveTheme: this.getEffectiveTheme(),
       searchEngine: this.getSearchEngine(),
-      showBookmarksBar: this.getShowBookmarksBar()
+      showBookmarksBar: this.getShowBookmarksBar(),
+      webCompatEnabled: this.getWebCompatEnabled()
     };
   }
 
@@ -318,6 +320,23 @@ class Preferences extends EventEmitter {
 
   setAdblockEnabled(enabled) {
     this.store.set('adblockEnabled', !!enabled);
+  }
+
+  // ---- Modern web compatibility ----
+
+  // The setting is read once at startup: changing it only takes effect after
+  // the browser restarts, and the cache refresh follows the same switch.
+  getWebCompatEnabled() {
+    return this.store.get('webCompatEnabled') !== false;
+  }
+
+  setWebCompatEnabled(enabled) {
+    const next = !!enabled;
+    if (next === this.getWebCompatEnabled() && this.store.get('webCompatEnabled') === next) {
+      return;
+    }
+    this.store.set('webCompatEnabled', next);
+    this.emitChange();
   }
 
   // ---- Window ----

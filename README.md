@@ -79,7 +79,7 @@
 
 **浏览器标识**：User-Agent 与 Chrome 87 一致（缩减格式），不含 Electron 字样，避免 Flash 站点误判。
 
-**现代网页兼容**：为 Chromium 87 注入常用现代 JavaScript API（如 `Object.hasOwn`、`Array.prototype.at`、`Promise.withResolvers` 等），转换 `@layer`、`oklch()`、`color-mix()`、`dvh`/`svh`、媒体查询范围语法（如 `width>=768px`）、`:is()`/`:where()`/`:not()` 选择器和常见 `@container` 查询等现代 CSS，支持简单的 Import Map（含跨域模块脚本），并降级类静态初始化块 `static {}`；GitHub 仓库页等现代页面可正常加载匿名数据并保持排版，升级后首次启动会刷新一次页面缓存。
+**现代网页兼容**：为 Chromium 87 注入常用现代 JavaScript API（如 `Object.hasOwn`、`Array.prototype.at`、`Promise.withResolvers` 等），转换 `@layer`、`oklch()`、`color-mix()`、`dvh`/`svh`、媒体查询范围语法（如 `width>=768px`）、`:is()`/`:where()`/`:not()` 选择器和常见 `@container` 查询等现代 CSS，支持简单的 Import Map（含跨域模块脚本），并降级类静态初始化块 `static {}`；GitHub 仓库页等现代页面可正常加载匿名数据并保持排版，升级后首次启动会刷新一次页面缓存。可在设置的“常规”中关闭该兼容层（重启后生效，不影响 Flash 兼容）；切换模式时也会刷新一次页面缓存。
 
 **Linux 桌面快捷方式**：首次运行 AppImage 时创建 `~/.local/share/applications/FlashBrowser.desktop` 并安装图标、刷新相关缓存；后续只更新带应用所有权标记的快捷方式及其图标，不覆盖其他同名文件。
 
