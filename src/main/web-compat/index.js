@@ -33,7 +33,7 @@ const CACHE_VERSION = '5';
 
 // Whether the compatibility layer was started in the current session. Changing
 // the setting only takes effect after a restart, so this stays fixed until then.
-let sessionEnabled = true;
+let sessionEnabled = false;
 
 function setSessionEnabled(enabled) {
   sessionEnabled = !!enabled;
@@ -50,7 +50,7 @@ function getSessionEnabled() {
 // chunks, for example), and the compatibility switch changes whether responses
 // are rewritten at all. A one-time cache clear after an update or a mode change
 // makes sure responses are fetched through the layer in its current mode.
-async function prepareWebCompatCache(guestSession, enabled = true) {
+async function prepareWebCompatCache(guestSession, enabled = false) {
   if (!guestSession) return;
   const markerPath = path.join(app.getPath('userData'), 'web-compat-cache-version');
   const expected = `${CACHE_VERSION}:${enabled ? 'enabled' : 'disabled'}`;
