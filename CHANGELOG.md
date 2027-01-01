@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.4] - 2027-01-01
+
 ### Added
 
 - A "Modern web compatibility" switch in the settings (General) controls whether the modern-page compatibility layer applies to web pages. It is enabled by default and takes effect after a restart, reusing the existing confirmed restart flow (which also clears the cache so responses match the selected mode). Flash compatibility stays enabled regardless of the switch.
