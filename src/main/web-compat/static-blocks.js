@@ -11,16 +11,18 @@ const acorn = require('acorn');
 function transformStaticBlocks(source) {
   if (!/\bstatic\s*\{/.test(source)) return source;
   let ast;
+  // Page scripts may use syntax of any year, so they are parsed with the
+  // newest grammar acorn knows; a script acorn cannot parse is left alone.
   try {
     ast = acorn.parse(source, {
-      ecmaVersion: 2022,
+      ecmaVersion: 'latest',
       sourceType: 'module',
       allowHashBang: true
     });
   } catch (moduleError) {
     try {
       ast = acorn.parse(source, {
-        ecmaVersion: 2022,
+        ecmaVersion: 'latest',
         sourceType: 'script',
         allowHashBang: true,
         allowReturnOutsideFunction: true
