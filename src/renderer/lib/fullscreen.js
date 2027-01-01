@@ -47,7 +47,7 @@ function restoreChromeAfterHtmlFullscreen() {
   const settingsOverlay = document.getElementById('overlay');
   settingsOverlay.style.display = settingsOverlay.getAttribute('aria-hidden') === 'false' ? 'block' : 'none';
   // These are shown through their hidden attribute and must keep their stylesheet layout.
-  for (const id of ['context-menu', 'favorite-dialog', 'downloads-panel']) {
+  for (const id of ['context-menu-backdrop', 'context-menu', 'favorite-dialog', 'downloads-panel']) {
     document.getElementById(id).style.display = '';
   }
   document.head.style.display = '';

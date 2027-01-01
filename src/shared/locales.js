@@ -158,6 +158,7 @@ const MESSAGES = {
       close: 'Close Window'
     },
     contextMenu: {
+      noGuesses: 'No Guesses Found',
       learnSpelling: 'Learn Spelling',
       lookUpSelection: 'Look Up “{selection}”',
       searchWithGoogle: 'Search with Google',
@@ -347,6 +348,7 @@ const MESSAGES = {
       close: '关闭窗口'
     },
     contextMenu: {
+      noGuesses: '没有拼写建议',
       learnSpelling: '学习拼写',
       lookUpSelection: '查询“{selection}”',
       searchWithGoogle: '使用谷歌搜索',

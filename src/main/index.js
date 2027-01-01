@@ -1,8 +1,10 @@
 const { app, nativeTheme } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
-// The first require attaches the context menu to every window that is created later.
+// The app menu and the native page context menu still come from menu.js; the
+// menus of the browser UI itself are custom menus from context-menu.js.
 const { attachContextMenu, applyLocaleChrome } = require('./menu.js');
+const { attachUiContextMenu } = require('./context-menu.js');
 const { preferences } = require('./preferences.js');
 const { configureFlashPlugin } = require('./flash-plugin.js');
 const {
@@ -171,6 +173,7 @@ function onReady() {
     }
   }
   const window = createMainWindow(initialOpenUrls);
+  attachUiContextMenu(window);
 
   // The shortcuts of the browser window itself; every page in it gets the same handler.
   window.webContents.on('before-input-event', handleBeforeInput);

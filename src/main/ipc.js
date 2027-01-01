@@ -14,6 +14,7 @@ const { fetchFaviconDataUrl } = require('./favicon.js');
 const { clearCacheAndRestart, restartForWebCompatChange } = require('./shortcuts.js');
 const { getSessionEnabled } = require('./web-compat/index.js');
 const { applyLocaleChrome } = require('./menu.js');
+const customContextMenu = require('./context-menu.js');
 const { downloadUrl, cancelDownload, cancelAllDownloads } = require('./downloads.js');
 const { confirmDialog } = require('./confirm-dialog.js');
 
@@ -179,6 +180,13 @@ function registerIpc() {
   onIpc('toggle-fullscreen', toggleFullScreen);
   onIpc('exit-fullscreen', exitFullScreen);
   onIpc('clear-cache', clearCacheAndRestart);
+
+  onIpc('context-menu-action', (_event, token, actionId) => {
+    customContextMenu.handleAction(token, actionId);
+  });
+  onIpc('context-menu-dismiss', (_event, token) => {
+    customContextMenu.handleDismiss(token);
+  });
 
   onIpc('get-adblock-state', (event) => {
     event.sender.send('adblock-state', adblock.getState());

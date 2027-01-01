@@ -1,5 +1,21 @@
 /* Shared pop-up overlays used across the browser chrome: the custom context
-   menu (for tabs and bookmarks) and modal dialogs (such as the favorite dialog). */
+   menu (for tabs, bookmarks, pages and text fields) and modal dialogs (such as
+   the favorite dialog). */
+
+.context-menu-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3290;
+  background: transparent;
+  -webkit-app-region: no-drag;
+}
+
+.context-menu-backdrop[hidden] {
+  display: none !important;
+}
 
 .context-menu {
   position: fixed;
