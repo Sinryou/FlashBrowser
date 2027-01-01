@@ -27,7 +27,7 @@ let nextToken = 1;
 // The menu that is currently shown: its token, target and action table.
 let pending = null;
 
-function createMenuBuilder(useSeparators = true) {
+function createMenuBuilder() {
   const items = [];
   const actions = new Map();
   let nextAction = 1;
@@ -47,7 +47,6 @@ function createMenuBuilder(useSeparators = true) {
   }
 
   function separator() {
-    if (!useSeparators) return;
     if (items.length > 0 && !items[items.length - 1].separator) {
       items.push({ separator: true });
     }
@@ -87,6 +86,75 @@ function focusEditor(target) {
   }
 }
 
+function selectAllInPage(target) {
+  if (typeof target.executeJavaScript === 'function') {
+    // webContents.selectAll() does not execute the command on a guest webview
+    // in Electron 11, so run the editing command in the page.
+    target.executeJavaScript('document.execCommand("selectAll")').catch(error => {
+      console.error('Failed to select all in page:', error);
+    });
+  } else if (typeof target.selectAll === 'function') {
+    target.selectAll();
+  }
+}
+
+function getLinkURL(props) {
+  return typeof props.linkURL === 'string' ? props.linkURL : '';
+}
+
+function getMediaType(props) {
+  return typeof props.mediaType === 'string' ? props.mediaType : 'none';
+}
+
+// The item for a link in a new tab of this browser. It is only offered for the
+// links a click could follow, so not for addresses of other schemes, and not
+// for local files linked from a web page (see the navigation guards in index.js).
+function canOpenLink(target, linkURL) {
+  if (!linkURL || !isAllowedAddress(linkURL)) return false;
+  let currentUrl = '';
+  try {
+    currentUrl = typeof target.getURL === 'function' ? target.getURL() : '';
+  } catch (error) {
+    currentUrl = '';
+  }
+  return !isDisallowedCrossSchemeNavigation(currentUrl, linkURL);
+}
+
+function addOpenLinkItem(builder, linkURL) {
+  builder.item(t('contextMenu.openLinkInNewTab'), () => openUrlInWindow(linkURL));
+}
+
+function addCopyLinkItem(builder, props) {
+  const linkURL = getLinkURL(props);
+  if (!linkURL) return;
+  builder.item(t('contextMenu.copyLink'), () => {
+    clipboard.write({
+      bookmark: typeof props.linkText === 'string' ? props.linkText : '',
+      text: linkURL
+    });
+  });
+}
+
+function addImageItems(builder, target, props) {
+  const srcURL = typeof props.srcURL === 'string' ? props.srcURL : '';
+  builder.item(t('contextMenu.saveImageAs'), () => saveImageAs(srcURL));
+  builder.item(t('contextMenu.copyImage'), () => {
+    if (typeof target.copyImageAt === 'function') {
+      target.copyImageAt(props.x, props.y);
+    }
+  });
+}
+
+function addInspectItem(builder, target, props) {
+  if (app.isPackaged || typeof target.inspectElement !== 'function') return;
+  builder.item(t('contextMenu.inspect'), () => {
+    target.inspectElement(props.x, props.y);
+    if (target.isDevToolsOpened() && target.devToolsWebContents) {
+      target.devToolsWebContents.focus();
+    }
+  });
+}
+
 // The menu of the browser UI itself is only for text: the fields the user can
 // edit, and selected text. The rest of the interface (tab strip, toolbar,
 // window controls) has nothing for it to act on, so no menu is shown there.
@@ -95,24 +163,16 @@ function isTextTarget(props) {
     (typeof props.selectionText === 'string' && props.selectionText.trim() !== '')));
 }
 
-// The item for a link in a new tab of this browser. It is only offered for the
-// links a click could follow, so not for addresses of other schemes, and not
-// for local files linked from a web page (see the navigation guards in index.js).
+// ---- Menus of the browser UI text fields ----
+
 function buildLinkPrepend(builder, target, props) {
-  const linkURL = typeof props.linkURL === 'string' ? props.linkURL : '';
-  if (!linkURL || !isAllowedAddress(linkURL)) return;
-  let currentUrl = '';
-  try {
-    currentUrl = typeof target.getURL === 'function' ? target.getURL() : '';
-  } catch (error) {
-    currentUrl = '';
-  }
-  if (isDisallowedCrossSchemeNavigation(currentUrl, linkURL)) return;
-  builder.item(t('contextMenu.openLinkInNewTab'), () => openUrlInWindow(linkURL));
+  const linkURL = getLinkURL(props);
+  if (!canOpenLink(target, linkURL)) return;
+  addOpenLinkItem(builder, linkURL);
   builder.separator();
 }
 
-function buildTextItems(builder, target, props, isPage) {
+function buildTextItems(builder, target, props) {
   const hasText = typeof props.selectionText === 'string' && props.selectionText.length > 0;
   const isEditable = !!props.isEditable;
   const editFlags = props.editFlags || {};
@@ -178,59 +238,134 @@ function buildTextItems(builder, target, props, isPage) {
   if (process.platform !== 'darwin') {
     builder.item(t('contextMenu.selectAll'), () => {
       focusEditor(target);
-      if (isPage && typeof target.executeJavaScript === 'function') {
-        // webContents.selectAll() does not execute the command on a guest
-        // webview in Electron 11, so run the editing command in the page.
-        target.executeJavaScript('document.execCommand("selectAll")').catch(error => {
-          console.error('Failed to select all in page:', error);
-        });
-      } else if (typeof target.selectAll === 'function') {
-        target.selectAll();
-      }
+      target.selectAll();
     });
   }
   builder.separator();
 }
 
 function buildPageItems(builder, target, props) {
-  const mediaType = typeof props.mediaType === 'string' ? props.mediaType : 'none';
-  const srcURL = typeof props.srcURL === 'string' ? props.srcURL : '';
-  const linkURL = typeof props.linkURL === 'string' ? props.linkURL : '';
-
+  const mediaType = getMediaType(props);
   if (mediaType === 'image') {
-    builder.item(t('contextMenu.saveImageAs'), () => saveImageAs(srcURL));
-    builder.item(t('contextMenu.copyImage'), () => {
-      if (typeof target.copyImageAt === 'function') {
-        target.copyImageAt(props.x, props.y);
-      }
-    });
+    addImageItems(builder, target, props);
     builder.separator();
   }
-
+  const linkURL = getLinkURL(props);
   if (linkURL && mediaType === 'none') {
-    builder.item(t('contextMenu.copyLink'), () => {
-      clipboard.write({
-        bookmark: typeof props.linkText === 'string' ? props.linkText : '',
-        text: linkURL
-      });
-    });
+    addCopyLinkItem(builder, props);
     builder.separator();
   }
 }
 
-function buildMenu(builder, target, props, isPage = false) {
-  buildLinkPrepend(builder, target, props);
-  buildTextItems(builder, target, props, isPage);
-  buildPageItems(builder, target, props);
+// ---- Menus of web pages, grouped with separators between sections ----
 
-  if (!app.isPackaged && typeof target.inspectElement === 'function') {
-    builder.item(t('contextMenu.inspect'), () => {
-      target.inspectElement(props.x, props.y);
-      if (target.isDevToolsOpened() && target.devToolsWebContents) {
-        target.devToolsWebContents.focus();
+function buildPageSpellingSection(builder, target, props) {
+  const hasText = typeof props.selectionText === 'string' && props.selectionText.length > 0;
+  const isEditable = !!props.isEditable;
+  if (!isEditable || !hasText || !props.misspelledWord) return;
+
+  const suggestions = Array.isArray(props.dictionarySuggestions) ? props.dictionarySuggestions : [];
+  if (suggestions.length > 0) {
+    for (const suggestion of suggestions) {
+      builder.item(suggestion, () => {
+        focusEditor(target);
+        target.replaceMisspelling(suggestion);
+      });
+    }
+  } else {
+    builder.item(t('contextMenu.noGuesses'), null, { disabled: true });
+  }
+  builder.item(t('contextMenu.learnSpelling'), () => {
+    if (target.session && typeof target.session.addWordToSpellCheckerDictionary === 'function') {
+      target.session.addWordToSpellCheckerDictionary(props.misspelledWord);
+    }
+  });
+}
+
+function buildPageTextSection(builder, target, props) {
+  const hasText = typeof props.selectionText === 'string' && props.selectionText.length > 0;
+  const isEditable = !!props.isEditable;
+  const editFlags = props.editFlags || {};
+  const can = type => !!(editFlags[`can${type}`] && hasText);
+
+  if (process.platform === 'darwin' && hasText && !props.linkURL) {
+    const lookUpLabel = t('contextMenu.lookUpSelection', {
+      selection: truncateSelection(props.selectionText)
+    });
+    builder.item(lookUpLabel, () => {
+      if (typeof target.showDefinitionForSelection === 'function') {
+        target.showDefinitionForSelection();
       }
     });
   }
+
+  if (hasText) {
+    builder.item(getSearchLabel(), () => searchSelection(props.selectionText));
+  }
+
+  if (isEditable) {
+    builder.item(t('contextMenu.cut'), () => {
+      focusEditor(target);
+      target.cut();
+    }, { disabled: !can('Cut') });
+  }
+  if (isEditable || hasText) {
+    builder.item(t('contextMenu.copy'), () => {
+      focusEditor(target);
+      target.copy();
+    }, { disabled: !can('Copy') });
+  }
+  if (isEditable) {
+    builder.item(t('contextMenu.paste'), () => {
+      focusEditor(target);
+      target.paste();
+    }, { disabled: !editFlags.canPaste });
+  }
+
+  builder.item(t('contextMenu.selectAll'), () => {
+    focusEditor(target);
+    selectAllInPage(target);
+  });
+}
+
+function buildPageLinkSection(builder, target, props) {
+  const linkURL = getLinkURL(props);
+  if (!linkURL) return;
+  if (canOpenLink(target, linkURL)) {
+    addOpenLinkItem(builder, linkURL);
+  }
+  if (getMediaType(props) === 'none') {
+    addCopyLinkItem(builder, props);
+  }
+}
+
+function buildPageMediaSection(builder, target, props) {
+  if (getMediaType(props) === 'image') {
+    addImageItems(builder, target, props);
+  }
+}
+
+function buildPageMenu(builder, target, props) {
+  buildPageSpellingSection(builder, target, props);
+  builder.separator();
+  buildPageTextSection(builder, target, props);
+  builder.separator();
+  buildPageLinkSection(builder, target, props);
+  builder.separator();
+  buildPageMediaSection(builder, target, props);
+  builder.separator();
+  addInspectItem(builder, target, props);
+}
+
+function buildMenu(builder, target, props, isPage = false) {
+  if (isPage) {
+    buildPageMenu(builder, target, props);
+    return;
+  }
+  buildLinkPrepend(builder, target, props);
+  buildTextItems(builder, target, props);
+  buildPageItems(builder, target, props);
+  addInspectItem(builder, target, props);
 }
 
 function showMenu(target, builder, x, y) {
@@ -292,7 +427,7 @@ function attachPageContextMenu(contents) {
     const window = getMainWindow();
     if (!window) return;
     if (pending) hidePendingMenu();
-    const builder = createMenuBuilder(false);
+    const builder = createMenuBuilder();
     buildMenu(builder, contents, props, true);
     const point = screen.getCursorScreenPoint();
     const bounds = window.getContentBounds();

@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The "Select All" item of the web page context menu now selects the page content again: Electron 11's `webContents.selectAll()` did not execute the editing command on a guest webview, so the menu runs it in the page. The web page context menu also no longer draws a separator line between its items.
+- The "Select All" item of the web page context menu now selects the page content again: Electron 11's `webContents.selectAll()` did not execute the editing command on a guest webview, so the menu runs it in the page. The web page context menu now groups its items with separators only between non-empty sections (spelling, text/editing, link, image and inspect), with Select All always in the first section; Select All is also offered in page menus on macOS.
 
 ### Removed
 
