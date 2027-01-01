@@ -19,7 +19,7 @@ const state = {
   favorites: [],
   favoriteAliases: {},
   showBookmarksBar: true,
-  webCompatEnabled: false,
+  webCompatEnabled: true,
   languagePreference: 'auto',
   currentLocale: 'en',
   // The theme the user chose, and the one the UI is shown in: for "system"
@@ -55,7 +55,7 @@ function normalizePreferences(preferences) {
     favorites,
     favoriteAliases: aliases && typeof aliases === 'object' && !Array.isArray(aliases) ? aliases : {},
     showBookmarksBar: preferences.showBookmarksBar !== false,
-    webCompatEnabled: preferences.webCompatEnabled === true,
+    webCompatEnabled: preferences.webCompatEnabled !== false,
     language,
     locale: typeof preferences.locale === 'string' ? preferences.locale : resolveLocale(language, navigator.language || ''),
     theme,

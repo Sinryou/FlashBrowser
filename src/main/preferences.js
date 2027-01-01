@@ -28,7 +28,7 @@ class Preferences extends EventEmitter {
       defaults: {
         windowBounds: { width: 1280, height: 720, max: false, fullscreen: false },
         adblockEnabled: false,
-        webCompatEnabled: false,
+        webCompatEnabled: true,
         language: 'auto',
         theme: 'system',
         searchEngine: 'google',
@@ -327,7 +327,7 @@ class Preferences extends EventEmitter {
   // The setting is read once at startup: changing it only takes effect after
   // the browser restarts, and the cache refresh follows the same switch.
   getWebCompatEnabled() {
-    return !!this.store.get('webCompatEnabled');
+    return this.store.get('webCompatEnabled') !== false;
   }
 
   setWebCompatEnabled(enabled) {
