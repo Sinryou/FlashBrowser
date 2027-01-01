@@ -10,6 +10,7 @@ const {
 } = require('./browser-window.js');
 const { cancelAllDownloadsForExit } = require('./downloads.js');
 const { confirmDialog } = require('./confirm-dialog.js');
+const customContextMenu = require('./context-menu.js');
 
 // Keyboard shortcuts of the browser window and of every page in it (the same
 // function is attached to each webContents). Shortcuts that act on the page are
@@ -17,6 +18,7 @@ const { confirmDialog } = require('./confirm-dialog.js');
 // handled here.
 function handleBeforeInput(event, input) {
   if (!input || input.type !== 'keyDown') return;
+  if (event && event.defaultPrevented) return;
 
   const key = input.key || '';
   // Compared in lower case: single characters, but also key names such as "F10".
@@ -31,6 +33,11 @@ function handleBeforeInput(event, input) {
     return;
   }
   if (key === 'Escape' && !mod && !alt && !shift) {
+    if (customContextMenu.hasPendingMenu()) {
+      event.preventDefault();
+      customContextMenu.hidePendingMenu();
+      return;
+    }
     const window = getMainWindow();
     if (window && window.isFullScreen()) {
       event.preventDefault();

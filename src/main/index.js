@@ -1,10 +1,10 @@
 const { app, nativeTheme } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
-// The app menu and the native page context menu still come from menu.js; the
-// menus of the browser UI itself are custom menus from context-menu.js.
-const { attachContextMenu, applyLocaleChrome } = require('./menu.js');
-const { attachUiContextMenu } = require('./context-menu.js');
+// The application menu comes from menu.js; the context menus of the browser UI
+// and of the pages are custom menus from context-menu.js.
+const { applyLocaleChrome } = require('./menu.js');
+const { attachUiContextMenu, attachPageContextMenu } = require('./context-menu.js');
 const { preferences } = require('./preferences.js');
 const { configureFlashPlugin } = require('./flash-plugin.js');
 const {
@@ -178,11 +178,13 @@ function onReady() {
   // The shortcuts of the browser window itself; every page in it gets the same handler.
   window.webContents.on('before-input-event', handleBeforeInput);
   window.webContents.on('did-attach-webview', (_event, contents) => {
-    const disposeContextMenu = attachContextMenu(contents);
+    // Register the shortcut handler before the context menu's own key handler,
+    // so Escape closes an open menu before it can toggle full screen.
+    contents.on('before-input-event', handleBeforeInput);
+    const disposeContextMenu = attachPageContextMenu(contents);
     if (webCompatEnabled) {
       attachWebCompat(contents);
     }
-    contents.on('before-input-event', handleBeforeInput);
     // Keep popup window creation blocked in the main process while still
     // letting the embedder <webview> receive "new-window" to open a tab.
     contents.on('new-window', (event) => {

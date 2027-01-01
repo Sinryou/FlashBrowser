@@ -29,7 +29,7 @@ function init() {
   window.addEventListener('resize', () => hide());
 
   ipcRenderer.on('context-menu-show', (_event, payload) => showFromMain(payload));
-  ipcRenderer.on('context-menu-hide', () => hide(false));
+  ipcRenderer.on('context-menu-hide', (_event, token) => hideFromMain(token));
 }
 
 function isOpen() {
@@ -98,6 +98,11 @@ function renderMenu(x, y, items, token) {
 function show(x, y, items) {
   hide();
   renderMenu(x, y, items, null);
+}
+
+function hideFromMain(token) {
+  if (token !== undefined && activeToken !== token) return;
+  hide(false);
 }
 
 // Shows a menu described by the main process and sends the chosen item back.

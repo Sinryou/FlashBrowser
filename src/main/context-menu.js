@@ -6,10 +6,15 @@
 // webContents and keeps the actions. The UI only renders the labels and sends
 // back the token and the id of the item the user chose.
 
-const { app } = require('electron');
+const { app, clipboard, screen } = require('electron');
 const { preferences, t } = require('./preferences.js');
 const { getMainWindow, openUrlInWindow, sendToWindow } = require('./browser-window.js');
-const { getSearchUrl } = require('../shared/url-utils.js');
+const {
+  getSearchUrl,
+  isAllowedAddress,
+  isDisallowedCrossSchemeNavigation
+} = require('../shared/url-utils.js');
+const { saveImageAs } = require('./downloads.js');
 
 // The search item names the search engine the settings chose.
 const SEARCH_LABEL_KEYS = {
@@ -68,6 +73,19 @@ function searchSelection(selectionText) {
   openUrlInWindow(getSearchUrl(query, preferences.getSearchEngine()));
 }
 
+function truncateSelection(text) {
+  const value = typeof text === 'string' ? text.trim() : '';
+  return value.length > 25 ? value.slice(0, 25) + '…' : value;
+}
+
+// Clicking a menu item in the browser UI can take focus away from a guest
+// page, so editing commands focus their target first.
+function focusEditor(target) {
+  if (typeof target.focus === 'function') {
+    target.focus();
+  }
+}
+
 // The menu of the browser UI itself is only for text: the fields the user can
 // edit, and selected text. The rest of the interface (tab strip, toolbar,
 // window controls) has nothing for it to act on, so no menu is shown there.
@@ -76,7 +94,24 @@ function isTextTarget(props) {
     (typeof props.selectionText === 'string' && props.selectionText.trim() !== '')));
 }
 
-function buildTextMenu(builder, target, props) {
+// The item for a link in a new tab of this browser. It is only offered for the
+// links a click could follow, so not for addresses of other schemes, and not
+// for local files linked from a web page (see the navigation guards in index.js).
+function buildLinkPrepend(builder, target, props) {
+  const linkURL = typeof props.linkURL === 'string' ? props.linkURL : '';
+  if (!linkURL || !isAllowedAddress(linkURL)) return;
+  let currentUrl = '';
+  try {
+    currentUrl = typeof target.getURL === 'function' ? target.getURL() : '';
+  } catch (error) {
+    currentUrl = '';
+  }
+  if (isDisallowedCrossSchemeNavigation(currentUrl, linkURL)) return;
+  builder.item(t('contextMenu.openLinkInNewTab'), () => openUrlInWindow(linkURL));
+  builder.separator();
+}
+
+function buildTextItems(builder, target, props) {
   const hasText = typeof props.selectionText === 'string' && props.selectionText.length > 0;
   const isEditable = !!props.isEditable;
   const editFlags = props.editFlags || {};
@@ -87,7 +122,10 @@ function buildTextMenu(builder, target, props) {
   if (misspelled) {
     if (suggestions.length > 0) {
       for (const suggestion of suggestions) {
-        builder.item(suggestion, () => target.replaceMisspelling(suggestion));
+        builder.item(suggestion, () => {
+          focusEditor(target);
+          target.replaceMisspelling(suggestion);
+        });
       }
     } else {
       builder.item(t('contextMenu.noGuesses'), null, { disabled: true });
@@ -102,7 +140,10 @@ function buildTextMenu(builder, target, props) {
   }
 
   if (process.platform === 'darwin' && hasText && !props.linkURL) {
-    builder.item(t('contextMenu.lookUpSelection'), () => {
+    const lookUpLabel = t('contextMenu.lookUpSelection', {
+      selection: truncateSelection(props.selectionText)
+    });
+    builder.item(lookUpLabel, () => {
       if (typeof target.showDefinitionForSelection === 'function') {
         target.showDefinitionForSelection();
       }
@@ -116,18 +157,62 @@ function buildTextMenu(builder, target, props) {
   }
 
   if (isEditable) {
-    builder.item(t('contextMenu.cut'), () => target.cut(), { disabled: !can('Cut') });
+    builder.item(t('contextMenu.cut'), () => {
+      focusEditor(target);
+      target.cut();
+    }, { disabled: !can('Cut') });
   }
   if (isEditable || hasText) {
-    builder.item(t('contextMenu.copy'), () => target.copy(), { disabled: !can('Copy') });
+    builder.item(t('contextMenu.copy'), () => {
+      focusEditor(target);
+      target.copy();
+    }, { disabled: !can('Copy') });
   }
   if (isEditable) {
-    builder.item(t('contextMenu.paste'), () => target.paste(), { disabled: !editFlags.canPaste });
+    builder.item(t('contextMenu.paste'), () => {
+      focusEditor(target);
+      target.paste();
+    }, { disabled: !editFlags.canPaste });
   }
   if (process.platform !== 'darwin') {
-    builder.item(t('contextMenu.selectAll'), () => target.selectAll());
+    builder.item(t('contextMenu.selectAll'), () => {
+      focusEditor(target);
+      target.selectAll();
+    });
   }
   builder.separator();
+}
+
+function buildPageItems(builder, target, props) {
+  const mediaType = typeof props.mediaType === 'string' ? props.mediaType : 'none';
+  const srcURL = typeof props.srcURL === 'string' ? props.srcURL : '';
+  const linkURL = typeof props.linkURL === 'string' ? props.linkURL : '';
+
+  if (mediaType === 'image') {
+    builder.item(t('contextMenu.saveImageAs'), () => saveImageAs(srcURL));
+    builder.item(t('contextMenu.copyImage'), () => {
+      if (typeof target.copyImageAt === 'function') {
+        target.copyImageAt(props.x, props.y);
+      }
+    });
+    builder.separator();
+  }
+
+  if (linkURL && mediaType === 'none') {
+    builder.item(t('contextMenu.copyLink'), () => {
+      clipboard.write({
+        bookmark: typeof props.linkText === 'string' ? props.linkText : '',
+        text: linkURL
+      });
+    });
+    builder.separator();
+  }
+}
+
+function buildMenu(builder, target, props) {
+  buildLinkPrepend(builder, target, props);
+  buildTextItems(builder, target, props);
+  buildPageItems(builder, target, props);
 
   if (!app.isPackaged && typeof target.inspectElement === 'function') {
     builder.item(t('contextMenu.inspect'), () => {
@@ -154,15 +239,23 @@ function showMenu(target, builder, x, y) {
   });
 }
 
+function hidePendingMenu() {
+  if (!pending) return;
+  const token = pending.token;
+  pending = null;
+  sendToWindow('context-menu-hide', token);
+}
+
 // Attaches the custom text context menu to the browser UI window. Returns a
 // function that removes the listener again.
 function attachUiContextMenu(window) {
   const contents = window.webContents;
   if (!contents) return () => {};
   const handleContextMenu = (_event, props) => {
+    if (pending) hidePendingMenu();
     if (!isTextTarget(props)) return;
     const builder = createMenuBuilder();
-    buildTextMenu(builder, contents, props);
+    buildMenu(builder, contents, props);
     showMenu(contents, builder, props.x, props.y);
   };
   contents.on('context-menu', handleContextMenu);
@@ -180,6 +273,53 @@ function attachUiContextMenu(window) {
       window.removeListener('closed', handleClosed);
     }
   };
+}
+
+// Attaches the custom context menu to one guest page's webContents. Returns a
+// function that removes the listeners again.
+function attachPageContextMenu(contents) {
+  if (!contents) return () => {};
+  const handleContextMenu = (_event, props) => {
+    const window = getMainWindow();
+    if (!window) return;
+    if (pending) hidePendingMenu();
+    const builder = createMenuBuilder();
+    buildMenu(builder, contents, props);
+    const point = screen.getCursorScreenPoint();
+    const bounds = window.getContentBounds();
+    showMenu(contents, builder, point.x - bounds.x, point.y - bounds.y);
+  };
+  const handleKeyDown = (_event, input) => {
+    if (!input || input.type !== 'keyDown') return;
+    if (pending && pending.target === contents) {
+      hidePendingMenu();
+    }
+  };
+  const handleNavigate = () => {
+    if (pending && pending.target === contents) {
+      hidePendingMenu();
+    }
+  };
+  const handleDestroyed = () => {
+    if (pending && pending.target === contents) {
+      hidePendingMenu();
+    }
+  };
+  contents.on('context-menu', handleContextMenu);
+  contents.on('before-input-event', handleKeyDown);
+  contents.on('did-start-navigation', handleNavigate);
+  contents.once('destroyed', handleDestroyed);
+  return () => {
+    if (contents.isDestroyed()) return;
+    contents.removeListener('context-menu', handleContextMenu);
+    contents.removeListener('before-input-event', handleKeyDown);
+    contents.removeListener('did-start-navigation', handleNavigate);
+    contents.removeListener('destroyed', handleDestroyed);
+  };
+}
+
+function hasPendingMenu() {
+  return !!pending;
 }
 
 function handleAction(token, actionId) {
@@ -202,6 +342,9 @@ function handleDismiss(token) {
 
 module.exports = {
   attachUiContextMenu,
+  attachPageContextMenu,
+  hidePendingMenu,
+  hasPendingMenu,
   handleAction,
   handleDismiss
 };

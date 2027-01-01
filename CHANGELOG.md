@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The right-click menus of web pages and of the browser UI's text fields (including the address bar) now use the same custom themed menu as the bookmarks bar and the tab strip instead of native menus. The menu actions (open link in new tab, search, cut/copy/paste/select all, spelling, save/copy image, copy link, inspect) and the guards for local-file links keep working; guest page menus are positioned at the cursor and close on navigation, tab close, key press, blur, or an outside click.
 - Internal cleanup: the web compatibility layer (`src/main/web-compat.js`, about 1,800 lines) is split into the modules of `src/main/web-compat/`: response interception, the stylesheet pipeline, CSS scanning primitives, cascade layers, selectors, values, queries, import maps, and class static blocks. What is rewritten does not change, so the page cache is not refreshed again.
 - Internal cleanup in the same layer: the selector scanners share one helper for the characters that end a compound selector (whitespace, combinators, commas) and use the identifier scanner for type selectors instead of a copy of it, and the response handler reads a body and answers a request through one pair of helpers instead of repeating the charset check, body fetch, and continue/fulfill branching for documents, stylesheets, and scripts.
 - Internal cleanup: the five places that wrote a file through a temporary file and a rename (the preferences store, synchronously and deferred, the ad blocker cache, the Linux desktop entry, and its icon) share `src/main/atomic-file.js`. The temporary file now gets a name of its own per write, so the synchronous and the deferred writer of the store can no longer share one; what ends up on disk does not change.
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The `electron-context-menu` dependency; the page and UI context menus are now built by `src/main/context-menu.js` and rendered by the browser UI.
 - Dead code in the start page: the search engine was still read from and written to `localStorage`, although the browser always passes the engine of the settings in the URL of the start page and takes the choice back through the URL fragment, so that code never ran.
 
 ## [1.0.3] - 2026-12-31
