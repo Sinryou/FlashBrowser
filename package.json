@@ -73,7 +73,12 @@
       "!node_modules/@cliqz/adblocker-electron/dist/es6{,/**/*}",
       "!node_modules/@remusao/*/dist/esm{,/**/*}",
       "!node_modules/tldts-experimental/dist/es6{,/**/*}",
-      "!node_modules/tldts-core/dist/es6{,/**/*}"
+      "!node_modules/tldts-core/dist/es6{,/**/*}",
+      "!node_modules/acorn/dist/acorn.mjs",
+      "!node_modules/tldts-experimental/dist/index.umd.min.js",
+      "!node_modules/tldts-experimental/dist/index.esm.min.js",
+      "!node_modules/tldts-experimental/dist/index.cjs.min.js",
+      "!node_modules/@cliqz/*/dist/*.umd.min.js"
     ],
     "directories": {
       "buildResources": "resources",
