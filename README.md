@@ -99,6 +99,11 @@ npm run start
 
 `npm install` 不需要额外的参数。如果 npm 输出 `EBADENGINE` / “Unsupported engine” 警告，说明你的 Node.js 版本超出了上述范围。
 
+`package.json` 里的两条 `overrides` 都不能删：
+
+- `electron-navigation` 声明依赖旧版 `electron`（`^1.8.6`）。在 Electron 进程里 `require('electron')` 得到的是 Electron 内置模块，从不读取 `node_modules/electron`，所以这条 override 把它换成空壳包 `noop2`：既不会另外安装一份 Electron，也不会把 `electron` 包自带的安装工具链（`lodash`、`got` 等）当作生产依赖打进应用。
+- `@cliqz/adblocker-electron` 声明的 peer 范围是 `electron >11`，这条 override 让它在 Electron 11 上通过安装，无需 `--legacy-peer-deps`。
+
 ### 目录结构
 
 ```

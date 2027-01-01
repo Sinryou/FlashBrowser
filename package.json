@@ -38,7 +38,7 @@
       "electron": "$electron"
     },
     "electron-navigation": {
-      "electron": "$electron"
+      "electron": "npm:noop2@^2.0.0"
     }
   },
   "repository": {
