@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Anonymous loading of GitHub repository data now works as well: Import Map rewriting also applies to cross-origin asset scripts (GitHub serves its modules from `github.githubassets.com`), and class static initialization blocks (`static {}`) are lowered to static field initializers so Chromium 87 can execute modules such as `core`, `codespaces`, `repositories` and `react-core`. File commit summaries, relative times and sidebar data (Releases, Packages, Contributors) load instead of remaining skeleton placeholders. Login and account actions are not added; the cache version is bumped so previously cached scripts are fetched again.
 - Clicking same-origin links on GitHub now performs a normal full-document navigation instead of GitHub's client-side/Turbo navigation, which stalled in Chromium 87 after changing the URL because GitHub's router uses CSS4 selector lists such as `:not([a], [b])` and `:modal` through DOM APIs. In-page Releases and release tag links now load like directly opened URLs; modifier/middle clicks, new-tab targets, downloads, external links and same-document hash links keep their native behavior.
 
+### Fixed
+
+- The "Select All" item of the web page context menu now selects the page content again: Electron 11's `webContents.selectAll()` did not execute the editing command on a guest webview, so the menu runs it in the page. The web page context menu also no longer draws a separator line between its items.
+
 ### Removed
 
 - The `electron-context-menu` dependency; the page and UI context menus are now built by `src/main/context-menu.js` and rendered by the browser UI.

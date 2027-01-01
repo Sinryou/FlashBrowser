@@ -27,7 +27,7 @@ let nextToken = 1;
 // The menu that is currently shown: its token, target and action table.
 let pending = null;
 
-function createMenuBuilder() {
+function createMenuBuilder(useSeparators = true) {
   const items = [];
   const actions = new Map();
   let nextAction = 1;
@@ -47,6 +47,7 @@ function createMenuBuilder() {
   }
 
   function separator() {
+    if (!useSeparators) return;
     if (items.length > 0 && !items[items.length - 1].separator) {
       items.push({ separator: true });
     }
@@ -111,7 +112,7 @@ function buildLinkPrepend(builder, target, props) {
   builder.separator();
 }
 
-function buildTextItems(builder, target, props) {
+function buildTextItems(builder, target, props, isPage) {
   const hasText = typeof props.selectionText === 'string' && props.selectionText.length > 0;
   const isEditable = !!props.isEditable;
   const editFlags = props.editFlags || {};
@@ -177,7 +178,15 @@ function buildTextItems(builder, target, props) {
   if (process.platform !== 'darwin') {
     builder.item(t('contextMenu.selectAll'), () => {
       focusEditor(target);
-      target.selectAll();
+      if (isPage && typeof target.executeJavaScript === 'function') {
+        // webContents.selectAll() does not execute the command on a guest
+        // webview in Electron 11, so run the editing command in the page.
+        target.executeJavaScript('document.execCommand("selectAll")').catch(error => {
+          console.error('Failed to select all in page:', error);
+        });
+      } else if (typeof target.selectAll === 'function') {
+        target.selectAll();
+      }
     });
   }
   builder.separator();
@@ -209,9 +218,9 @@ function buildPageItems(builder, target, props) {
   }
 }
 
-function buildMenu(builder, target, props) {
+function buildMenu(builder, target, props, isPage = false) {
   buildLinkPrepend(builder, target, props);
-  buildTextItems(builder, target, props);
+  buildTextItems(builder, target, props, isPage);
   buildPageItems(builder, target, props);
 
   if (!app.isPackaged && typeof target.inspectElement === 'function') {
@@ -255,7 +264,7 @@ function attachUiContextMenu(window) {
     if (pending) hidePendingMenu();
     if (!isTextTarget(props)) return;
     const builder = createMenuBuilder();
-    buildMenu(builder, contents, props);
+    buildMenu(builder, contents, props, false);
     showMenu(contents, builder, props.x, props.y);
   };
   contents.on('context-menu', handleContextMenu);
@@ -283,8 +292,8 @@ function attachPageContextMenu(contents) {
     const window = getMainWindow();
     if (!window) return;
     if (pending) hidePendingMenu();
-    const builder = createMenuBuilder();
-    buildMenu(builder, contents, props);
+    const builder = createMenuBuilder(false);
+    buildMenu(builder, contents, props, true);
     const point = screen.getCursorScreenPoint();
     const bounds = window.getContentBounds();
     showMenu(contents, builder, point.x - bounds.x, point.y - bounds.y);
