@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The macOS Flash plugin `flashver/PepperFlashPlayer.plugin` is updated to the official `34.0.0.388` build, patched with the matching FlashPatch checks and re-signed ad-hoc. The macOS version in `flashversion.js`, the README and SECURITY.md now names `34.0.0.388`.
+
 ## [1.0.4] - 2027-01-01
 
 ### Added
@@ -138,7 +142,7 @@ First release of this fork. The Linux AppImage was published as `v1.0.0-linux` o
 - Tooltips for the favorite, homepage, full screen and mute buttons; notifications are shown at the top of the page and report the zoom percentage.
 - The search engine chosen on the start page (Google, Baidu or Bing) is saved and is used by the address bar and the error page as well.
 - While the settings page or the favorite dialog is open, the keyboard focus stays inside it and returns to where it was when it closes; the window control buttons have accessible names.
-- Windows Flash plugin `flashver/pepflashplayer.dll` added to the repository, and the plugins of all three platforms updated (Windows 34.0.0.376, Linux 34.0.0.137, macOS 34.0.0.376), all patched with [FlashPatch](https://github.com/darktohka/FlashPatch).
+- Windows Flash plugin `flashver/pepflashplayer.dll` added to the repository, and the plugins of all three platforms updated (Windows 34.0.0.376, Linux 34.0.0.137, macOS 34.0.0.372), all patched with [FlashPatch](https://github.com/darktohka/FlashPatch).
 
 #### Changed
 

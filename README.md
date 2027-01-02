@@ -159,7 +159,7 @@ resources/                应用图标
 
 - **Windows (x64)**：`flashver/pepflashplayer.dll`（34.0.0.376）
 - **Linux (x64)**：`flashver/libpepflashplayer.so`（34.0.0.137）
-- **macOS**：`flashver/PepperFlashPlayer.plugin`（34.0.0.376）
+- **macOS**：`flashver/PepperFlashPlayer.plugin`（34.0.0.388）
 
 浏览器向网页报告的版本号在启动时从插件文件中读取（`flashversion.js`）。
 

@@ -7,7 +7,7 @@ const path = require('path');
 const SHIPPED_VERSION = {
   win32: '34.0.0.376',
   linux: '34.0.0.137',
-  darwin: '34.0.0.376'
+  darwin: '34.0.0.388'
 };
 
 // Flash versions always have four numeric parts. The Windows version resource
