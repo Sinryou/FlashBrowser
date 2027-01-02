@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.5] - 2027-01-02
+
 ### Changed
 
 - The macOS Flash plugin `flashver/PepperFlashPlayer.plugin` is updated to the official `34.0.0.388` build, patched with the matching FlashPatch checks and re-signed ad-hoc. The macOS version in `flashversion.js`, the README and SECURITY.md now names `34.0.0.388`.
