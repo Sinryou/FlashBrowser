@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The macOS Flash plugin `flashver/PepperFlashPlayer.plugin` is updated to the official `34.0.0.388` build, patched with the matching FlashPatch checks and re-signed ad-hoc. The macOS version in `flashversion.js`, the README and SECURITY.md now names `34.0.0.388`.
+- The Windows Flash plugin `flashver/pepflashplayer.dll` is updated to the official `34.0.0.388` build, patched with the FlashPatch checks adapted to the shifted offsets of the new binary. The Windows fallback version in `flashversion.js` and the Windows version in README.md and SECURITY.md now name `34.0.0.388`.
 
 ## [1.0.4] - 2027-01-01
 

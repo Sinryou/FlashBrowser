@@ -157,7 +157,7 @@ resources/                应用图标
 
 `flashver/` 目录带有随应用打包的 Flash Player 插件，只有 64 位版本，均使用 [FlashPatch](https://github.com/darktohka/FlashPatch) 的补丁绕过禁用：
 
-- **Windows (x64)**：`flashver/pepflashplayer.dll`（34.0.0.376）
+- **Windows (x64)**：`flashver/pepflashplayer.dll`（34.0.0.388）
 - **Linux (x64)**：`flashver/libpepflashplayer.so`（34.0.0.137）
 - **macOS**：`flashver/PepperFlashPlayer.plugin`（34.0.0.388）
 

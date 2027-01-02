@@ -5,7 +5,7 @@ const path = require('path');
 // the 64-bit plugins that ship in this repository. They are not the same on
 // every platform.
 const SHIPPED_VERSION = {
-  win32: '34.0.0.376',
+  win32: '34.0.0.388',
   linux: '34.0.0.137',
   darwin: '34.0.0.388'
 };
